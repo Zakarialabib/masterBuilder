@@ -1,0 +1,432 @@
+//! Runtime (dynamic) database operations: create/drop/describe tables and
+//! CRUD rows. These power the DatabaseStudio + CrudBuilder. Identifiers are
+//! validated against a strict allowlist (no SQL injection via names); all values
+//! are bound as parameters.
+
+use crate::error::AppError;
+use crate::db::{DbConn, DbPool};
+use rusqlite::types::Value as SqlValue;
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+/// Column definition used when creating a table at runtime.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ColumnDef {
+    pub name: String,
+    pub r#type: String, // TEXT | INTEGER | REAL | BLOB | BOOLEAN
+    #[serde(default)]
+    pub nullable: bool,
+    #[serde(default)]
+    pub primary_key: bool,
+    #[serde(default)]
+    pub unique: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateTableRequest {
+    pub name: String,
+    pub columns: Vec<ColumnDef>,
+    #[serde(default)]
+    pub drop_if_exists: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TableInfo {
+    pub name: String,
+    pub columns: Vec<ColumnMeta>,
+    pub row_count: u32,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ColumnMeta {
+    pub name: String,
+    pub r#type: String,
+    pub notnull: bool,
+    pub pk: bool,
+    pub unique: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct QueryResult {
+    pub columns: Vec<String>,
+    pub rows: Vec<serde_json::Value>, // array-of-objects
+}
+
+/// Allowed SQL identifier characters: letters, digits, underscore. Must start
+/// with a letter or underscore. Sole guard against SQL injection via names.
+pub fn validate_identifier(name: &str) -> Result<(), AppError> {
+    if name.is_empty() {
+        return Err(AppError::InvalidInput("identifier is empty".into()));
+    }
+    if !name
+        .chars()
+        .next()
+        .map(|c| c.is_ascii_alphabetic() || c == '_')
+        .unwrap_or(false)
+    {
+        return Err(AppError::InvalidInput(format!(
+            "identifier '{name}' must start with a letter or underscore"
+        )));
+    }
+    if !name
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '_')
+    {
+        return Err(AppError::InvalidInput(format!(
+            "identifier '{name}' may only contain letters, digits, underscore"
+        )));
+    }
+    if name.len() > 63 {
+        return Err(AppError::InvalidInput(format!(
+            "identifier '{name}' too long (max 63)"
+        )));
+    }
+    Ok(())
+}
+
+fn validate_sql_type(t: &str) -> Result<(), AppError> {
+    match t.to_uppercase().as_str() {
+        "TEXT" | "INTEGER" | "REAL" | "BLOB" | "BOOLEAN" => Ok(()),
+        other => Err(AppError::InvalidInput(format!(
+            "unsupported column type: {other}"
+        ))),
+    }
+}
+
+/// (name, declared_type) for every column of a table.
+fn columns_of(conn: &DbConn, table: &str) -> Result<Vec<(String, Option<String>)>, AppError> {
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info(\"{table}\")"))?;
+    let rows = stmt.query_map([], |r| {
+        Ok((r.get::<_, String>(1)?, r.get::<_, Option<String>>(2)?))
+    })?;
+    rows.collect::<Result<Vec<_>, _>>().map_err(AppError::from)
+}
+
+pub fn list_tables(conn: &DbConn) -> Result<Vec<String>, AppError> {
+    let mut stmt = conn.prepare(
+        "SELECT name FROM sqlite_master WHERE type='table' \
+         AND name NOT LIKE 'sqlite_%' AND name NOT IN ('schema_migrations','storage') \
+         ORDER BY name",
+    )?;
+    let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+    let mut out = Vec::new();
+    for r in rows {
+        out.push(r?);
+    }
+    Ok(out)
+}
+
+pub fn describe_table(conn: &DbConn, table: &str) -> Result<TableInfo, AppError> {
+    validate_identifier(table)?;
+    let mut stmt = conn.prepare(&format!("PRAGMA table_info(\"{table}\")"))?;
+    let rows = stmt.query_map([], |r| {
+        Ok(ColumnMeta {
+            name: r.get::<_, String>(1)?,
+            r#type: r.get::<_, String>(2)?,
+            notnull: r.get::<_, i32>(3)? != 0,
+            pk: r.get::<_, i32>(5)? != 0,
+            unique: false,
+        })
+    })?;
+    let mut columns: Vec<ColumnMeta> = rows.collect::<Result<_, _>>()?;
+    if columns.is_empty() {
+        return Err(AppError::NotFound(format!("table '{table}' not found")));
+    }
+    // refine unique via index_list
+    let mut idx = conn.prepare(&format!("PRAGMA index_list(\"{table}\")"))?;
+    let idxs = idx.query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, i32>(2)? != 0)))?;
+    let unique_indexes: Vec<(String, bool)> = idxs.collect::<Result<_, _>>()?;
+    for (iname, is_unique) in unique_indexes {
+        if is_unique {
+            let mut ii = conn.prepare(&format!("PRAGMA index_info(\"{iname}\")"))?;
+            let cols = ii.query_map([], |r| r.get::<_, String>(2))?;
+            for c in cols {
+                let c = c?;
+                if let Some(m) = columns.iter_mut().find(|m| m.name == c) {
+                    m.unique = true;
+                }
+            }
+        }
+    }
+    let row_count: u32 = conn.query_row(
+        &format!("SELECT COUNT(*) FROM \"{table}\""),
+        [],
+        |r| r.get(0),
+    )?;
+    Ok(TableInfo {
+        name: table.to_string(),
+        columns,
+        row_count,
+    })
+}
+
+pub fn create_table(conn: &DbConn, req: &CreateTableRequest) -> Result<(), AppError> {
+    validate_identifier(&req.name)?;
+    if req.columns.is_empty() {
+        return Err(AppError::InvalidInput("a table needs at least one column".into()));
+    }
+    let mut seen = std::collections::HashSet::new();
+    let mut has_pk = false;
+    let mut cols = Vec::new();
+    for c in &req.columns {
+        validate_identifier(&c.name)?;
+        validate_sql_type(&c.r#type)?;
+        if !seen.insert(c.name.clone()) {
+            return Err(AppError::InvalidInput(format!("duplicate column '{}'", c.name)));
+        }
+        let mut def = format!("\"{}\" {}", c.name, c.r#type.to_uppercase());
+        if c.primary_key {
+            def.push_str(" PRIMARY KEY");
+            has_pk = true;
+        } else if !c.nullable {
+            def.push_str(" NOT NULL");
+        }
+        if c.unique && !c.primary_key {
+            def.push_str(" UNIQUE");
+        }
+        cols.push(def);
+    }
+    if !has_pk {
+        cols.insert(0, "\"id\" INTEGER PRIMARY KEY AUTOINCREMENT".into());
+    }
+    let body = cols.join(", ");
+    let sql = if req.drop_if_exists {
+        format!(
+            "DROP TABLE IF EXISTS \"{0}\"; CREATE TABLE \"{0}\" ({1})",
+            req.name, body
+        )
+    } else {
+        format!("CREATE TABLE IF NOT EXISTS \"{}\" ({})", req.name, body)
+    };
+    conn.execute_batch(&sql)?;
+    Ok(())
+}
+
+pub fn drop_table(conn: &DbConn, table: &str) -> Result<(), AppError> {
+    validate_identifier(table)?;
+    if matches!(table, "schema_migrations" | "storage") {
+        return Err(AppError::InvalidInput("cannot drop a system table".into()));
+    }
+    conn.execute_batch(&format!("DROP TABLE IF EXISTS \"{table}\""))?;
+    Ok(())
+}
+
+fn read_typed(
+    r: &rusqlite::Row,
+    i: usize,
+    decl: &Option<String>,
+) -> Result<serde_json::Value, rusqlite::Error> {
+    let v = match decl.as_deref() {
+        Some("INTEGER") => r.get::<_, Option<i64>>(i)?.map(serde_json::Value::from),
+        Some("REAL") => r.get::<_, Option<f64>>(i)?.map(serde_json::Value::from),
+        Some("BOOLEAN") => r.get::<_, Option<i64>>(i)?.map(|x| serde_json::Value::from(x != 0)),
+        Some("BLOB") => r
+            .get::<_, Option<Vec<u8>>>(i)?
+            .map(|b| serde_json::Value::from(format!("blob:{}b", b.len()))),
+        _ => r.get::<_, Option<String>>(i)?.map(serde_json::Value::from),
+    };
+    Ok(v.unwrap_or(serde_json::Value::Null))
+}
+
+pub fn select_rows(
+    conn: &DbConn,
+    table: &str,
+    limit: u32,
+    offset: u32,
+) -> Result<QueryResult, AppError> {
+    validate_identifier(table)?;
+    let limit = limit.min(1000);
+    let cols = columns_of(conn, table)?;
+    if cols.is_empty() {
+        return Err(AppError::NotFound(format!("table '{table}' not found")));
+    }
+    let names: Vec<String> = cols.iter().map(|(n, _)| n.clone()).collect();
+    let sql = format!("SELECT * FROM \"{table}\" LIMIT ?1 OFFSET ?2");
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params![limit, offset], |r| {
+        let mut obj = serde_json::Map::new();
+        for (i, (n, decl)) in cols.iter().enumerate() {
+            obj.insert(n.clone(), read_typed(r, i, decl)?);
+        }
+        Ok(serde_json::Value::Object(obj))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(QueryResult {
+        columns: names,
+        rows: out,
+    })
+}
+
+fn bind_json(v: &serde_json::Value) -> SqlValue {
+    match v {
+        serde_json::Value::Null => SqlValue::Null,
+        serde_json::Value::Bool(b) => SqlValue::Integer(*b as i64),
+        serde_json::Value::Number(n) => {
+            if let Some(i) = n.as_i64() {
+                SqlValue::Integer(i)
+            } else if let Some(f) = n.as_f64() {
+                SqlValue::Real(f)
+            } else {
+                SqlValue::Text(n.to_string())
+            }
+        }
+        serde_json::Value::String(s) => SqlValue::Text(s.clone()),
+        serde_json::Value::Array(_) | serde_json::Value::Object(_) => SqlValue::Text(v.to_string()),
+    }
+}
+
+pub fn insert_row(
+    conn: &DbConn,
+    table: &str,
+    values: &HashMap<String, serde_json::Value>,
+) -> Result<u64, AppError> {
+    validate_identifier(table)?;
+    if values.is_empty() {
+        return Err(AppError::InvalidInput("no values to insert".into()));
+    }
+    let mut names = Vec::new();
+    let mut placeholders = Vec::new();
+    let mut params: Vec<SqlValue> = Vec::new();
+    for (k, v) in values {
+        validate_identifier(k)?;
+        names.push(format!("\"{k}\""));
+        placeholders.push("?".to_string());
+        params.push(bind_json(v));
+    }
+    let sql = format!(
+        "INSERT INTO \"{}\" ({}) VALUES ({})",
+        table,
+        names.join(", "),
+        placeholders.join(", ")
+    );
+    conn.execute(&sql, rusqlite::params_from_iter(params.iter()))?;
+    Ok(conn.last_insert_rowid() as u64)
+}
+
+pub fn update_row(
+    conn: &DbConn,
+    table: &str,
+    id: i64,
+    values: &HashMap<String, serde_json::Value>,
+) -> Result<u64, AppError> {
+    validate_identifier(table)?;
+    if values.is_empty() {
+        return Err(AppError::InvalidInput("no values to update".into()));
+    }
+    let mut sets = Vec::new();
+    let mut params: Vec<SqlValue> = Vec::new();
+    for (k, v) in values {
+        validate_identifier(k)?;
+        sets.push(format!("\"{k}\" = ?"));
+        params.push(bind_json(v));
+    }
+    let sql = format!("UPDATE \"{table}\" SET {} WHERE id = ?", sets.join(", "));
+    params.push(SqlValue::Integer(id));
+    let n = conn.execute(&sql, rusqlite::params_from_iter(params.iter()))?;
+    Ok(n as u64)
+}
+
+pub fn delete_row(conn: &DbConn, table: &str, id: i64) -> Result<u64, AppError> {
+    validate_identifier(table)?;
+    let n = conn.execute(
+        &format!("DELETE FROM \"{table}\" WHERE id = ?"),
+        rusqlite::params![id],
+    )?;
+    Ok(n as u64)
+}
+
+/// Convenience wrapper holding the pool so IPC commands don't repeat errors.
+pub struct DynamicDb {
+    pub pool: DbPool,
+}
+impl DynamicDb {
+    pub fn new(pool: DbPool) -> std::sync::Arc<Self> {
+        std::sync::Arc::new(Self { pool })
+    }
+    pub fn conn(&self) -> Result<DbConn, AppError> {
+        self.pool.get().map_err(|e| AppError::Database(e.to_string()))
+    }
+}
+
+// ---- schema evolution (phase H polish) ----
+
+pub fn add_index(
+    conn: &DbConn,
+    table: &str,
+    name: &str,
+    columns: &[String],
+    unique: bool,
+) -> Result<(), AppError> {
+    validate_identifier(table)?;
+    validate_identifier(name)?;
+    if columns.is_empty() {
+        return Err(AppError::InvalidInput("index needs at least one column".into()));
+    }
+    for c in columns {
+        validate_identifier(c)?;
+    }
+    let cols = columns.iter().map(|c| format!("\"{c}\"")).collect::<Vec<_>>().join(", ");
+    let kind = if unique { "UNIQUE INDEX" } else { "INDEX" };
+    let sql = format!("CREATE {kind} IF NOT EXISTS \"{name}\" ON \"{table}\" ({cols})");
+    conn.execute_batch(&sql)?;
+    Ok(())
+}
+
+pub fn add_column(
+    conn: &DbConn,
+    table: &str,
+    column: &str,
+    r#type: &str,
+    nullable: bool,
+) -> Result<(), AppError> {
+    validate_identifier(table)?;
+    validate_identifier(column)?;
+    validate_sql_type(r#type)?;
+    let def = format!("\"{column}\" {}", r#type.to_uppercase());
+    let def = if nullable { def } else { format!("{def} NOT NULL DEFAULT ''") };
+    conn.execute_batch(&format!("ALTER TABLE \"{table}\" ADD COLUMN {def}"))?;
+    Ok(())
+}
+
+pub fn drop_column(conn: &DbConn, table: &str, column: &str) -> Result<(), AppError> {
+    validate_identifier(table)?;
+    validate_identifier(column)?;
+    // SQLite 3.35+ supports DROP COLUMN.
+    conn.execute_batch(&format!("ALTER TABLE \"{table}\" DROP COLUMN \"{column}\""))?;
+    Ok(())
+}
+
+pub fn add_foreign_key(
+    conn: &DbConn,
+    table: &str,
+    column: &str,
+    ref_table: &str,
+    ref_column: &str,
+) -> Result<(), AppError> {
+    validate_identifier(table)?;
+    validate_identifier(column)?;
+    validate_identifier(ref_table)?;
+    validate_identifier(ref_column)?;
+    // SQLite only enforces FKs declared at table creation; we ADD a trigger-backed
+    // guard is overkill — instead we validate the referenced column exists, then
+    // record the intent via a stored CHECK is not possible post-hoc. We create a
+    // lightweight trigger that rejects invalid references (SQLite has no ALTER ADD FK).
+    let trigger = format!(
+        "CREATE TRIGGER IF NOT EXISTS \"fk_{table}_{column}_ins\" \
+         BEFORE INSERT ON \"{table}\" WHEN NEW.\"{column}\" IS NOT NULL \
+         AND (SELECT \"{ref_column}\" FROM \"{ref_table}\" WHERE \"{ref_column}\" = NEW.\"{column}\") IS NULL \
+         BEGIN SELECT RAISE(ABORT, 'fk violation'); END"
+    );
+    conn.execute_batch(&trigger)?;
+    let trigger_upd = format!(
+        "CREATE TRIGGER IF NOT EXISTS \"fk_{table}_{column}_upd\" \
+         BEFORE UPDATE ON \"{table}\" WHEN NEW.\"{column}\" IS NOT NULL \
+         AND (SELECT \"{ref_column}\" FROM \"{ref_table}\" WHERE \"{ref_column}\" = NEW.\"{column}\") IS NULL \
+         BEGIN SELECT RAISE(ABORT, 'fk violation'); END"
+    );
+    conn.execute_batch(&trigger_upd)?;
+    Ok(())
+}

@@ -1,0 +1,23 @@
+//! Tauri-managed application state.
+
+use crate::auth::AuthState;
+use crate::config::ConfigService;
+use crate::db::DbPool;
+use crate::logging::LogRingBuffer;
+use crate::modules::ModuleRegistry;
+use crate::network::NetworkService;
+use crate::queue::QueueService;
+use crate::windows::WindowManager;
+use std::sync::Arc;
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: DbPool,
+    pub logs: Arc<LogRingBuffer>,
+    pub config: Arc<ConfigService>,
+    pub auth: Arc<AuthState>,
+    pub modules: Arc<ModuleRegistry>,
+    pub network: Arc<NetworkService>,
+    pub queue: Arc<QueueService>,
+    pub windows: Arc<WindowManager>,
+}

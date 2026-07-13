@@ -1,0 +1,198 @@
+//! `master-modules` — the shared module SDK for the Master platform.
+//!
+//! This crate is the single source of truth for what a "module" is. Both the
+//! host app (`src-tauri`) and every module depend on it, so moving a module
+//! between Simple-Signage, smeMaster, and Master never requires touching the
+//! module's manifest or trait code.
+//!
+//! It intentionally contains NO Tauri or app-specific imports — it is a plain
+//! library so it compiles inside sidecar binaries and the host alike.
+
+use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
+
+/// Schema version of the module-manifest format. Bump when the JSON shape
+/// changes in a breaking way; `Master` rejects manifests with an incompatible
+/// `manifest_version`.
+pub const MANIFEST_VERSION: u32 = 1;
+
+/// Classification controls lifecycle defaults.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum ModuleClassification {
+    /// Always started at boot (db, logging, error, config, auth, system, ...).
+    #[default]
+    Infrastructure,
+    /// Started on demand via a feature flag or explicit `ensure_active`.
+    Optional,
+    /// App-specific business modules (crm, signage, invoicing, ...).
+    App,
+}
+
+/// Where a module runs. The same code, different execution context.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ModuleMode {
+    /// Compiled into the host binary; direct dispatch, no IPC overhead.
+    Embedded,
+    /// Separate binary launched on demand; JSON-RPC over stdio/socket.
+    Sidecar,
+    /// Sidecar binary with its own Tauri window for testing/inspection.
+    Standalone,
+}
+
+/// A declared configuration field exposed to the user (mirrors the existing
+/// `module-manifests/*.json` `config_fields` shape).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ConfigField {
+    pub key: String,
+    pub label: String,
+    #[serde(rename = "type")]
+    pub field_type: String, // string | number | boolean | select
+    #[serde(default)]
+    pub required: bool,
+    #[serde(default)]
+    pub secret: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub hint: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub default: Option<serde_json::Value>,
+}
+
+/// A table a module owns in the shared `modules.db`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModuleTable {
+    pub name: String,
+    #[serde(default)]
+    pub shared: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+}
+
+/// A dependency on another module.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModuleDependency {
+    pub module: String,
+    pub reason: String,
+    #[serde(default)]
+    pub required: bool,
+}
+
+/// Declared event a module publishes/subscribes to.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModuleEvent {
+    pub name: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub description: Option<String>,
+    #[serde(default)]
+    pub direction: EventDirection,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "lowercase")]
+pub enum EventDirection {
+    #[default]
+    Publishes,
+    Subscribes,
+    Both,
+}
+
+/// The on-disk module manifest (`module-manifests/<id>.json`).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModuleManifest {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default = "default_manifest_version")]
+    pub manifest_version: u32,
+    #[serde(default = "default_version")]
+    pub version: String,
+    #[serde(default)]
+    pub classification: ModuleClassification,
+    #[serde(default)]
+    pub dependencies: Vec<ModuleDependency>,
+    #[serde(default)]
+    pub tables: Vec<ModuleTable>,
+    #[serde(default)]
+    pub events: Vec<ModuleEvent>,
+    #[serde(default)]
+    pub config_fields: Vec<ConfigField>,
+    #[serde(default)]
+    pub always_active: bool,
+}
+
+fn default_manifest_version() -> u32 {
+    MANIFEST_VERSION
+}
+fn default_version() -> String {
+    "0.1.0".into()
+}
+
+impl ModuleManifest {
+    /// Parse a manifest from JSON, validating the schema version.
+    pub fn from_json(bytes: &[u8]) -> Result<Self, ModuleSdkError> {
+        let m: ModuleManifest = serde_json::from_slice(bytes)
+            .map_err(|e| ModuleSdkError::InvalidManifest(e.to_string()))?;
+        if m.manifest_version > MANIFEST_VERSION {
+            return Err(ModuleSdkError::UnsupportedVersion {
+                got: m.manifest_version,
+                max: MANIFEST_VERSION,
+            });
+        }
+        Ok(m)
+    }
+}
+
+/// Lifecycle state — identical to the state machine in `modularized.md` §4.1.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ModuleStatus {
+    Registered,
+    Starting,
+    Active,
+    Stopping,
+    Stopped,
+    Failed,
+}
+
+/// Summary the frontend consumes (stable shape from day one).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ModuleInfo {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub classification: ModuleClassification,
+    pub status: ModuleStatus,
+}
+
+/// Errors produced by this SDK.
+#[derive(Debug, thiserror::Error)]
+pub enum ModuleSdkError {
+    #[error("invalid module manifest: {0}")]
+    InvalidManifest(String),
+    #[error("unsupported manifest version {got} (max supported {max})")]
+    UnsupportedVersion { got: u32, max: u32 },
+    #[error("module not registered: {0}")]
+    NotRegistered(String),
+    #[error("module subsystem inactive: {0}")]
+    Inactive(String),
+    #[error("module not found: {0}")]
+    NotFound(String),
+}
+
+/// Convenience: merge config values over manifest defaults.
+pub fn resolve_config(
+    fields: &[ConfigField],
+    user: &HashMap<String, serde_json::Value>,
+) -> HashMap<String, serde_json::Value> {
+    let mut out = HashMap::new();
+    for f in fields {
+        if let Some(v) = user.get(&f.key) {
+            out.insert(f.key.clone(), v.clone());
+        } else if let Some(d) = &f.default {
+            out.insert(f.key.clone(), d.clone());
+        }
+    }
+    out
+}

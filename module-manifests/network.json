@@ -1,0 +1,23 @@
+{
+  "id": "network",
+  "name": "Network Discovery",
+  "description": "LAN device discovery via mDNS advertising. Broadcasts device presence and service information for peer discovery on the local network.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_mdns", "enable_lan_discovery"],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "db", "reason": "Persists discovered peers and service records", "required": true }
+  ],
+  "tables": [],
+  "events": [
+    { "name": "network:device-found", "description": "A device was discovered on the LAN", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "network_discovery_enabled", "label": "LAN Discovery", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Enable mDNS LAN device discovery" },
+    { "key": "network_mdns_service_name", "label": "mDNS Service Name", "type": "StringType", "required": false, "secret": false, "default": "sme-master", "hint": "mDNS service type advertised on the network" },
+    { "key": "network_discovery_interval_seconds", "label": "Discovery Interval (s)", "type": "NumberType", "required": false, "secret": false, "default": 10, "hint": "Seconds between discovery scans" }
+  ],
+  "always_active": false
+}

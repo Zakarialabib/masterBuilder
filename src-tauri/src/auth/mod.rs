@@ -1,0 +1,155 @@
+//! Local master-password auth scaffolding with a pluggable `AuthProvider` trait
+//! (OAuth plugs in later without touching consumers).
+
+use crate::db::DbConn;
+use crate::db::DbPool;
+use crate::error::AppError;
+use argon2::password_hash::{
+    rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString,
+};
+use argon2::Argon2;
+use serde::{Deserialize, Serialize};
+use std::sync::RwLock;
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Session {
+    pub id: String,
+    pub user_id: String,
+    pub token: String,
+    pub expires_at: String, // ISO-8601
+}
+
+pub struct AuthState {
+    pub current: RwLock<Option<Session>>,
+}
+
+impl Default for AuthState {
+    fn default() -> Self {
+        Self {
+            current: RwLock::new(None),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum LoginCredentials {
+    Local { username: String, password: String },
+    // OAuth { provider, code } reserved for later.
+}
+
+#[async_trait::async_trait]
+pub trait AuthProvider: Send + Sync {
+    async fn login(&self, creds: LoginCredentials) -> Result<Session, AppError>;
+    async fn logout(&self, token: &str) -> Result<(), AppError>;
+    async fn validate(&self, token: &str) -> Result<Session, AppError>;
+}
+
+/// Argon2id local provider.
+pub struct LocalProvider {
+    pool: DbPool,
+}
+
+impl LocalProvider {
+    pub fn new(pool: DbPool) -> Self {
+        Self { pool }
+    }
+
+    fn conn(&self) -> Result<DbConn, AppError> {
+        self.pool.get().map_err(|e| AppError::Database(e.to_string()))
+    }
+
+    fn hash(password: &str) -> Result<String, AppError> {
+        let salt = SaltString::generate(&mut OsRng);
+        let hash = Argon2::default()
+            .hash_password(password.as_bytes(), &salt)
+            .map_err(|e| AppError::Auth(e.to_string()))?
+            .to_string();
+        Ok(hash)
+    }
+
+    fn verify(hash: &str, password: &str) -> Result<bool, AppError> {
+        let parsed = PasswordHash::new(hash).map_err(|e| AppError::Auth(e.to_string()))?;
+        Ok(Argon2::default()
+            .verify_password(password.as_bytes(), &parsed)
+            .is_ok())
+    }
+
+    /// Seed a default admin on first run; returns true if a force-pw-change is required.
+    pub fn ensure_default_user(&self) -> Result<bool, AppError> {
+        let conn = self.conn()?;
+        let count: i64 = conn.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
+        if count > 0 {
+            return Ok(false);
+        }
+        let id = uuid::Uuid::new_v4().to_string();
+        let now = chrono::Utc::now().to_rfc3339();
+        let hash = Self::hash("admin123")?; // documented default; force change on first login
+        conn.execute(
+            "INSERT INTO users (id, username, password_hash, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params!["admin", "admin", &hash, &now, &now],
+        )?;
+        Ok(true)
+    }
+}
+
+#[async_trait::async_trait]
+impl AuthProvider for LocalProvider {
+    async fn login(&self, creds: LoginCredentials) -> Result<Session, AppError> {
+        let LoginCredentials::Local { username, password } = creds;
+        let conn = self.conn()?;
+        let row: (String, String) = conn.query_row(
+            "SELECT id, password_hash FROM users WHERE username = ?1",
+            [username],
+            |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
+        )?;
+        if !Self::verify(&row.1, &password)? {
+            return Err(AppError::Auth("invalid credentials".into()));
+        }
+        let token = uuid::Uuid::new_v4().to_string();
+        let expires = chrono::Utc::now() + chrono::Duration::days(7);
+        let session = Session {
+            id: uuid::Uuid::new_v4().to_string(),
+            user_id: row.0.clone(),
+            token: token.clone(),
+            expires_at: expires.to_rfc3339(),
+        };
+        conn.execute(
+            "INSERT INTO sessions (id, user_id, token, expires_at, created_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            rusqlite::params![
+                &session.id,
+                &session.user_id,
+                &session.token,
+                &session.expires_at,
+                chrono::Utc::now().to_rfc3339()
+            ],
+        )?;
+        Ok(session)
+    }
+
+    async fn logout(&self, token: &str) -> Result<(), AppError> {
+        self.conn()?.execute("DELETE FROM sessions WHERE token = ?1", [token])?;
+        Ok(())
+    }
+
+    async fn validate(&self, token: &str) -> Result<Session, AppError> {
+        let conn = self.conn()?;
+        let s: Session = conn.query_row(
+            "SELECT id, user_id, token, expires_at FROM sessions WHERE token = ?1",
+            [token],
+            |r| {
+                Ok(Session {
+                    id: r.get(0)?,
+                    user_id: r.get(1)?,
+                    token: r.get(2)?,
+                    expires_at: r.get(3)?,
+                })
+            },
+        )?;
+        if chrono::DateTime::parse_from_rfc3339(&s.expires_at).map(|t| t < chrono::Utc::now()).unwrap_or(true) {
+            return Err(AppError::Auth("session expired".into()));
+        }
+        Ok(s)
+    }
+}

@@ -1,0 +1,29 @@
+{
+  "id": "compliance",
+  "name": "Compliance & Retention",
+  "description": "Data compliance management: retention policies, legal hold, and data export/delete for GDPR/CCPA compliance. Backed by db::compliance data access layer, integrates with security for audit logging and export for portable subject-data export.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["gdpr", "ccpa"],
+  "tool_types": ["compliance"],
+  "dependencies": [
+    { "module": "db", "reason": "Compliance data access for retention and holds", "required": true },
+    { "module": "security", "reason": "Provides audit logging for compliance actions", "required": true },
+    { "module": "export", "reason": "Exports subject data for GDPR/CCPA requests", "required": true }
+  ],
+  "tables": [
+    { "name": "retention_policies", "description": "Configured data retention policies", "shared": false },
+    { "name": "legal_holds", "description": "Active legal hold directives", "shared": false },
+    { "name": "data_export_requests", "description": "Subject data export/delete requests", "shared": false }
+  ],
+  "events": [
+    { "name": "compliance:retention-applied", "description": "A retention policy was applied to data", "direction": "publishes" },
+    { "name": "compliance:export-requested", "description": "A data export or deletion request was submitted", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "default_retention_days", "label": "Default Retention (Days)", "type": "NumberType", "required": false, "secret": false, "default": 365, "hint": "Default number of days to retain data" },
+    { "key": "enable_gdpr", "label": "Enable GDPR", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Enable GDPR data-subject request handling" }
+  ],
+  "always_active": false
+}

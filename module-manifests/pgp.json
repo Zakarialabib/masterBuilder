@@ -1,0 +1,21 @@
+{
+  "id": "pgp",
+  "name": "PGP Encryption",
+  "description": "Sequoia OpenPGP integration for email encryption and signing. Key management (generate, import, export), encrypt/decrypt, sign/verify. Registered as Tauri plugin with IPC commands.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": [],
+  "tool_types": ["email"],
+  "dependencies": [
+    { "module": "security", "reason": "Key storage and encryption key management", "required": true }
+  ],
+  "tables": [
+    { "name": "pgp_keys", "description": "PGP public/private key rings and metadata", "shared": false }
+  ],
+  "events": [
+    { "name": "pgp:key-rotated", "description": "A PGP key was rotated", "direction": "publishes" }
+  ],
+  "config_fields": [],
+  "always_active": false
+}

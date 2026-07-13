@@ -1,0 +1,19 @@
+{
+  "id": "dns",
+  "name": "DNS Resolution",
+  "description": "Async DNS resolution using trust-dns-resolver with tokio runtime. Used by deliverability module for SPF, DKIM, DMARC lookups and by SMTP for MX resolution.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": [],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "network", "reason": "Underlying async DNS/network transport", "required": true }
+  ],
+  "tables": [],
+  "events": [
+    { "name": "dns:resolved", "description": "A DNS record was resolved (MX/SPF/DKIM/DMARC)", "direction": "publishes" }
+  ],
+  "config_fields": [],
+  "always_active": false
+}

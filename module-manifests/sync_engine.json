@@ -1,0 +1,35 @@
+{
+  "id": "sync_engine",
+  "name": "CRDT Sync Engine",
+  "description": "Automerge CRDT-based multi-device synchronization over LAN and relay transports. Provides document management (create, load, save, merge), peer discovery via mDNS, protocol encoding/decoding, transport layer, and storage backend. Integrates with the pairing module for trust-on-first-use device onboarding, broadcasts peer status and connection changes, and enables offline-first collaborative data sync.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_sync"],
+  "tool_types": ["sync"],
+  "dependencies": [
+    { "module": "db", "reason": "Persists sync document state", "required": true },
+    { "module": "device", "reason": "Peer device management", "required": true },
+    { "module": "pairing", "reason": "Onboards and secures peer devices via trust-on-first-use", "required": false },
+    { "module": "network", "reason": "mDNS discovery and LAN transport for peers", "required": false }
+  ],
+  "tables": [
+    { "name": "sync_documents", "description": "CRDT document state store", "shared": true },
+    { "name": "sync_peers", "description": "Known peer devices", "shared": true },
+    { "name": "sync_changes", "description": "Change log for documents", "shared": true }
+  ],
+  "events": [
+    { "name": "sync:peer-connected", "description": "A peer device connected and completed pairing", "direction": "publishes" },
+    { "name": "sync:device-online", "description": "A peer device came online", "direction": "publishes" },
+    { "name": "sync:device-offline", "description": "A peer device went offline", "direction": "publishes" },
+    { "name": "sync:document-merged", "description": "A document was merged successfully", "direction": "publishes" },
+    { "name": "sync:document-conflict", "description": "A document merge conflict occurred", "direction": "publishes" },
+    { "name": "sync:status", "description": "Overall sync status changed", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "sync_enabled", "label": "Enable Sync", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Turn on multi-device CRDT sync" },
+    { "key": "sync_endpoint", "label": "Sync Server URL", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "URL of the sync relay/server" },
+    { "key": "sync_conflict_policy", "label": "Conflict Resolution", "type": "StringType", "required": false, "secret": false, "default": "last_write", "hint": "How merge conflicts are resolved" }
+  ],
+  "always_active": false
+}

@@ -1,0 +1,34 @@
+{
+  "id": "contacts",
+  "name": "Contact Management",
+  "description": "Contact CRUD, groups, tags, dynamic segments, activity context, and scoring. Backed by the db::contacts data-access layer and surfaced to the CRM pipeline and campaigns modules.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_contacts"],
+  "tool_types": ["crm"],
+  "dependencies": [
+    { "module": "db", "reason": "Persists contacts, groups, tags", "required": true },
+    { "module": "data_cache", "reason": "Caches contact data for UI responsiveness", "required": false }
+  ],
+  "tables": [
+    { "name": "contacts", "description": "Contact records", "shared": true },
+    { "name": "contact_groups", "description": "Contact group records", "shared": true },
+    { "name": "contact_tags", "description": "Contact tag records", "shared": true },
+    { "name": "contact_segments", "description": "Saved dynamic segment definitions", "shared": true },
+    { "name": "contact_scores", "description": "Per-contact scoring values", "shared": true },
+    { "name": "contact_activities", "description": "Activity history per contact", "shared": true }
+  ],
+  "events": [
+    { "name": "contact:created", "description": "A contact was created", "direction": "publishes" },
+    { "name": "contact:updated", "description": "A contact was updated", "direction": "publishes" },
+    { "name": "contact:deleted", "description": "A contact was deleted", "direction": "publishes" },
+    { "name": "contact:segment-changed", "description": "Contact segment membership changed", "direction": "publishes" },
+    { "name": "contact:imported", "description": "Contacts were imported in bulk", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "contacts_dedupe", "label": "Deduplicate on Import", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Merge duplicates when importing contacts" },
+    { "key": "contacts_default_group", "label": "Default Group", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "Group auto-assigned to newly created contacts" }
+  ],
+  "always_active": false
+}

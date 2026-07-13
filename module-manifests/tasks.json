@@ -1,0 +1,30 @@
+{
+  "id": "tasks",
+  "name": "Task Management",
+  "description": "Task CRUD with priorities, due dates, recurrence rules, multiple views (list/kanban/calendar), and linked workflow support. Backed by the db::tasks data-access layer.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_tasks"],
+  "tool_types": ["tasks"],
+  "dependencies": [
+    { "module": "db", "reason": "Tasks data access", "required": true },
+    { "module": "workflows", "reason": "Completed tasks trigger automation", "required": false }
+  ],
+  "tables": [
+    { "name": "tasks", "description": "Task records", "shared": true },
+    { "name": "task_recurrences", "description": "Recurrence rule definitions", "shared": true },
+    { "name": "task_comments", "description": "Comments on tasks", "shared": true }
+  ],
+  "events": [
+    { "name": "task:created", "description": "A task was created", "direction": "publishes" },
+    { "name": "task:updated", "description": "A task was updated", "direction": "publishes" },
+    { "name": "task:completed", "description": "A task was marked completed", "direction": "publishes" },
+    { "name": "task:due", "description": "A task due date was reached", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "tasks_default_view", "label": "Default View", "type": "StringType", "required": false, "secret": false, "default": "list", "hint": "Default task view (list/kanban/calendar)" },
+    { "key": "tasks_default_priority", "label": "Default Priority", "type": "StringType", "required": false, "secret": false, "default": "medium", "hint": "Priority assigned to new tasks" }
+  ],
+  "always_active": false
+}

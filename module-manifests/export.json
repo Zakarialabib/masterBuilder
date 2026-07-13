@@ -1,0 +1,30 @@
+{
+  "id": "export",
+  "name": "Backup & Export",
+  "description": "Database backup scheduler (configurable cron-style), export commands for data portability, and backup configuration management. Backup archives are encrypted at rest via the security module.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["scheduled_backup"],
+  "tool_types": ["export", "backup"],
+  "dependencies": [
+    { "module": "db", "reason": "Backs up the SQLite data store", "required": true },
+    { "module": "security", "reason": "Encrypts backup archives at rest", "required": true }
+  ],
+  "tables": [
+    { "name": "backup_jobs", "description": "Scheduled and ad-hoc backup jobs", "shared": false },
+    { "name": "backup_snapshots", "description": "Recorded backup snapshots and metadata", "shared": false }
+  ],
+  "events": [
+    { "name": "export:backup-started", "description": "A backup job started", "direction": "publishes" },
+    { "name": "export:completed", "description": "An export or backup completed", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "backup_enabled", "label": "Automatic Backups", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Enable scheduled data-store backups" },
+    { "key": "backup_interval_hours", "label": "Backup Interval", "type": "NumberType", "required": false, "secret": false, "default": 24, "hint": "Hours between automatic backups" },
+    { "key": "backup_path", "label": "Backup Path", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "Directory to store backup archives" },
+    { "key": "schedule_cron", "label": "Schedule (Cron)", "type": "StringType", "required": false, "secret": false, "default": "0 2 * * *", "hint": "Cron expression for scheduled backups" },
+    { "key": "encrypt_backups", "label": "Encrypt Backups", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Encrypt backup archives using the security module" }
+  ],
+  "always_active": false
+}

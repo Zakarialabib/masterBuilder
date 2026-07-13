@@ -1,0 +1,31 @@
+{
+  "id": "invoicing",
+  "name": "Invoicing",
+  "description": "Invoice generation, management, and tracking with line items, payments, and overdue detection. Backed by the db::invoicing data-access layer. Part of the business management feature set.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_invoicing"],
+  "tool_types": ["business"],
+  "dependencies": [
+    { "module": "db", "reason": "Persists invoice records", "required": true },
+    { "module": "contacts", "reason": "Links invoices to customer contacts", "required": false }
+  ],
+  "tables": [
+    { "name": "invoices", "description": "Invoice header records", "shared": true },
+    { "name": "invoice_items", "description": "Invoice line items", "shared": true },
+    { "name": "invoice_payments", "description": "Recorded payments against invoices", "shared": true }
+  ],
+  "events": [
+    { "name": "invoicing:invoice-created", "description": "An invoice was created", "direction": "publishes" },
+    { "name": "invoicing:invoice-paid", "description": "An invoice was marked paid", "direction": "publishes" },
+    { "name": "invoicing:invoice-overdue", "description": "An invoice became overdue", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "invoicing_default_currency", "label": "Default Currency", "type": "StringType", "required": false, "secret": false, "default": "USD", "hint": "Currency used for invoices" },
+    { "key": "invoicing_tax_rate", "label": "Default Tax Rate (%)", "type": "NumberType", "required": false, "secret": false, "default": 0, "hint": "Default tax rate applied to line items" },
+    { "key": "invoicing_overdue_days", "label": "Overdue After (days)", "type": "NumberType", "required": false, "secret": false, "default": 30, "hint": "Days after the due date to flag an invoice overdue" },
+    { "key": "invoicing_prefix", "label": "Invoice Number Prefix", "type": "StringType", "required": false, "secret": false, "default": "INV-", "hint": "Prefix for generated invoice numbers" }
+  ],
+  "always_active": false
+}

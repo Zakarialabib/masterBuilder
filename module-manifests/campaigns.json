@@ -1,0 +1,34 @@
+{
+  "id": "campaigns",
+  "name": "Email Campaigns",
+  "description": "Campaign builder, mail merge, A/B testing, delivery analytics, and outreach workflows. Backed by the db::campaigns data-access layer with send scheduling, bounce tracking, and open/click analytics.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_campaigns"],
+  "tool_types": ["email", "crm"],
+  "dependencies": [
+    { "module": "db", "reason": "Campaign data access", "required": true },
+    { "module": "contacts", "reason": "Contact targeting and segments", "required": true },
+    { "module": "smtp", "reason": "Sends campaign emails", "required": true }
+  ],
+  "tables": [
+    { "name": "campaigns", "description": "Campaign definitions and content", "shared": true },
+    { "name": "campaign_sends", "description": "Per-recipient send records", "shared": true },
+    { "name": "campaign_bounces", "description": "Bounce tracking records", "shared": true },
+    { "name": "campaign_links", "description": "Tracked link click records", "shared": true }
+  ],
+  "events": [
+    { "name": "campaign:scheduled", "description": "A campaign was scheduled for sending", "direction": "publishes" },
+    { "name": "campaign:sent", "description": "A campaign send completed", "direction": "publishes" },
+    { "name": "campaign:opened", "description": "A recipient opened a campaign email", "direction": "publishes" },
+    { "name": "campaign:bounced", "description": "A campaign email bounced", "direction": "publishes" },
+    { "name": "campaign:link-clicked", "description": "A tracked campaign link was clicked", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "campaign_from_name", "label": "From Name", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "Default sender display name" },
+    { "key": "campaign_reply_to", "label": "Reply-To Address", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "Reply-To header applied to sends" },
+    { "key": "campaign_track_opens", "label": "Track Opens", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Embed an open-tracking pixel" }
+  ],
+  "always_active": false
+}

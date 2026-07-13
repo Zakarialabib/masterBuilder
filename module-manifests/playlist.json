@@ -1,0 +1,31 @@
+{
+  "id": "playlist",
+  "name": "Playlist Manager",
+  "description": "Playlist CRUD, playlist item reordering, session tracking, and playthrough management for scheduled signage playback.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_playlists"],
+  "tool_types": ["playlists"],
+  "dependencies": [
+    { "module": "db", "reason": "Persists playlists and items", "required": true },
+    { "module": "media", "reason": "Resolves media assets referenced by items", "required": true },
+    { "module": "display", "reason": "Targets playlists at displays", "required": true },
+    { "module": "scheduler", "reason": "Reacts to schedule activation to start sessions", "required": true }
+  ],
+  "tables": [
+    { "name": "playlists", "description": "Playlist records", "shared": true },
+    { "name": "playlist_items", "description": "Playlist item records", "shared": true }
+  ],
+  "events": [
+    { "name": "playlist:reordered", "description": "Playlist item order changed", "direction": "publishes" },
+    { "name": "playlist:session-started", "description": "A playback session started", "direction": "publishes" },
+    { "name": "scheduler:activated", "description": "Reacts to an activated schedule to start a session", "direction": "subscribes" }
+  ],
+  "config_fields": [
+    { "key": "shuffle", "label": "Shuffle", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Shuffle playlist item order" },
+    { "key": "loop", "label": "Loop", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Loop the playlist when complete" },
+    { "key": "default_transition_ms", "label": "Default Transition (ms)", "type": "NumberType", "required": false, "secret": false, "default": 500, "hint": "Default transition time between items in milliseconds" }
+  ],
+  "always_active": false
+}

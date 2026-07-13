@@ -1,0 +1,29 @@
+{
+  "id": "accounting",
+  "name": "Accounting",
+  "description": "Financial accounting features: ledgers, transactions, reports, and multi-currency support. Commands in commands::accounting.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["multi_currency"],
+  "tool_types": ["business"],
+  "dependencies": [
+    { "module": "db", "reason": "Persists ledgers, accounts, and transactions", "required": true },
+    { "module": "workflows", "reason": "Automates period-close and reporting workflows", "required": false }
+  ],
+  "tables": [
+    { "name": "ledgers", "description": "Chart of accounts and ledger definitions", "shared": false },
+    { "name": "accounts", "description": "Account balances and metadata", "shared": false },
+    { "name": "transactions", "description": "Posted financial transactions", "shared": false }
+  ],
+  "events": [
+    { "name": "accounting:transaction-posted", "description": "A financial transaction was posted", "direction": "publishes" },
+    { "name": "workflow:rule-triggered", "description": "Reacts to workflow rules for period-close automation", "direction": "subscribes" }
+  ],
+  "config_fields": [
+    { "key": "fiscal_year_start", "label": "Fiscal Year Start", "type": "StringType", "required": true, "secret": false, "default": "01-01", "hint": "Month-day the fiscal year begins (MM-DD)" },
+    { "key": "default_currency", "label": "Default Currency", "type": "StringType", "required": true, "secret": false, "default": "USD", "hint": "ISO 4217 currency code used by default" },
+    { "key": "enable_multi_currency", "label": "Enable Multi-Currency", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Allow transactions in multiple currencies" }
+  ],
+  "always_active": false
+}

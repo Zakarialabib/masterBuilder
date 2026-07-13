@@ -1,0 +1,20 @@
+{
+  "id": "jmap",
+  "name": "JMAP Protocol",
+  "description": "JMAP (JSON Meta Application Protocol) client for email, calendars, and contacts. Provides an alternative to IMAP/CalDAV for compatible providers.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": [],
+  "tool_types": ["email"],
+  "dependencies": [
+    { "module": "oauth", "reason": "OAuth token management for JMAP providers", "required": true },
+    { "module": "security", "reason": "Secure credential handling", "required": true }
+  ],
+  "tables": [],
+  "events": [
+    { "name": "mail:received", "description": "New email received via JMAP push", "direction": "publishes" }
+  ],
+  "config_fields": [],
+  "always_active": false
+}

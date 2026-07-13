@@ -1,0 +1,22 @@
+{
+  "id": "autonomous",
+  "name": "Autonomous Health System",
+  "description": "Autonomous system health monitoring loop. Continuously evaluates system metrics (CPU, memory, temperature, network) and triggers adaptation strategies for self-healing.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_offline_resilience"],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "orchestrator", "reason": "Decision matrix and adaptation application", "required": true },
+    { "module": "logging", "reason": "Health and anomaly diagnostics logging", "required": true },
+    { "module": "state", "reason": "Persistent health and threshold state", "required": true }
+  ],
+  "tables": [],
+  "events": [
+    { "name": "autonomous:anomaly", "description": "A system anomaly was detected", "direction": "publishes" },
+    { "name": "errors:threshold", "description": "Error threshold exceeded", "direction": "subscribes" }
+  ],
+  "config_fields": [],
+  "always_active": false
+}

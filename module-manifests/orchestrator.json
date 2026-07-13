@@ -1,0 +1,27 @@
+{
+  "id": "orchestrator",
+  "name": "Orchestrator Engine",
+  "description": "System orchestration: Service trait and ServiceRegistry, StateMachine (Booting/Onboarding/Ready), SubsystemRegistry (Inactive/Dormant/Starting/Active/Failed), ToolRegistry gating, Watchdog (30s health monitor with restart), gating guards, init lifecycle, and onboarding flow.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "infrastructure",
+  "feature_flags": [],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "db", "reason": "Reads onboarding/tool state, persists subsystem state", "required": true },
+    { "module": "events", "reason": "Emits lifecycle events via EventBus", "required": true },
+    { "module": "state", "reason": "References AppState/AppConfig during init", "required": false }
+  ],
+  "tables": [],
+  "events": [
+    { "name": "init:progress", "description": "Init lifecycle progress updates", "direction": "publishes" },
+    { "name": "init:complete", "description": "Init sequence finished", "direction": "publishes" },
+    { "name": "subsystem:state-changed", "description": "Subsystem registry state transition (Inactive/Dormant/Starting/Active/Failed)", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "watchdog_interval_s", "label": "Watchdog Interval (s)", "type": "NumberType", "required": false, "secret": false, "default": 30, "hint": "Health-check interval for the Watchdog" },
+    { "key": "watchdog_restart", "label": "Watchdog Auto-Restart", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Restart subsystems that fail health checks" },
+    { "key": "max_restart_attempts", "label": "Max Restart Attempts", "type": "NumberType", "required": false, "secret": false, "default": 3, "hint": "Restart attempts before marking a subsystem Failed" }
+  ],
+  "always_active": true
+}

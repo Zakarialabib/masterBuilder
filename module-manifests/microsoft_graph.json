@@ -1,0 +1,24 @@
+{
+  "id": "microsoft_graph",
+  "name": "Microsoft Graph",
+  "description": "Microsoft Graph API integration for email, calendar, and contacts via the Microsoft 365 ecosystem. OAuth-based authentication and REST API client.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": [],
+  "tool_types": ["email"],
+  "dependencies": [
+    { "module": "oauth", "reason": "OAuth token management for Graph API", "required": true },
+    { "module": "security", "reason": "Secure token and credential handling", "required": true },
+    { "module": "contacts", "reason": "Syncs M365 contacts", "required": true },
+    { "module": "calendar", "reason": "Syncs M365 calendar events", "required": true }
+  ],
+  "tables": [],
+  "events": [
+    { "name": "mail:received", "description": "New email received via Graph webhooks", "direction": "publishes" },
+    { "name": "contact:updated", "description": "A contact was created or updated", "direction": "publishes" },
+    { "name": "calendar:event-synced", "description": "A calendar event was synced", "direction": "publishes" }
+  ],
+  "config_fields": [],
+  "always_active": false
+}

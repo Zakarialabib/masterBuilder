@@ -1,0 +1,26 @@
+{
+  "id": "logging",
+  "name": "In-Memory Logger",
+  "description": "In-memory ring-buffer log store (1000 entries) acting as the default logging sink, IPC commands for frontend log retrieval and clearing, and LogEntry types with level/category/data support. Bridges the log crate output to a frontend-consumable format and republishes notable entries on the EventBus.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "infrastructure",
+  "feature_flags": [],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "events", "reason": "Publishes log events onto the EventBus", "required": true }
+  ],
+  "tables": [],
+  "events": [
+    { "name": "log:recent", "description": "Emitted when a new entry is recorded in the ring buffer", "direction": "publishes" },
+    { "name": "log:cleared", "description": "Emitted when the ring buffer is cleared", "direction": "publishes" },
+    { "name": "error:occurred", "description": "Consumes error events to record them as log entries", "direction": "subscribes" }
+  ],
+  "config_fields": [
+    { "key": "ring_buffer_size", "label": "Ring Buffer Size", "type": "NumberType", "required": false, "secret": false, "default": 1000, "hint": "Maximum number of retained log entries" },
+    { "key": "min_level", "label": "Minimum Level", "type": "SelectType", "required": false, "secret": false, "default": "info", "hint": "Minimum log level captured (trace/debug/info/warn/error)" },
+    { "key": "capture_categories", "label": "Capture Categories", "type": "StringType", "required": false, "secret": false, "default": null, "hint": "Comma-separated category allow-list (empty = all)" },
+    { "key": "forward_to_events", "label": "Forward To Events", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Emit log:recent events for notable entries" }
+  ],
+  "always_active": true
+}

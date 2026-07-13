@@ -1,0 +1,33 @@
+{
+  "id": "device",
+  "name": "Device Management",
+  "description": "Device identity, pairing lifecycle, LAN sync commands, sync persistence (Automerge CRDT storage), and sync type definitions. Manages peer-to-peer device relationships for multi-device sync.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "app",
+  "feature_flags": ["enable_pairing", "enable_lan_sync", "enable_crdt"],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "db", "reason": "Persists device pairing state", "required": true },
+    { "module": "security", "reason": "Secure storage for device credentials and keys", "required": true },
+    { "module": "sync_engine", "reason": "Uses CRDT document sync", "required": true }
+  ],
+  "tables": [
+    { "name": "devices", "description": "Known devices and identities", "shared": false },
+    { "name": "device_pairs", "description": "Paired device relationships", "shared": false },
+    { "name": "device_crdt", "description": "Automerge CRDT document storage", "shared": false }
+  ],
+  "events": [
+    { "name": "device:discovered", "description": "A new device was discovered", "direction": "publishes" },
+    { "name": "device:paired", "description": "Devices were paired", "direction": "publishes" },
+    { "name": "device:unpaired", "description": "Devices were unpaired", "direction": "publishes" },
+    { "name": "device:crdt-conflict", "description": "CRDT document conflict detected", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "device_name", "label": "Device Name", "type": "StringType", "required": false, "secret": false, "default": null, "hint": "Human-readable name for this device" },
+    { "key": "device_pairing_enabled", "label": "Pairing Enabled", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Allow this device to pair with peers" },
+    { "key": "device_lan_sync_enabled", "label": "LAN Sync", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Sync over the local network" },
+    { "key": "device_crdt_enabled", "label": "CRDT Sync", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Enable Automerge CRDT document sync" }
+  ],
+  "always_active": true
+}

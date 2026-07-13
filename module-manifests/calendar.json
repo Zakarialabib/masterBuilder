@@ -1,0 +1,32 @@
+{
+  "id": "calendar",
+  "name": "Calendar & Events",
+  "description": "Calendar views, event CRUD, CalDAV sync (via the background service), iCal parsing, and event reminders. Backed by the db::calendar data-access layer.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_calendar"],
+  "tool_types": ["calendar"],
+  "dependencies": [
+    { "module": "db", "reason": "Calendar data access", "required": true },
+    { "module": "background", "reason": "Caldav background sync", "required": false }
+  ],
+  "tables": [
+    { "name": "calendar_calendars", "description": "Calendar container definitions", "shared": true },
+    { "name": "calendar_events", "description": "Calendar event records", "shared": true },
+    { "name": "calendar_reminders", "description": "Event reminder records", "shared": true }
+  ],
+  "events": [
+    { "name": "calendar:event-created", "description": "An event was created", "direction": "publishes" },
+    { "name": "calendar:event-updated", "description": "An event was updated", "direction": "publishes" },
+    { "name": "calendar:event-deleted", "description": "An event was deleted", "direction": "publishes" },
+    { "name": "calendar:reminder-due", "description": "An event reminder is due", "direction": "publishes" },
+    { "name": "calendar:sync-complete", "description": "Caldav sync finished", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "calendar_default_view", "label": "Default View", "type": "StringType", "required": false, "secret": false, "default": "week", "hint": "Default calendar view (day/week/month)" },
+    { "key": "calendar_week_start", "label": "Week Starts On", "type": "StringType", "required": false, "secret": false, "default": "monday", "hint": "First day of the week" },
+    { "key": "calendar_enable_caldav", "label": "Enable CalDAV Sync", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Sync calendars via the background CalDAV service" }
+  ],
+  "always_active": false
+}

@@ -1,0 +1,29 @@
+{
+  "id": "error_reporter",
+  "name": "Error Reporter",
+  "description": "Crash-safe error triage with SHA-256 fingerprint-based de-duplication, lifecycle tracking (resolved/unresolved), configurable severity levels, and IPC commands for frontend integration. Consumes error:occurred events and persists reports to the error_reports table.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "infrastructure",
+  "feature_flags": [],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "db", "reason": "Persists error reports to the error_reports table", "required": true },
+    { "module": "errors", "reason": "Classifies reports by AppError type", "required": false },
+    { "module": "logging", "reason": "Logs report creation and resolution", "required": false }
+  ],
+  "tables": [
+    { "name": "error_reports", "description": "Error reports with fingerprint dedup", "shared": false }
+  ],
+  "events": [
+    { "name": "error:occurred", "description": "Consumes error events to create triage reports", "direction": "subscribes" },
+    { "name": "error_reporter:resolved", "description": "A stored error report was resolved", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "max_reports", "label": "Max Reports", "type": "NumberType", "required": false, "secret": false, "default": 500, "hint": "Maximum retained error reports" },
+    { "key": "retention_days", "label": "Retention (days)", "type": "NumberType", "required": false, "secret": false, "default": 30, "hint": "Days before old reports are purged" },
+    { "key": "min_severity", "label": "Min Severity", "type": "SelectType", "required": false, "secret": false, "default": "warn", "hint": "Minimum severity stored (trace/debug/info/warn/error)" },
+    { "key": "dedupe_enabled", "label": "Dedupe Enabled", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "De-duplicate reports by SHA-256 fingerprint" }
+  ],
+  "always_active": true
+}

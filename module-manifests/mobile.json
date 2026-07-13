@@ -1,0 +1,25 @@
+{
+  "id": "mobile",
+  "name": "Mobile Companion",
+  "description": "Android/iOS mobile companion backend. Provides device status aggregation, emergency override, remote reboot, paired device management, and push notification support.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_mobile_companion", "enable_push", "enable_remote_reboot"],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "device", "reason": "Manages paired device relationships", "required": true },
+    { "module": "db", "reason": "Stores companion state and paired mobile devices", "required": true },
+    { "module": "network", "reason": "Reaches mobile companions over the LAN", "required": false },
+    { "module": "notifications", "reason": "Delivers push and alert notifications", "required": false }
+  ],
+  "tables": [],
+  "events": [],
+  "config_fields": [
+    { "key": "mobile_enabled", "label": "Mobile Companion Enabled", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Enable the mobile companion backend" },
+    { "key": "mobile_heartbeat_interval", "label": "Heartbeat Interval (s)", "type": "NumberType", "required": false, "secret": false, "default": 30, "hint": "Seconds between companion heartbeat pings" },
+    { "key": "mobile_remote_reboot_enabled", "label": "Remote Reboot", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Allow remote reboot of paired devices" },
+    { "key": "mobile_push_token", "label": "Push Token", "type": "SecretType", "required": false, "secret": true, "default": null, "hint": "Push notification registration token" }
+  ],
+  "always_active": false
+}

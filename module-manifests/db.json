@@ -1,0 +1,30 @@
+{
+  "id": "db",
+  "name": "Database Core",
+  "description": "SQLite connection pool creation, WAL journal mode, schema migrations, health checks, and a change tracker via the SQLite commit hook (FFI). Provides the shared storage and registry primitives (schema migrations, key-value storage, app metadata, users, sessions, tool registry, and feature-flag configuration) that domain modules build their own data-access layers on top of.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "infrastructure",
+  "feature_flags": [],
+  "tool_types": [],
+  "dependencies": [],
+  "tables": [
+    { "name": "schema_migrations", "description": "Applied migration version tracking", "shared": false },
+    { "name": "storage", "description": "Generic key-value storage", "shared": true },
+    { "name": "app_meta", "description": "Application metadata and settings", "shared": true },
+    { "name": "users", "description": "Application users and credentials", "shared": true },
+    { "name": "sessions", "description": "Authenticated sessions", "shared": true },
+    { "name": "tool_registry", "description": "Tool enablement registry", "shared": true },
+    { "name": "feature_flags_config", "description": "Feature flag configuration", "shared": true }
+  ],
+  "events": [
+    { "name": "db:change", "description": "SQLite commit-hook change notifications", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "wal_mode", "label": "WAL Journal Mode", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Enable Write-Ahead Logging for concurrent reads" },
+    { "key": "busy_timeout_ms", "label": "Busy Timeout (ms)", "type": "NumberType", "required": false, "secret": false, "default": 5000, "hint": "SQLite busy timeout before returning SQLITE_BUSY" },
+    { "key": "pool_max_size", "label": "Pool Max Size", "type": "NumberType", "required": false, "secret": false, "default": 8, "hint": "Maximum number of pooled connections" },
+    { "key": "change_tracker_enabled", "label": "Change Tracker", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Emit db:change events via commit hook" }
+  ],
+  "always_active": true
+}

@@ -1,0 +1,23 @@
+{
+  "id": "background",
+  "name": "Background Services",
+  "description": "Caldav sync background service, persistence layer for background tasks, and Tauri plugin registration for background worker lifecycle.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "app",
+  "feature_flags": ["enable_caldav_sync", "enable_background_workers"],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "db", "reason": "Persists background task state", "required": true },
+    { "module": "calendar", "reason": "Syncs Caldav calendar data", "required": false },
+    { "module": "network", "reason": "Reaches remote Caldav servers", "required": false }
+  ],
+  "tables": [],
+  "events": [],
+  "config_fields": [
+    { "key": "background_enabled", "label": "Background Services", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Enable background sync services" },
+    { "key": "background_sync_interval_minutes", "label": "Sync Interval (min)", "type": "NumberType", "required": false, "secret": false, "default": 15, "hint": "Interval between background sync runs" },
+    { "key": "background_max_workers", "label": "Max Workers", "type": "NumberType", "required": false, "secret": false, "default": 4, "hint": "Maximum concurrent background workers" }
+  ],
+  "always_active": true
+}

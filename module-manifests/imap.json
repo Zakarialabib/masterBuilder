@@ -1,0 +1,24 @@
+{
+  "id": "imap",
+  "name": "IMAP Email Engine",
+  "description": "Async IMAP client using async-imap with tokio runtime. Full session management: connect, login, LIST, SELECT, SEARCH, FETCH, IDLE. SessionPoolManager for connection reuse, channel-based idle notifications. Handles Gmail API compatible labels and IMAP extensions.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": [],
+  "tool_types": ["email"],
+  "dependencies": [
+    { "module": "oauth", "reason": "OAuth2 (XOAUTH2) authentication for Gmail/Graph", "required": true },
+    { "module": "security", "reason": "Secure credential handling", "required": true },
+    { "module": "network", "reason": "Outbound IMAP/TLS connections", "required": true }
+  ],
+  "tables": [
+    { "name": "imap_sessions", "description": "Cached IMAP session pool state per account", "shared": false }
+  ],
+  "events": [
+    { "name": "mail:received", "description": "New email received via IDLE", "direction": "publishes" },
+    { "name": "sync:document-synced", "description": "A synced document was updated", "direction": "subscribes" }
+  ],
+  "config_fields": [],
+  "always_active": false
+}

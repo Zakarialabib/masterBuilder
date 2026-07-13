@@ -1,0 +1,25 @@
+{
+  "id": "channel",
+  "name": "Channels (TV/IPTV)",
+  "description": "TV channel management, IPTV streaming, M3U playlist parsing, channel playback control, content proxy with ETag caching, and remote manifest fetching.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_channels", "enable_channels_ip_tv", "enable_channels_radio", "enable_channels_audio_streams"],
+  "tool_types": ["channels", "iptv"],
+  "dependencies": [
+    { "module": "db", "reason": "Persists channel records", "required": true },
+    { "module": "media", "reason": "Streaming media playback backend", "required": true },
+    { "module": "display", "reason": "Renders channel output to displays", "required": true }
+  ],
+  "tables": [
+    { "name": "channels", "description": "Channel records with type and source URI", "shared": false },
+    { "name": "channel_sources", "description": "Source manifests (M3U) and stream endpoints", "shared": false }
+  ],
+  "events": [
+    { "name": "channel:switched", "description": "Active channel was switched", "direction": "publishes" },
+    { "name": "scheduler:activated", "description": "Scheduled activation triggered a channel switch", "direction": "subscribes" }
+  ],
+  "config_fields": [],
+  "always_active": false
+}

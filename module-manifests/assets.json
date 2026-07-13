@@ -1,0 +1,22 @@
+{
+  "id": "assets",
+  "name": "App Assets",
+  "description": "App resource management: font loading, asset file serving, and resource path resolution for bundled assets.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "app",
+  "feature_flags": ["enable_font_loading", "enable_asset_serving"],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "db", "reason": "Resolves bundled asset paths and metadata", "required": true }
+  ],
+  "tables": [],
+  "events": [],
+  "config_fields": [
+    { "key": "assets_serving_enabled", "label": "Asset Serving", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Serve bundled assets over the app server" },
+    { "key": "assets_cache_enabled", "label": "Asset Caching", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Cache resolved asset paths" },
+    { "key": "assets_path", "label": "Assets Base Path", "type": "StringType", "required": false, "secret": false, "default": null, "hint": "Override the bundled assets directory" },
+    { "key": "assets_font_subset", "label": "Font Subsetting", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Subset bundled fonts to reduce size" }
+  ],
+  "always_active": true
+}

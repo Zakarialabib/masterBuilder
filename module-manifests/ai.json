@@ -1,0 +1,28 @@
+{
+  "id": "ai",
+  "name": "AI Services",
+  "description": "Unified AI module covering both remote-provider routing (OpenAI, Anthropic, etc. via rig-core LLM orchestration) and on-device ONNX inference (Candle). Features a LanceDB vector store for RAG, tokenizers, and document parsing (PDF, DOCX, XLSX). Provider-based assistants for categorization, writing, summaries, and inbox queries, plus local object detection (YOLO) and content-guard classification.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_ai", "enable_detection_models"],
+  "tool_types": ["ai_features"],
+  "dependencies": [
+    { "module": "db", "reason": "Stores AI config and RAG index metadata", "required": true },
+    { "module": "security", "reason": "API key and local model key management", "required": true },
+    { "module": "media", "reason": "Document/media inputs for parsing and inference", "required": true }
+  ],
+  "tables": [],
+  "events": [
+    { "name": "ai:inference-done", "description": "An AI inference (remote or local) completed", "direction": "publishes" },
+    { "name": "ai:provider-error", "description": "A remote AI provider returned an error", "direction": "publishes" },
+    { "name": "media:imported", "description": "A media/document was imported for parsing", "direction": "subscribes" },
+    { "name": "vision:motion", "description": "Motion event for content-guard evaluation", "direction": "subscribes" }
+  ],
+  "config_fields": [
+    { "key": "ai_default_provider", "label": "Default AI Provider", "type": "SelectType", "required": false, "secret": false, "default": "openai", "hint": "Default remote AI provider (openai, anthropic, etc.)" },
+    { "key": "ai_local_enabled", "label": "Enable Local Inference", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Enable on-device ONNX/Candle inference" },
+    { "key": "ai_local_model_path", "label": "Local Model Path", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "Filesystem path to local ONNX model" }
+  ],
+  "always_active": false
+}

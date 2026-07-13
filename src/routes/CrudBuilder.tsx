@@ -1,0 +1,233 @@
+import { useMemo, useState } from "react";
+import { Plus, Pencil, Trash2, Table2, Save, X } from "lucide-react";
+import { ipc } from "@/bindings/internal";
+import {
+  useTables,
+  useTable,
+  useRows,
+  useInsertRow,
+  useUpdateRow,
+  useDeleteRow,
+} from "@/hooks/useDatabase";
+
+/** Coerce a raw form string into the column's declared JSON type. */
+function coerce(raw: string, type: string): unknown {
+  if (type === "INTEGER" || type === "REAL") return raw === "" ? (type === "REAL" ? 0 : 0) : Number(raw);
+  if (type === "BOOLEAN") return raw === "true";
+  return raw;
+}
+
+function CellForm({
+  table,
+  columns,
+  initial,
+  onDone,
+}: {
+  table: string;
+  columns: { name: string; type: string; pk: boolean }[];
+  initial: Record<string, unknown> | null;
+  onDone: () => void;
+}) {
+  const editable = columns.filter((c) => !c.pk || initial !== null);
+  const [form, setForm] = useState<Record<string, string>>(() => {
+    const o: Record<string, string> = {};
+    for (const c of editable) {
+      const v = initial?.[c.name];
+      o[c.name] = v == null ? "" : String(v);
+    }
+    return o;
+  });
+
+  const insert = useInsertRow();
+  const update = useUpdateRow();
+
+  const submit = async () => {
+    const values: Record<string, unknown> = {};
+    for (const c of editable) values[c.name] = coerce(form[c.name] ?? "", c.type);
+    try {
+      if (initial) {
+        await update.mutateAsync({ table, id: Number(initial.id), values });
+      } else {
+        await insert.mutateAsync({ table, values });
+      }
+      onDone();
+    } catch {
+      /* toast already shown */
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded-lg border border-violet-500/40 bg-violet-500/5 p-3">
+      <div className="flex flex-wrap gap-2">
+        {editable.map((c) => (
+          <label key={c.name} className="flex flex-col text-xs">
+            <span className="opacity-60">
+              {c.name} <span className="text-[10px] opacity-50">{c.type}</span>
+            </span>
+            {c.type === "BOOLEAN" ? (
+              <select
+                value={form[c.name] ?? "false"}
+                onChange={(e) => setForm((f) => ({ ...f, [c.name]: e.target.value }))}
+                className="rounded border border-neutral-700 bg-neutral-950 px-2 py-1"
+              >
+                <option value="false">false</option>
+                <option value="true">true</option>
+              </select>
+            ) : (
+              <input
+                value={form[c.name] ?? ""}
+                onChange={(e) => setForm((f) => ({ ...f, [c.name]: e.target.value }))}
+                className="w-36 rounded border border-neutral-700 bg-neutral-950 px-2 py-1"
+              />
+            )}
+          </label>
+        ))}
+      </div>
+      <div className="flex gap-2">
+        <button
+          onClick={submit}
+          className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 text-xs hover:bg-emerald-500"
+        >
+          <Save className="h-3.5 w-3.5" /> {initial ? "Save" : "Add"}
+        </button>
+        <button
+          onClick={onDone}
+          className="flex items-center gap-1 rounded bg-neutral-700 px-3 py-1 text-xs hover:bg-neutral-600"
+        >
+          <X className="h-3.5 w-3.5" /> Cancel
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function CrudBuilder() {
+  const tables = useTables();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
+  const [adding, setAdding] = useState(false);
+
+  const info = useTable(selected);
+  const rows = useRows(selected);
+  const del = useDeleteRow();
+
+  const columns = useMemo(
+    () => (info.data?.columns ?? []).map((c) => ({ name: c.name, type: c.type, pk: c.pk })) ?? [],
+    [info.data]
+  );
+
+  return (
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_1fr]">
+      <div className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-3">
+        <div className="mb-2 text-sm font-semibold">Tables</div>
+        <div className="space-y-1">
+          {tables.data?.map((t) => (
+            <button
+              key={t}
+              onClick={() => {
+                setSelected(t);
+                setEditing(null);
+                setAdding(false);
+              }}
+              className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm ${
+                selected === t ? "bg-violet-600/30" : "hover:bg-neutral-800"
+              }`}
+            >
+              <Table2 className="h-3.5 w-3.5 opacity-60" /> {t}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-3">
+        {!selected ? (
+          <p className="py-16 text-center text-sm text-neutral-400">
+            Pick a table to generate its CRUD UI automatically.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-semibold">{selected}</h2>
+              <button
+                onClick={() => {
+                  setAdding(true);
+                  setEditing(null);
+                }}
+                className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 text-xs hover:bg-emerald-500"
+              >
+                <Plus className="h-3.5 w-3.5" /> New
+              </button>
+            </div>
+
+            {adding && info.data && (
+              <CellForm
+                table={selected}
+                columns={columns}
+                initial={null}
+                onDone={() => setAdding(false)}
+              />
+            )}
+            {editing && info.data && (
+              <CellForm
+                table={selected}
+                columns={columns}
+                initial={editing}
+                onDone={() => setEditing(null)}
+              />
+            )}
+
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead>
+                  <tr className="text-left text-xs uppercase opacity-60">
+                    {columns.map((c) => (
+                      <th key={c.name} className="border-b border-neutral-800 px-2 py-1">
+                        {c.name}
+                      </th>
+                    ))}
+                    <th className="border-b border-neutral-800 px-2 py-1" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.data?.rows.map((row: Record<string, unknown>, i) => (
+                    <tr key={i} className="hover:bg-neutral-800/40">
+                      {columns.map((c) => (
+                        <td key={c.name} className="border-b border-neutral-900 px-2 py-1">
+                          {String(row[c.name] ?? "")}
+                        </td>
+                      ))}
+                      <td className="space-x-1 border-b border-neutral-900 px-2 py-1 text-right">
+                        <button
+                          onClick={() => {
+                            setEditing(row);
+                            setAdding(false);
+                          }}
+                          className="text-sky-400"
+                        >
+                          <Pencil className="inline h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          onClick={() => del.mutateAsync({ table: selected, id: Number(row.id) })}
+                          className="text-rose-400"
+                        >
+                          <Trash2 className="inline h-3.5 w-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                  {rows.data?.rows.length === 0 && (
+                    <tr>
+                      <td colSpan={99} className="px-2 py-6 text-center text-xs opacity-50">
+                        No rows — add one above.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

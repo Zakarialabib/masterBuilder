@@ -1,0 +1,22 @@
+{
+  "id": "errors",
+  "name": "AppError & Error Types",
+  "description": "Single error-types module: thiserror-based AppError enum (Database, IO, Serialization, Network, Auth, NotFound, InvalidInput, Timeout, Busy, Internal, SubsystemInactive, SubsystemUnavailable, SubsystemNotFound) plus the SerializedError struct for IPC-safe error passing, error-code constants (CONNECTION_TIMEOUT, AUTH_FAILED, FILE_NOT_FOUND, etc.), the bail! macro for quick error construction, and From impls for common error types. Converts to SerializedError at the IPC boundary.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "infrastructure",
+  "feature_flags": [],
+  "tool_types": [],
+  "dependencies": [],
+  "tables": [],
+  "events": [
+    { "name": "error:occurred", "description": "Emitted when an AppError is constructed", "direction": "publishes" },
+    { "name": "error:reported", "description": "Emitted when an error is triaged/reported", "direction": "both" }
+  ],
+  "config_fields": [
+    { "key": "include_backtrace", "label": "Include Backtrace", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Attach backtraces to SerializedError in debug builds" },
+    { "key": "report_threshold", "label": "Report Threshold", "type": "SelectType", "required": false, "secret": false, "default": "error", "hint": "Minimum severity forwarded to error_reporter" },
+    { "key": "log_errors", "label": "Log Errors", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Emit a log entry when an error occurs" }
+  ],
+  "always_active": true
+}
