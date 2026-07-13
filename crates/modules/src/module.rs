@@ -13,6 +13,77 @@ use serde::{Deserialize, Serialize};
 
 use crate::{ModuleInfo, ModuleManifest, ModuleStatus};
 
+/// A capability a module may be granted. The host enforces these denylist-style:
+/// a module may only perform an action if its `CapabilitySet` contains the
+/// matching capability (or grants all). This is the Phase Q trust boundary that
+/// makes the open module + event surface safe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Capability {
+    /// Provision/alter its own tables (CREATE/ALTER/DROP). More privileged than
+    /// row writes — a module earns this explicitly (e.g. the CRM pilot).
+    SchemaProvision,
+    /// Read rows from the shared DB.
+    DbRead,
+    /// Insert/update/delete rows.
+    DbWrite,
+    /// Read host config / feature flags.
+    ConfigRead,
+    /// Write host config / feature flags.
+    ConfigWrite,
+    /// Publish events on the bus.
+    Emit,
+    /// Query an entitlement.
+    Entitlement,
+    /// Perform outbound network requests via the host proxy.
+    NetworkFetch,
+    /// Read local files via the host fs service.
+    FilesystemRead,
+    /// Write local files via the host fs service.
+    FilesystemWrite,
+    /// Dispatch a capability request to another module.
+    ModuleRequest,
+    /// Wildcard: grant everything (infrastructure/core only).
+    #[serde(rename = "*")]
+    All,
+}
+
+/// The set of capabilities granted to a module. Deny-by-default: `allows`
+/// returns false unless the capability (or `All`) is present.
+#[derive(Debug, Clone, Default)]
+pub struct CapabilitySet {
+    caps: std::collections::HashSet<Capability>,
+    grant_all: bool,
+}
+
+impl CapabilitySet {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Build from a manifest's declared `capabilities` list. The string `"*"`
+    /// (or `Capability::All`) enables grant-all.
+    pub fn from_declared(declared: &[Capability]) -> Self {
+        let mut set = Self::default();
+        for c in declared {
+            if *c == Capability::All {
+                set.grant_all = true;
+            } else {
+                set.caps.insert(*c);
+            }
+        }
+        set
+    }
+
+    pub fn allows(&self, cap: Capability) -> bool {
+        self.grant_all || self.caps.contains(&cap)
+    }
+
+    pub fn is_empty(&self) -> bool {
+        !self.grant_all && self.caps.is_empty()
+    }
+}
+
 /// A typed request a module makes of the host's capability bus.
 ///
 /// Rather than handing modules raw handles (which would couple them to
@@ -26,6 +97,8 @@ pub enum ModuleRequest {
     DbQuery(crate::query::QueryRequest),
     /// Insert a row; returns the new row id.
     DbInsert { table: String, values: HashMap<String, serde_json::Value> },
+    /// Provision/alter a table (CREATE/ALTER/DROP). Gated by `SchemaProvision`.
+    ProvisionSchema(crate::model::TableSpec),
     /// Read a config value (key).
     ConfigGet { key: String },
     /// Persist a config value.
@@ -36,6 +109,8 @@ pub enum ModuleRequest {
     Log { level: String, message: String },
     /// Publish an event on the bus.
     Emit { name: String, payload: serde_json::Value },
+    /// Pre-check a capability (deny-by-default; host returns `Allowed`).
+    Can(Capability),
 }
 
 /// The host's reply to a `ModuleRequest`.
@@ -55,6 +130,7 @@ pub struct ModuleContext {
     pub manifest: Arc<ModuleManifest>,
     bus: EventBus,
     sender: Arc<dyn ModuleTransport + Send + Sync>,
+    caps: Arc<CapabilitySet>,
 }
 
 impl ModuleContext {
@@ -62,13 +138,20 @@ impl ModuleContext {
         manifest: Arc<ModuleManifest>,
         bus: EventBus,
         sender: Arc<dyn ModuleTransport + Send + Sync>,
+        caps: Arc<CapabilitySet>,
     ) -> Self {
-        Self { manifest, bus, sender }
+        Self { manifest, bus, sender, caps }
     }
 
     /// Make a capability request to the host.
     pub fn request(&self, req: ModuleRequest) -> Result<ModuleResponse, String> {
         self.sender.dispatch(req)
+    }
+
+    /// Pre-check a capability (deny-by-default). Mirrors the host's gate so a
+    /// module can avoid a denied request, but enforcement still happens host-side.
+    pub fn can(&self, cap: Capability) -> bool {
+        self.caps.allows(cap)
     }
 
     /// Subscribe to an event; returns a receiver end.
@@ -231,6 +314,8 @@ pub fn info(manifest: &ModuleManifest, status: ModuleStatus) -> ModuleInfo {
         version: manifest.version.clone(),
         classification: manifest.classification,
         status,
+        capabilities: manifest.capabilities.clone(),
+        signed: manifest.signature.is_some(),
     }
 }
 

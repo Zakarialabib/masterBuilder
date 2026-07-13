@@ -11,7 +11,11 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+pub use manifest::{KeyRing, ManifestSignature, dev_keyring, dev_signing_key, sign_manifest};
+pub use module::{Capability, CapabilitySet, EventBus, EventHandler, Module, ModuleContext, ModuleRequest, ModuleResponse, ModuleTransport, SidecarTransport, Transition, next_state};
+
 pub mod assets;
+pub mod manifest;
 pub mod model;
 pub mod module;
 pub mod query;
@@ -130,6 +134,15 @@ pub struct ModuleManifest {
     /// binary launched on demand (see `SidecarTransport`).
     #[serde(default)]
     pub mode: ModuleMode,
+    /// Phase Q: capability allowlist (deny-by-default). If a module needs DB
+    /// writes, event emit, schema provision, etc., it must be declared here.
+    /// The string `"*"` grants everything (infrastructure/core only).
+    #[serde(default)]
+    pub capabilities: Vec<Capability>,
+    /// Phase Q: Ed25519 signature over the canonical manifest bytes. Absent or
+    /// unverifiable → the host quarantines the module at scan time.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub signature: Option<ManifestSignature>,
 }
 
 fn default_manifest_version() -> u32 {
@@ -174,6 +187,12 @@ pub struct ModuleInfo {
     pub version: String,
     pub classification: ModuleClassification,
     pub status: ModuleStatus,
+    /// Phase Q: declared capability allowlist (deny-by-default).
+    #[serde(default)]
+    pub capabilities: Vec<Capability>,
+    /// Phase Q: whether the manifest carried a verifiable signature.
+    #[serde(default)]
+    pub signed: bool,
 }
 
 /// Errors produced by this SDK.
