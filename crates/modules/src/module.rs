@@ -102,10 +102,20 @@ pub trait Module: Send + Sync {
     fn stop(&self, ctx: &ModuleContext) -> Result<(), String>;
 }
 
+/// Cross-cutting event handler. The host attaches these to the `EventBus` so
+/// that *every* published event (from any module) is also fanned out to
+/// webhooks, automation rules, and the audit log — without changing a single
+/// `emit` call site. Kept as a trait (not a closure) so handlers can carry
+/// host services (DB, network) and be registered/named.
+pub trait EventHandler: Send + Sync {
+    fn handle(&self, name: &str, payload: &serde_json::Value);
+}
+
 /// Minimal pub/sub event bus shared by all modules (in-process instance).
 #[derive(Clone)]
 pub struct EventBus {
     inner: Arc<Mutex<HashMap<String, Vec<EventReceiver>>>>,
+    handlers: Arc<Mutex<Vec<Arc<dyn EventHandler>>>>,
 }
 
 /// A cloneable multi-producer, multi-consumer-ish receiver. We keep it simple:
@@ -133,7 +143,10 @@ impl EventReceiver {
 
 impl EventBus {
     pub fn new() -> Self {
-        Self { inner: Arc::new(Mutex::new(HashMap::new())) }
+        Self {
+            inner: Arc::new(Mutex::new(HashMap::new())),
+            handlers: Arc::new(Mutex::new(Vec::new())),
+        }
     }
 
     pub fn subscribe(&self, name: &str) -> EventReceiver {
@@ -147,12 +160,31 @@ impl EventBus {
         rx
     }
 
+    /// Register a cross-cutting handler invoked on every `publish`
+    /// (webhooks, automation, audit). Handlers run after subscribers receive
+    /// the event, in registration order. A panic in one handler is contained
+    /// so it can't break the publisher.
+    pub fn add_handler(&self, handler: Arc<dyn EventHandler>) {
+        self.handlers.lock().unwrap().push(handler);
+    }
+
     pub fn publish(&self, name: &str, payload: serde_json::Value) {
+        // Deliver to in-process subscribers first.
         let subs = self.inner.lock().unwrap();
         if let Some(list) = subs.get(name) {
             for rx in list {
                 rx.tx.lock().unwrap().push((name.to_string(), payload.clone()));
             }
+        }
+        // Snapshot the cross-cutting handlers while still under the subscriber
+        // lock, then release it so a handler re-entering the bus can't deadlock.
+        let handlers: Vec<Arc<dyn EventHandler>> = self.handlers.lock().unwrap().clone();
+        drop(subs);
+        for h in handlers {
+            let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                h.handle(name, &payload);
+            }))
+            .map_err(|e| eprintln!("event handler panicked on {}: {:?}", name, e));
         }
     }
 }
