@@ -301,6 +301,31 @@ pub async fn event_log(
     state.automation.recent_events(limit.unwrap_or(100))
 }
 
+// ── Phase Q: manifest signing ─────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn module_sign(
+    manifest: master_modules::ModuleManifest,
+) -> Result<master_modules::ManifestSignature, AppError> {
+    // Phase Q (dev): sign with the embedded dev key. Production must sign with
+    // a real key ceremony key, never the dev key.
+    let json = serde_json::to_vec(&manifest).map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(master_modules::manifest::sign_manifest(
+        &json,
+        &master_modules::manifest::dev_signing_key(),
+        "dev",
+    ))
+}
+
+#[tauri::command]
+pub async fn module_verify(
+    manifest: master_modules::ModuleManifest,
+    signature: master_modules::ManifestSignature,
+) -> Result<bool, AppError> {
+    let json = serde_json::to_vec(&manifest).map_err(|e| AppError::Internal(e.to_string()))?;
+    Ok(master_modules::manifest::dev_keyring().verify(&json, &signature))
+}
+
 #[tauri::command]
 pub async fn module_ensure_active(
     id: String,

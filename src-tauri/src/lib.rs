@@ -187,6 +187,9 @@ pub fn run() {
             ipc::webhook_delete,
             ipc::event_publish,
             ipc::event_log,
+            // phase Q: manifest signing
+            ipc::module_sign,
+            ipc::module_verify,
             // windows
             ipc::window_create,
             ipc::window_close,

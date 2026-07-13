@@ -1,34 +1,46 @@
 {
   "id": "crm",
-  "name": "CRM Features",
-  "description": "CRM frontend state and sales domain: full sales pipeline, lead management, deal tracking, customer activity history, dynamic contact segments, and scoring models. Commands live in commands::crm and read/write through the db::crm data-access layer.",
+  "name": "CRM",
+  "description": "Customer relationship management — CV2 convergence pilot.",
   "manifest_version": 1,
-  "version": "1.0.0",
-  "classification": "optional",
-  "feature_flags": ["enable_crm"],
-  "tool_types": ["crm"],
-  "dependencies": [
-    { "module": "db", "reason": "CRM data access via db::crm", "required": true },
-    { "module": "contacts", "reason": "Contact management foundation for leads and deals", "required": true }
-  ],
+  "version": "0.1.0",
+  "classification": "app",
+  "dependencies": [],
   "tables": [
-    { "name": "crm_pipelines", "description": "Sales pipeline definitions and stage order", "shared": true },
-    { "name": "crm_deals", "description": "Deal/opportunity records linked to contacts", "shared": true },
-    { "name": "crm_deal_activities", "description": "Per-deal activity and note history", "shared": true },
-    { "name": "crm_segments", "description": "Saved dynamic contact segments", "shared": true },
-    { "name": "crm_scores", "description": "Computed lead scoring results per contact", "shared": true }
+    {
+      "name": "crm_contacts",
+      "shared": false,
+      "description": "CRM contacts"
+    },
+    {
+      "name": "crm_deals",
+      "shared": false,
+      "description": "CRM deals"
+    }
   ],
   "events": [
-    { "name": "crm:deal-created", "description": "A new deal was created", "direction": "publishes" },
-    { "name": "crm:deal-updated", "description": "Deal stage or amount was updated", "direction": "publishes" },
-    { "name": "crm:deal-won", "description": "A deal was marked as won", "direction": "publishes" },
-    { "name": "crm:deal-lost", "description": "A deal was marked as lost", "direction": "publishes" },
-    { "name": "crm:segment-updated", "description": "A dynamic segment definition changed", "direction": "publishes" }
+    {
+      "name": "crm.ready",
+      "description": "schema provisioned",
+      "direction": "publishes"
+    },
+    {
+      "name": "contact.created",
+      "direction": "publishes"
+    }
   ],
-  "config_fields": [
-    { "key": "crm_default_pipeline", "label": "Default Pipeline", "type": "StringType", "required": false, "secret": false, "default": "default", "hint": "Pipeline used when creating a new deal" },
-    { "key": "crm_enable_scoring", "label": "Enable Lead Scoring", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Compute lead scores from activity and attributes" },
-    { "key": "crm_currency", "label": "Default Currency", "type": "StringType", "required": false, "secret": false, "default": "USD", "hint": "Currency used for deal amounts" }
+  "config_fields": [],
+  "always_active": false,
+  "mode": "embedded",
+  "capabilities": [
+    "schema_provision",
+    "db_read",
+    "db_write",
+    "emit",
+    "entitlement"
   ],
-  "always_active": false
+  "signature": {
+    "key_id": "dev",
+    "signature": "oixAi9G8wU6pKwCXIEID6ymBy1dhM62xD2687geW0iQVh6hH405CmKoVwlUoMHPenKq+qekIVciUoYiKZ4YzBw=="
+  }
 }

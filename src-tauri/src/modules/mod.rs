@@ -11,11 +11,12 @@ use crate::config::ConfigService;
 use crate::db::DbPool;
 use crate::error::AppError;
 use crate::licensing::EntitlementEngine;
+use master_modules::manifest::{KeyRing, ManifestSignature};
 use master_modules::module::{
-    info, next_state, EventBus, Module, ModuleContext, ModuleRequest, ModuleResponse,
-    ModuleTransport, Transition,
+    info, next_state, Capability, CapabilitySet, EventBus, Module, ModuleContext,
+    ModuleRequest, ModuleResponse, ModuleTransport, Transition,
 };
-use master_modules::module::{SidecarTransport};
+use master_modules::module::{SidecarTransport, EventHandler};
 use master_modules::{ModuleClassification, ModuleInfo, ModuleManifest, ModuleMode, ModuleStatus};
 use rusqlite::OptionalExtension;
 use std::collections::HashMap;
@@ -76,12 +77,85 @@ impl ModuleTransport for HostTransport {
                 self.bus.publish(&name, payload);
                 Ok(ModuleResponse::Ok)
             }
+            ModuleRequest::ProvisionSchema(spec) => {
+                // Schema writes are privileged; gated by `SchemaProvision` at the
+                // CapabilityGate. Here we execute once the gate has allowed it.
+                let req = crate::db::dynamic::CreateTableRequest {
+                    name: spec.name,
+                    columns: spec
+                        .columns
+                        .into_iter()
+                        .map(|c| crate::db::dynamic::ColumnDef {
+                            name: c.name,
+                            r#type: c.sql_type,
+                            nullable: c.nullable,
+                            primary_key: c.primary_key,
+                            unique: c.unique,
+                        })
+                        .collect(),
+                    drop_if_exists: spec.drop_if_exists,
+                };
+                let mut conn = self.db.get().map_err(|e| e.to_string())?;
+                crate::db::dynamic::create_table(&mut conn, &req).map_err(|e| e.to_string())?;
+                Ok(ModuleResponse::Ok)
+            }
+            // `Can` is intercepted by the CapabilityGate before reaching here; a
+            // direct arrival means misconfiguration — answer defensively.
+            ModuleRequest::Can(_) => Ok(ModuleResponse::Allowed(false)),
         }
     }
 }
 
 fn value_as_bool(v: &serde_json::Value) -> bool {
     v.as_bool().unwrap_or_else(|| v.as_str() == Some("true"))
+}
+
+/// Phase Q — deny-by-default capability gate. Wraps any transport and enforces
+/// the module's `CapabilitySet` on every request before delegating. `Log` is
+/// always allowed (diagnostics must not be gated); `Can` is answered directly.
+/// This is the trust boundary that makes the open module + event surface safe:
+/// a module can only read/write/emit/provision what its manifest declared.
+pub struct CapabilityGate {
+    inner: Arc<dyn ModuleTransport>,
+    caps: CapabilitySet,
+}
+
+impl CapabilityGate {
+    pub fn new(inner: Arc<dyn ModuleTransport>, caps: CapabilitySet) -> Self {
+        Self { inner, caps }
+    }
+
+    /// Map a request to the capability it requires (None = always allowed).
+    fn required_cap(req: &ModuleRequest) -> Option<Capability> {
+        match req {
+            ModuleRequest::DbQuery(_) => Some(Capability::DbRead),
+            ModuleRequest::DbInsert { .. } => Some(Capability::DbWrite),
+            ModuleRequest::ProvisionSchema(_) => Some(Capability::SchemaProvision),
+            ModuleRequest::ConfigGet { .. } => Some(Capability::ConfigRead),
+            ModuleRequest::ConfigSet { .. } => Some(Capability::ConfigWrite),
+            ModuleRequest::Emit { .. } => Some(Capability::Emit),
+            ModuleRequest::Entitlement { .. } => Some(Capability::Entitlement),
+            ModuleRequest::Log { .. } => None,
+            ModuleRequest::Can(_) => None,
+        }
+    }
+}
+
+impl ModuleTransport for CapabilityGate {
+    fn dispatch(&self, req: ModuleRequest) -> Result<ModuleResponse, String> {
+        if let ModuleRequest::Can(cap) = &req {
+            return Ok(ModuleResponse::Allowed(self.caps.allows(*cap)));
+        }
+        if let Some(cap) = Self::required_cap(&req) {
+            if !self.caps.allows(cap) {
+                return Err(format!(
+                    "capability denied: {:?} (module missing grant)",
+                    cap
+                ));
+            }
+        }
+        self.inner.dispatch(req)
+    }
 }
 
 /// A registered module instance: manifest + the trait object + its context.
@@ -97,6 +171,7 @@ pub struct ModuleRegistry {
     pool: DbPool,
     bus: EventBus,
     host: Arc<dyn ModuleTransport>,
+    ring: KeyRing,
 }
 
 impl ModuleRegistry {
@@ -109,6 +184,19 @@ impl ModuleRegistry {
             let _ = conn.execute_batch(INIT_SQL);
         }
         let bus = EventBus::new();
+        // Phase Q: trust anchor. Signature enforcement is opt-in via the
+        // `enforce_manifest_signing` config flag (default off = open/dev mode,
+        // so existing unsigned manifests still load). When on, we seed the dev
+        // keyring and quarantine any manifest that doesn't verify. Production
+        // should seed real keys here instead of the dev ring.
+        let enforce = config
+            .get_flag("enforce_manifest_signing")
+            .unwrap_or(false);
+        let ring = if enforce {
+            master_modules::manifest::dev_keyring()
+        } else {
+            KeyRing::new()
+        };
         let host: Arc<dyn ModuleTransport> = Arc::new(HostTransport {
             db: pool.clone(),
             config,
@@ -121,6 +209,7 @@ impl ModuleRegistry {
             pool,
             bus,
             host,
+            ring,
         }
     }
 
@@ -144,12 +233,34 @@ impl ModuleRegistry {
                 Ok(manifest) => {
                     let id = manifest.id.clone();
                     let always_active = manifest.always_active;
+                    // Phase Q: signature enforcement. If a trust anchor is
+                    // configured (ring non-empty) every manifest must carry a
+                    // signature that verifies against it; otherwise we quarantine
+                    // the module (register as Failed, never start it).
+                    if !self.ring.is_empty() {
+                        let sig = manifest.signature.as_ref();
+                        let ok = sig
+                            .map(|s| self.ring.verify(&bytes, s))
+                            .unwrap_or(false);
+                        if !ok {
+                            tracing::warn!(
+                                "quarantine {}: manifest unsigned or untrusted",
+                                id
+                            );
+                            status.insert(id.clone(), ModuleStatus::Failed);
+                            self.save_status(&id, ModuleStatus::Failed, Some("unsigned/untrusted manifest"));
+                            continue;
+                        }
+                    }
                     let arc = Arc::new(manifest);
+                    // Deny-by-default capability set from the manifest.
+                    let caps = CapabilitySet::from_declared(&arc.capabilities);
                     // Pick the transport by mode. Sidecar modules run as a
                     // separate binary (JSON-lines protocol); if the binary is
                     // missing we fall back to the host transport rather than
-                    // failing the whole scan.
-                    let transport: Arc<dyn ModuleTransport> = match arc.mode {
+                    // failing the whole scan. Every transport is wrapped in a
+                    // CapabilityGate so the module can only do what it declared.
+                    let base: Arc<dyn ModuleTransport> = match arc.mode {
                         ModuleMode::Embedded => self.host.clone(),
                         ModuleMode::Sidecar | ModuleMode::Standalone => {
                             let bin = format!("master-module-{}", id);
@@ -166,8 +277,19 @@ impl ModuleRegistry {
                             }
                         }
                     };
-                    let ctx = ModuleContext::new(arc.clone(), self.bus.clone(), transport);
-                    let module: Arc<dyn Module> = Arc::new(EmbeddedModule { id: id.clone() });
+                    let transport: Arc<dyn ModuleTransport> =
+                        Arc::new(CapabilityGate::new(base, caps.clone()));
+                    let ctx = ModuleContext::new(
+                        arc.clone(),
+                        self.bus.clone(),
+                        transport,
+                        Arc::new(caps),
+                    );
+                    let module: Arc<dyn Module> = if id == "crm" {
+                        Arc::new(CrmModule { id: id.clone() })
+                    } else {
+                        Arc::new(EmbeddedModule { id: id.clone() })
+                    };
                     entries.insert(
                         id.clone(),
                         Entry { manifest: arc, module, ctx },
@@ -328,6 +450,90 @@ impl Module for EmbeddedModule {
             level: "info".into(),
             message: format!("module {} started", self.id),
         })?;
+        Ok(())
+    }
+    fn stop(&self, _ctx: &ModuleContext) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// CV2 pilot — a real business module (CRM) that provisions its own schema via
+/// the capability bus. This proves the Phase Q infrastructure end-to-end: the
+/// `crm` manifest declares `schema_provision` + `db_read` + `db_write` + `emit`,
+/// the `CapabilityGate` allows those, and on start the module builds its tables
+/// through `ModuleRequest::ProvisionSchema` (no host-specific code). The same
+/// module code would run embedded or as a sidecar unchanged.
+struct CrmModule {
+    id: String,
+}
+
+impl Module for CrmModule {
+    fn id(&self) -> &str {
+        &self.id
+    }
+    fn start(&self, ctx: &ModuleContext) -> Result<(), String> {
+        // Provision the contacts table (id PK + indexed email + name).
+        ctx.request(ModuleRequest::ProvisionSchema(master_modules::model::TableSpec {
+            name: "crm_contacts".into(),
+            columns: vec![
+                master_modules::model::ColumnSpec {
+                    name: "email".into(),
+                    sql_type: "TEXT".into(),
+                    nullable: false,
+                    primary_key: false,
+                    unique: true,
+                },
+                master_modules::model::ColumnSpec {
+                    name: "full_name".into(),
+                    sql_type: "TEXT".into(),
+                    nullable: false,
+                    primary_key: false,
+                    unique: false,
+                },
+                master_modules::model::ColumnSpec {
+                    name: "company".into(),
+                    sql_type: "TEXT".into(),
+                    nullable: true,
+                    primary_key: false,
+                    unique: false,
+                },
+            ],
+            drop_if_exists: false,
+        }))?;
+        // Provision the deals table.
+        ctx.request(ModuleRequest::ProvisionSchema(master_modules::model::TableSpec {
+            name: "crm_deals".into(),
+            columns: vec![
+                master_modules::model::ColumnSpec {
+                    name: "title".into(),
+                    sql_type: "TEXT".into(),
+                    nullable: false,
+                    primary_key: false,
+                    unique: false,
+                },
+                master_modules::model::ColumnSpec {
+                    name: "amount".into(),
+                    sql_type: "REAL".into(),
+                    nullable: false,
+                    primary_key: false,
+                    unique: false,
+                },
+                master_modules::model::ColumnSpec {
+                    name: "stage".into(),
+                    sql_type: "TEXT".into(),
+                    nullable: false,
+                    primary_key: false,
+                    unique: false,
+                },
+            ],
+            drop_if_exists: false,
+        }))?;
+        ctx.request(ModuleRequest::Log {
+            level: "info".into(),
+            message: "crm schema provisioned".into(),
+        })?;
+        // Announce readiness so automations can react (e.g. seed demo data).
+        ctx.emit("crm.ready", serde_json::json!({ "module": "crm" }));
         Ok(())
     }
     fn stop(&self, _ctx: &ModuleContext) -> Result<(), String> {
