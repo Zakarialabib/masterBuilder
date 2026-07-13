@@ -14,9 +14,9 @@ src-tauri/target/
 
 # Bindings: this project uses hand-maintained bindings (NOT Specta codegen).
 # src/bindings/internal.ts is the live IPC contract and MUST be tracked.
-# If you ever switch to generated bindings, re-ignore the dir and force-add only
+# If you ever switch to generated bindings, re-ignore and force-add only
 # the hand-written entrypoint.
-src/bindings/
+src/bindings/*
 !src/bindings/internal.ts
 
 # Logs / env

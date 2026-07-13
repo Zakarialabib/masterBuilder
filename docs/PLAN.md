@@ -140,7 +140,7 @@ can call. Five pieces, each landing in its own phase:
 | P | **Dynamic Model abstraction** — one `ModelDef` yields DB table + auto CRUD form + query/insert API + permission hook (`crates/modules/src/model.rs`, `src-tauri/src/models/mod.rs`, `src/routes/ModelBuilder.tsx`) | done |
 | Q | **Capability enforcement + Ed25519 manifest signing** (deny-by-default `Can*` check at `Module::start`; unsigned manifests quarantined) | next |
 | R | **Remote catalog + marketplace** (install-from-URL registry; `assets` module for premium delivery; billing wired to phase-I entitlements) | next |
-| S | **Event surface + automation engine** (outbound webhooks subscribe to EventBus; rule = trigger event + actions) | next |
+| S | **Event surface + automation engine** (outbound webhooks subscribe to EventBus; `AutomationRule` = trigger event + ordered actions [emit/webhook/db_insert/module_request]; event log + UI) — see `docs/AUTOMATION.md` | done |
 | T | **RBAC / workspaces / module migrations / i18n** (roles bound to modules+features; tenant isolation; per-module migration runner; per-module translations) | next |
 | U | **Observability + mobile parity** (per-module health + metrics; module mobile contract) | next |
 | CV1 | **Convergence** — shared-kernel extraction from smeMaster + Simple-Signage into Master; `active_suite` boot switch | next |

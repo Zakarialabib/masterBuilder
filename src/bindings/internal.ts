@@ -132,6 +132,51 @@ export interface ModelDef {
   suite?: string;
 }
 
+export type AutomationActionType = "emit" | "webhook" | "db_insert" | "module_request";
+
+export interface AutomationActionEmit {
+  type: "emit";
+  name: string;
+  payload: unknown;
+}
+export interface AutomationActionWebhook {
+  type: "webhook";
+  url: string;
+  secret?: string | null;
+}
+export interface AutomationActionDbInsert {
+  type: "db_insert";
+  table: string;
+  values: Record<string, unknown>;
+}
+export interface AutomationActionModuleRequest {
+  type: "module_request";
+  req: unknown;
+}
+export type AutomationAction =
+  | AutomationActionEmit
+  | AutomationActionWebhook
+  | AutomationActionDbInsert
+  | AutomationActionModuleRequest;
+
+export interface AutomationRule {
+  id: string;
+  name: string;
+  trigger_event: string;
+  active: boolean;
+  actions: AutomationAction[];
+}
+
+export interface WebhookEndpoint {
+  id: string;
+  event: string;
+  url: string;
+  secret?: string | null;
+  active: boolean;
+}
+
+export type EventLogEntry = [string, unknown, string];
+
 export interface ColumnMeta {
   name: string;
   type: string;
@@ -306,6 +351,16 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
     case "model_ensure_table":
     case "model_delete":
       return Promise.resolve(undefined as unknown as T);
+    case "automation_rule_list":
+    case "webhook_list":
+    case "event_log":
+      return Promise.resolve([] as unknown as T);
+    case "automation_rule_save":
+    case "automation_rule_delete":
+    case "webhook_save":
+    case "webhook_delete":
+    case "event_publish":
+      return Promise.resolve(undefined as unknown as T);
     default:
       // unknown command -> no-op success
       return Promise.resolve(undefined as unknown as T);
@@ -348,6 +403,18 @@ export const ipc = {
   modelEnsureTable: (id: string, dropIfExists?: boolean) =>
     invoke<void>("model_ensure_table", { id, dropIfExists }),
   modelDelete: (id: string) => invoke<void>("model_delete", { id }),
+  automationRuleList: () => invoke<AutomationRule[]>("automation_rule_list"),
+  automationRuleSave: (rule: AutomationRule) =>
+    invoke<void>("automation_rule_save", { rule }),
+  automationRuleDelete: (id: string) =>
+    invoke<void>("automation_rule_delete", { id }),
+  webhookList: () => invoke<WebhookEndpoint[]>("webhook_list"),
+  webhookSave: (endpoint: WebhookEndpoint) =>
+    invoke<void>("webhook_save", { endpoint }),
+  webhookDelete: (id: string) => invoke<void>("webhook_delete", { id }),
+  eventPublish: (name: string, payload: unknown) =>
+    invoke<void>("event_publish", { name, payload }),
+  eventLog: (limit?: number) => invoke<EventLogEntry[]>("event_log", { limit }),
   windowCreate: (
     label: string,
     title: string,

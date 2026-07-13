@@ -344,3 +344,30 @@ architectural rewrite so L starts from green.
   reaches DDL. 4 SDK unit tests guard validate + `to_table_spec`.
 - **Why:** closes scorecard #2 (Dynamic data modeling) — the dimension the comparison flags as the
   "business-app killer." It is what turns Master from "three builders" into "an app platform."
+
+## 29. Event surface + automation engine (phase S)
+
+- **When:** phase S (after P; the second scorecard demo-winner — "Event bus + Automation").
+- **Where:** [`crates/modules/src/module.rs`](file:///c:/laragon/www/master/crates/modules/src/module.rs)
+  (`EventHandler` trait + `EventBus::add_handler` + fan-out in `publish`);
+  [`src-tauri/src/automation/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/automation/mod.rs)
+  (`AutomationEngine` implements `EventHandler`: webhooks + rules + event_log);
+  [`src-tauri/src/network/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/network/mod.rs)
+  (`http_post`); [`src/routes/Automation.tsx`](file:///c:/laragon/www/master/src/routes/Automation.tsx);
+  full design in [`docs/AUTOMATION.md`](file:///c:/laragon/www/master/docs/AUTOMATION.md).
+- **Decision — one bus, cross-cutting handlers.** `EventBus::publish` delivers to in-process
+  subscribers *and* fans out to registered `EventHandler`s. The automation engine attaches once,
+  at boot, via `bus.add_handler(engine)` — so every event (from any module) hits webhooks + rules +
+  log with zero changes at emit sites. Handler snapshot is taken under the subscriber lock then
+  released, and each handler is `catch_unwind`-wrapped, so a re-entrant emit (event chaining) can't
+  deadlock and a panicking handler can't break the publisher.
+- **Decision — closed, typed action set (no scripting sandbox).** An `AutomationRule` runs an
+  ordered list of typed actions — `emit` (chaining), `webhook`, `db_insert`, `module_request` —
+  rather than free-form Lua/WASM. Each maps to an existing audited IPC path; the UI renders a form
+  per action type. No embedded runtime to secure in v1.
+- **Decision — non-blocking webhook delivery.** Outbound POSTs spawn on Tauri's async runtime
+  (`tauri::async_runtime::spawn`); the bus publisher never awaits the network. The `reqwest` client
+  inherits the 30s timeout (K9). Optional `secret` → `X-Webhook-Secret` header.
+- **Why:** turns a bag of modules into a *workflow* platform — `invoice.paid` can fire three systems
+  from one UI rule. Pairs naturally with phase Q (capability enforcement + signing) as its security
+  companion, and event_log is the seed for phase T/EX replay + audit.
