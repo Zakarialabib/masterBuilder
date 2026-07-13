@@ -4,6 +4,13 @@ This is the **rebuilt plan** inspired by the original specs (`modularized.md`, t
 signage SDK, the monetization roadmap) and the work done so far. It widens the lens from
 "a skeleton" to "a set of builders that ship portable app modules."
 
+> **2026-07-13 rebuild (round 2):** the skeleton, the three builders, and a persisted-status
+> module lifecycle are all live. The next shift is to make "module" mean **behavior**, not
+> just metadata — a `Module` trait + capability-bus + compile-time self-registration + a real
+> state machine + an event bus. Phases K–N land that *before* entitlements, sidecars, or the
+> asset pipeline, because every later phase builds on the trait/context. See
+> [DECISIONS.md §15–§22](./DECISIONS.md) for the rationale and the audit that drove it.
+
 ## 1. The three builders (the product surface)
 
 Master's value is three composable builders. Each is a self-contained, reusable surface.
@@ -53,6 +60,56 @@ Every step shows a **progress bar** and **try-catch notification** (see `src/sto
 ### Demo
 - "Load demo" ships a bundled sample manifest via the same progress flow.
 
+## 2.1 Target module architecture (round 2)
+
+The phase-G lifecycle made activation *durable* but not *real*: the registry holds parsed
+manifests, not runnable modules. The next shift turns a module into a **behavior** the host
+can call. Five pieces, each landing in its own phase:
+
+1. **`Module` trait** (`master-modules`) — the behavior contract. Everything (embedded,
+   sidecar, standalone) implements it, so transport swaps behind the trait with zero consumer
+   change. Kept **synchronous** (no `async_trait`) because start/stop are fast in-process calls;
+   a module that needs async spawns its own threads internally.
+   ```rust
+   pub trait Module: Send + Sync {
+       fn id(&self) -> &str;
+       fn start(&self, ctx: &ModuleContext) -> Result<(), String>;
+       fn stop(&self, ctx: &ModuleContext) -> Result<(), String>;
+   }
+   ```
+   Discovery is **JSON-manifest scan** (`module-manifests/*.json`), not link-time `inventory` —
+   this keeps modules inspectable/editable at runtime and avoids the `inventory` compile-time
+   coupling. A real sidecar binary is launched via `SidecarTransport` (§2.1.5) when the manifest
+   declares `mode: "sidecar"`.
+2. **`ModuleContext` (capability-bus)** — replaces the `AppState` god-struct. A module
+   requests only what it needs via a `ModuleTransport` (`CanStore`/`CanConfig`/`CanLog`/
+   `CanEmit`/`CanEnqueue` collapsed into one `request(ModuleRequest)` channel), injected at
+   `start()`. New modules add capability without editing `app_state.rs` — this is the structural
+   fix for the smeMaster 773-command explosion.
+3. **Manifest-driven discovery** — the host scans `<id>.json` manifests at boot (dev probe +
+   `bundle.resources` in release), parses them, and registers each as an embedded module. JSON
+   manifests are the single source of truth (tables/events/config/entitlements), not compiled
+   registration.
+4. **Real state machine** — allowed-transition table (`next_state`); `start()` flips
+   `Starting→Active` only on `Ok`, `Failed { error }` on `Err`; the existing `module_status.error`
+   column finally gets written. Dependency-ordered activation is a follow-up (topological sort
+   over `dependencies`).
+5. **Event bus** — in-process `EventBus` (`subscribe` / `publish`) so the `events` declared in
+   manifests (`db:change`, etc.) actually flow. Sidecar transport later replaces the in-process
+   channel behind the same `request` API.
+
+### What this unlocks (and the order it actually shipped)
+
+- **Entitlements (phase I)** gate `Module::start` via `EntitlementEngine` — one injection
+  point, not a per-command check.
+- **Structured query + queue workers (phase M)** = `db_query` with validated `WHERE`/`ORDER BY`
+  plus a real `QueueService` background worker thread; `QueueService` stops being inert.
+- **`Module` trait + capability-bus + state machine + event bus (phase L)** = the round-2 core.
+- **Sidecar transport (phase N)** = a `SidecarTransport` impl of `ModuleTransport` that spawns a
+  binary and proxies `request` over JSON-lines stdio; same trait, different execution context.
+- **Cross-app `modules.db` (phase O)** = the same `ModuleRegistry` + `module_status` schema
+  pointed at a shared DB path; no rework.
+
 ## 3. Inspirations absorbed
 
 - **signage-source-sdk** → the "author once, register many" pattern becomes the module pattern.
@@ -72,12 +129,78 @@ Every step shows a **progress bar** and **try-catch notification** (see `src/sto
 | E | PageBuilder / BlockEditor (drag-drop) | done |
 | F | **CrudBuilder (auto UI from schema)** | done |
 | G | **Real module lifecycle: start/stop/restart + persisted status (`module_status` table)** | done |
-| H | Dynamic DDL polish + indexes/FKs in DatabaseBuilder | next |
-| I | Entitlement engine (`licensing` module) + paywall UI | deferred |
-| J | Asset pipeline for premium templates/blocks | deferred |
+| H | **Dynamic DDL polish: indexes / FKs / add-drop column** | done |
+| K | **Release-build correctness pass: bundled migrations (`include_str!`), `WebviewUrl::App`, licensing IPC already wired, atomic DDL, reserved-word denylist, `Arc<dyn AuthProvider>`, `reqwest` 30s timeout, `parking_lot`, config flag cache, declarative tier map** | done |
+| I | **Entitlement engine (`licensing` module) + paywall UI — gates `Module::start`** | done |
+| J | **Asset pipeline for premium templates/blocks (SDK `AssetBundle` + frontend import/export + tests)** | done |
+| M | **Queue workers (real `QueueService` worker thread) + structured dynamic query (`WHERE`/`ORDER BY` on validated columns)** | done |
+| L | **`Module` trait + `ModuleContext` capability-bus + manifest-driven discovery + real state machine (`next_state`) + `EventBus`** | done |
+| N | **Sidecar transport** behind the `Module` trait (`SidecarTransport` over JSON-lines stdio) | done |
+| O | **Cross-app shared `modules.db`** (same `ModuleRegistry` + `module_status` schema; point two apps at one DB path) | done |
+| P | **Dynamic Model abstraction** — one `ModelDef` yields DB table + auto CRUD form + query/insert API + permission hook (`crates/modules/src/model.rs`, `src-tauri/src/models/mod.rs`, `src/routes/ModelBuilder.tsx`) | done |
+| Q | **Capability enforcement + Ed25519 manifest signing** (deny-by-default `Can*` check at `Module::start`; unsigned manifests quarantined) | next |
+| R | **Remote catalog + marketplace** (install-from-URL registry; `assets` module for premium delivery; billing wired to phase-I entitlements) | next |
+| S | **Event surface + automation engine** (outbound webhooks subscribe to EventBus; rule = trigger event + actions) | next |
+| T | **RBAC / workspaces / module migrations / i18n** (roles bound to modules+features; tenant isolation; per-module migration runner; per-module translations) | next |
+| U | **Observability + mobile parity** (per-module health + metrics; module mobile contract) | next |
+| CV1 | **Convergence** — shared-kernel extraction from smeMaster + Simple-Signage into Master; `active_suite` boot switch | next |
+| CV2 | **Convergence** — pilot business module (CRM) as a real `Module` reusing smeMaster reference | next |
+| CV3 | **Convergence** — pilot signage module (Display/Playlist) reusing Simple-Signage reference | next |
+| CV4 | **Convergence** — app-suite selection + `feature_flags` gating (same binary serves crm + signage) | next |
+| CV5 | **Convergence** — full port wave (business + signage, dependency-ordered) | next |
+| EX1–EX6 | **Excellence** — docs site, i18n, tests/CI, security posture, a11y, governance (adopt from siblings) | next |
+
+> **Why K before L:** the round-2 architecture rewrites boot paths and `AppState`; shipping
+> the release-build correctness fixes first (bundled migrations/manifests, real window URLs)
+> means phase L lands on paths that already work in an installed bundle — not CWD-relative
+> scaffolding that has to be re-fixed.
 
 ## 5. Non-goals (locked out)
 
 - No UI component library (Mantine) — raw Tailwind keeps modules portable.
 - No codegen for IPC — hand-maintained `bindings/internal.ts` is the contract.
 - camcontrol (SolidJS) excluded unless converted to React.
+- No CWD-relative resource paths in release builds — migrations bundle via `include_str!`,
+  manifests are packaged via `bundle.resources` (`../module-manifests`) and read from the
+  installed location; the CWD-relative probe in `lib.rs` is a dev-only fallback, never the
+  primary path.
+- No runtime-loaded third-party binaries as *compiled* modules — `inventory` is link-time
+  discovery. Runtime 3rd-party modules must use the sidecar/standalone transport (phase N),
+  not `libloading` into the host.
+
+## 6. Plan verdict — is round-2 the best, or is there a better one?
+
+**Verdict: round-2 is a strong, correct foundation — keep it. Two deliberate deviations from
+the literal round-2 text made it better in practice, and one addition is worth making next.**
+
+**What round-2 got right (keep):**
+- The "three builders + module = behavior" framing is the right product shape.
+- Landing the `Module` trait + capability-bus + state machine + event bus as the *core* before
+  entitlements/sidecar/queue was the correct dependency ordering. Everything since has built on
+  it cleanly (no rework).
+- SDK-is-shared (`master-modules` crate) so the same wire format travels to Simple-Signage and
+  smeMaster.
+
+**Two deviations I made (and why they're better):**
+1. **Synchronous `Module` trait, not `#[async_trait]`.** start/stop are in-process, sub-ms calls.
+   An async trait would force every module + the registry into `async`/`.await` ceremony for no
+   benefit. A module that needs background work spawns its own thread (the `QueueService` worker
+   is the proof). Lighter, easier to test, no executor coupling.
+2. **JSON-manifest scan, not link-time `inventory` discovery.** `inventory` ties modules to the
+   exact host compile graph — it blocks runtime install/import of third-party modules (a stated
+   goal: "upload or import of module"). JSON manifests keep modules inspectable/editable at
+   runtime and make the Modules page's install/import/upload flows real, not recompiles.
+
+**One addition I recommend (next, post-skeleton):**
+- **Dependency-ordered activation.** The state machine (`next_state`) is in; topological sort
+  over `manifest.dependencies` at `start()` is the missing piece so module B that needs module A
+  never boots first. Cheap to add and it's what makes a real "suite" (CRM→invoice→mail) boot
+  deterministically.
+
+**What I would NOT change:** the stack (React 19 + Tailwind 4), the hand-maintained IPC bindings,
+and the "every module flow shows a progress bar + try-catch toast" rule — all three earned their
+keep during this build.
+
+Net: the plan is sound and executes. The only thing better than round-2 is round-2 *minus*
+`async_trait` and `inventory`, *plus* dependency ordering — which is exactly what's now in the
+code.

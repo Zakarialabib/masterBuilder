@@ -120,3 +120,227 @@ the earlier `foundation-skeleton-plan.md` (sub-project #1) and `modularized.md`.
   `start()` method without changing the frontend contract.
 - **Cross-app `modules.db`:** deferred — the same `ModuleRegistry` + `module_status` schema
   ports to a shared DB later; no rework needed.
+
+## 14. Dynamic DDL polish (phase H) — added 2026-07-13
+
+- **When:** after the module lifecycle — phase H of PLAN.
+- **Where:** `src-tauri/src/db/dynamic.rs` (`add_index`, `add_column`, `drop_column`,
+  `add_foreign_key`) + 4 IPC commands (`db_add_index`, `db_add_column`, `db_drop_column`,
+  `db_add_foreign_key`), surfaced in DatabaseStudio's "Schema tools" panel.
+- **Why:** a real database builder must evolve schemas after creation — add columns, index hot
+  paths, and enforce relationships. All four reuse the identifier allowlist, so they stay
+  injection-safe (values are never interpolated; only validated names are).
+- **FK note:** SQLite can't `ALTER TABLE ... ADD CONSTRAINT` post-hoc, so FKs are enforced via
+  generated `BEFORE INSERT/UPDATE` triggers that `RAISE(ABORT)` on violation. This keeps
+  referential integrity without a table rebuild.
+
+---
+
+## Round-2 rebuild (2026-07-13) — making "module" mean behavior
+
+The phase-G lifecycle made module activation durable but the registry still holds *parsed
+manifests*, not *runnable modules*. The round-2 shift (PLAN phases K–N) turns a module into
+a behavior the host can call. The decisions below are the rationale; §20 is the correctness
+audit that surfaced the must-fix-first items.
+
+## 15. `Module` trait + `ModuleContext` capability-bus
+
+- **When:** round 2 — PLAN phase L (the round-2 core).
+- **Where:** `master-modules` gains `trait Module` + `struct ModuleContext`; `app_state.rs`
+  `AppState` stops being a flat god-struct; services become capability traits (`CanStore`,
+  `CanConfig`, `CanLog`, `CanEmit`, `CanEnqueue`) injected into `Module::start(&ctx)`.
+- **Why over the current flat `AppState`:** today every new service edits
+  [`app_state.rs`](file:///c:/laragon/www/master/src-tauri/src/app_state.rs) and every IPC
+  command reaches into a concrete field. That is the seed of the smeMaster 773-command
+  explosion [SDK-AND-INSPIRATION.md](./SDK-AND-INSPIRATION.md) warns about. A capability-bus
+  inverts the dependency: a module declares what it *needs*, the host injects it, and a new
+  module adds capability without touching `AppState` or the central IPC list.
+- **Why a trait, not just data:** transport modes (embedded / sidecar / standalone) all
+  implement the same `Module` trait, so swapping sidecar in later changes one impl, not
+  consumers — the seam DECISIONS §13 promised but couldn't honor while modules were only
+  manifests.
+
+## 16. `inventory` self-registration + per-module IPC
+
+- **When:** phase L.
+- **Where:** `master-modules` exposes `inventory::collect!(ModuleDescriptor)`; each compiled
+  module `inventory::submit!`s itself. The host iterates `inventory::iter::<Module>()` at
+  boot instead of (only) walking `module-manifests/`. IPC groups per-module via
+  `tauri-specta` `collect_commands![]` (or real Tauri plugins), replacing the single giant
+  `generate_handler!` in [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs).
+- **Why:** [PACKAGES.md](./PACKAGES.md) §2 already recommended this; we're promoting it from
+  "backlog" to "the round-2 discovery mechanism". JSON manifests stay as human-readable
+  metadata (tables/events/config), not the compiled-module discovery path.
+- **Con locked in:** compile-time-only discovery. Runtime 3rd-party modules go through the
+  sidecar/standalone transport (phase N), never `libloading` into the host — see PLAN non-goals.
+
+## 17. Real state machine + `Failed { error }` + dependency-ordered boot
+
+- **When:** phase L.
+- **Where:** [`modules/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/modules/mod.rs)
+  `transition()` gains an allowed-transition table; `start()` flips `Starting→Active` only on
+  `Ok` and `Failed` (with a persisted `error`) on `Err`. The existing `module_status.error`
+  column finally gets written. `scan()` is replaced by a topological sort over manifest
+  `dependencies` so infrastructure boots before the optional modules that need it.
+- **Why:** today `transition()` allows any state → any state (e.g. `Active→Starting` with no
+  guard), `start()` always succeeds, and `Failed` is never set. That's a status machine in
+  name only. The `error` column is already in the schema but unused — wiring it is a one-line
+  change that makes failures debuggable instead of silent.
+
+## 18. Event bus as a core concern
+
+- **When:** phase L.
+- **Where:** new `master_modules::EventBus` (or `src-tauri/src/events.rs`) in `AppState` as
+  `CanEmit`; manifests' `events` field becomes the subscription registry. The `db:change`
+  event declared in [`module-manifests/db.json`](file:///c:/laragon/www/master/module-manifests/db.json)
+  finally has somewhere to flow.
+- **Why:** manifests already declare `events` (publishes/subscribes) but nothing emits or
+  routes them — the field is documentation-only. A modular core without an event bus forces
+  every cross-module interaction into a custom IPC command, which is exactly the command
+  explosion we're avoiding. The in-process bus is the seed; sidecar transport later replaces
+  the channel behind the same `CanEmit` trait.
+
+## 19. Bundled resources — no CWD-relative paths in release builds
+
+- **When:** phase K (must land before phase L rewrites boot).
+- **Where:** [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs) `manifests_dir()`
+  and the `src/db/migrations` + `../../src-tauri/src/db/migrations` probes; migration files
+  move to `include_str!`-bundled `const`s; module manifests resolve via the `bundle.resources`
+  entry (`../module-manifests`) in release, with the CWD probe kept only as a dev fallback.
+- **Why:** the current probes resolve against the process CWD. They work in `tauri dev`
+  (run from the repo) and fail in an installed bundle where there is no repo on disk.
+  Fixing this *before* the round-2 boot rewrite means phase L lands on resource paths that
+  already work in a real build. (Note: `app.path().resolve_resource` is not available in this
+  Tauri version, so the release path uses `bundle.resources` + read-from-installed-location.)
+
+## 20. Round-2 correctness audit (must-fix in phase K)
+
+A full read of `src-tauri/src/*` + the IPC bindings surfaced the following. Each is a real
+drift between docs and code or a release-build bug. Phase K ships these before the
+architectural rewrite so L starts from green.
+
+| # | Severity | File | Finding |
+|---|----------|------|---------|
+| 1 | **release-blocker** | [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs) | `manifests_dir()` + migration paths are CWD-relative → break in installed bundle. Bundled via §19. |
+| 2 | **release-blocker** | [`windows/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/windows/mod.rs) | `create()` hardcodes `http://localhost:1420` → new windows blank in production. Use `WebviewUrl::App`. |
+| 3 | **high** | [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs) | `license_status` / `license_activate` / `entitlement_check` are defined in [`ipc/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/ipc/mod.rs) but **not registered** in `generate_handler!`. Unreachable from frontend. Docs say phase I "next"; code already exists. Register or stub behind a feature flag. |
+| 4 | **high** | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs) | `add_column` uses `DEFAULT ''` for every non-nullable type — wrong for `INTEGER`/`REAL`/`BOOLEAN` (should be `0` / `0.0` / `0`). |
+| 5 | **medium** | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs) | `create_table` `drop_if_exists` runs `DROP; CREATE` via `execute_batch` with no transaction — non-atomic. Wrap in `tx`. |
+| 6 | **medium** | [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs) | `run_migrations(...).ok()` swallows errors; the `current_version == 0` fallback hides silent schema corruption. Propagate. |
+| 7 | **medium** | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs) | `validate_identifier` has no SQL reserved-word denylist — a table named `SELECT` passes. |
+| 8 | **medium** | [`ipc/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/ipc/mod.rs) | `auth_login` constructs a new `LocalProvider` per call; the `AuthProvider` trait is never stored, so the "OAuth plugs in with zero consumer change" claim isn't realizable. Store `Arc<dyn AuthProvider>`. |
+| 9 | **medium** | [`network/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/network/mod.rs) | `reqwest::Client::new()` has no timeout → `proxy_content` can hang forever. |
+| 10 | **low** | mixed | `std::sync::RwLock` (auth, licensing) vs `parking_lot::Mutex` (network, queue, logging) — inconsistent. Standardize on `parking_lot` (no poisoning). |
+| 11 | **low** | [`config/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/config/mod.rs) | `get_flag` re-reads + re-deserializes the whole config every call. Cache like `EntitlementEngine` does. |
+| 12 | **low** | [`licensing/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/licensing/mod.rs) | `required_tier` is a hardcoded `match` — not data-driven from manifests. Make feature→tier declarative so modules ship their own gating. |
+| 13 | **design gap** | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs) | `select_rows` has no `WHERE`/`ORDER BY`; `update`/`delete` filter only by `id`. CrudBuilder will hit this ceiling. Phase M adds a safe structured-query path (column-op-value triples, validated). |
+| 14 | **design gap** | [`queue/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/queue/mod.rs) | `dequeue` exists but nothing polls it; modules can't register a worker. Phase L/M wires module workers to queue names. |
+| 15 | **design gap** | [`app_state.rs`](file:///c:/laragon/www/master/src-tauri/src/app_state.rs) | `health` hardcodes `auth: true`; no real auth health check. Minor, but representative of the god-struct hand-wiring. |
+
+## 21. Entitlements gate `Module::start` (reorders phase I after L)
+
+- **When:** after phase L — was "next" in the round-1 roadmap, now explicitly *after* the
+  `Module` trait lands.
+- **Why:** once a module is a `Module`, entitlement gating is one call site
+  (`EntitlementEngine::check` before `Module::start`) instead of a per-IPC-command check.
+  The `license_*` commands already written (§20 #3) wire in here. Reordering avoids writing
+  per-command gating that has to be torn out when the trait lands.
+
+## 22. Standardize on `parking_lot` + structured module errors
+
+- **When:** phase K/L.
+- **Where:** replace `std::sync::RwLock` in [`auth/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/auth/mod.rs)
+  and [`licensing/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/licensing/mod.rs); add
+  an `AppError::Module { id, phase, message }` variant (or reuse `SubsystemInactive` with a
+  structured payload) so module lifecycle failures carry the module id + phase (`start`/`stop`).
+- **Why:** `parking_lot` avoids poisoning panics under Tauri's multi-window load; a structured
+  module error lets the frontend show *which* module failed and *where*, instead of a generic
+  `Internal`. The `error` column from §17 pairs with this.
+
+## 23. Asset pipeline uses a shared SDK `AssetBundle` (phase J)
+
+- **When:** phase J.
+- **Where:** [`crates/modules/src/assets.rs`](file:///c:/laragon/www/master/crates/modules/src/assets.rs)
+  (`AssetBundle`/`Template`/`Block` + `to_json`/`from_json` with dangling-child validation);
+  [`src/lib/assets.ts`](file:///c:/laragon/www/master/src/lib/assets.ts) (zod schema + download/
+  upload + progress/notify); wired into `BlockEditor` Import/Export.
+- **Why:** premium templates/blocks are portable JSON. Putting the *shape* in the shared SDK
+  (with round-trip + dangling-child tests) means a template authored in Master loads verbatim in
+  Simple-Signage/smeMaster. Two SDK unit tests guard the contract.
+
+## 24. Structured query + real queue worker (phase M)
+
+- **When:** phase M.
+- **Where:** [`db/dynamic.rs` `query()`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs)
+  (validated `WHERE` column-op-value triples + `ORDER BY` on validated columns; values bound, never
+  interpolated) exposed as `db_query`; [`queue/mod.rs` `start_worker`](file:///c:/laragon/www/master/src-tauri/src/queue/mod.rs)
+  (real `std::thread` worker draining a queue with a handler; `completed()` ring for UI).
+- **Why:** §13/§14 were design gaps. The structured query moves `WHERE`/`ORDER BY` out of the
+  "stringly-typed" zone safely; the worker turns `QueueService` from inert storage into something
+  a module can actually drive (email/AI/media jobs). Query types live in the shared
+  `crates/modules/src/query.rs` so sidecars speak the same wire format.
+
+## 25. `Module` trait + capability-bus + state machine + event bus (phase L)
+
+- **When:** phase L.
+- **Where:** [`crates/modules/src/module.rs`](file:///c:/laragon/www/master/crates/modules/src/module.rs)
+  (`Module` trait, `ModuleContext` via `ModuleTransport`, `EventBus`, `next_state`);
+  [`src-tauri/src/modules/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/modules/mod.rs)
+  (`HostTransport` dispatching `ModuleRequest`; registry drives the guarded state machine and
+  invokes `Module::start`/`stop`).
+- **Decision — synchronous trait, not `#[async_trait]`:** start/stop are in-process sub-ms calls;
+  async would add `.await` ceremony with no payoff. A module needing background work spawns its own
+  thread (the queue worker is the precedent).
+- **Decision — JSON-manifest scan, not link-time `inventory`:** discovery stays runtime-editable so
+  the Modules page's install/import/upload flows are *real*, not recompiles. `inventory` would
+  couple modules to the host's compile graph and block third-party runtime import (a stated goal).
+- **Why:** this is the seam `modularized.md` §3–§4 demanded — one trait, transport-swappable, with a
+  real state machine that writes `module_status.error` on failure.
+
+## 26. Sidecar transport behind the `Module` trait (phase N)
+
+- **When:** phase N.
+- **Where:** [`crates/modules/src/module.rs` `SidecarTransport`](file:///c:/laragon/www/master/crates/modules/src/module.rs)
+  (spawns a binary, JSON-lines `ModuleRequest`/`ModuleResponse` over stdin/stdout); host
+  [`modules/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/modules/mod.rs) selects it when a
+  manifest declares `mode: "sidecar"` (falls back to host transport if the binary is absent).
+- **Why:** the same `Module`/`ModuleTransport` contract as embedded — only the transport differs, so
+  a module is portable between in-process and separate-binary execution with zero trait change. This
+  is how a sibling app or a third-party module runs without being compiled into the host.
+
+## 27. Cross-app shared `modules.db` (phase O)
+
+- **When:** phase O.
+- **Where:** the `ModuleRegistry` + `module_status` schema + `master-modules` SDK are already shared;
+  two apps share a registry by opening a `DbPool` at the **same DB path** (e.g. a common
+  `AppData\master\modules.db`, or one sibling's data dir). No schema rework.
+- **Why:** "point both apps at one DB" reuses the exact persistence layer built in phase G/L — the
+  registry, entitlements, and module status are identical across apps, so a module activated in
+  Master is visible to Simple-Signage and vice-versa. The only addition needed per app is choosing
+  the shared path at boot.
+- **Next:** add dependency-ordered activation (topological sort over `manifest.dependencies`) so a
+  suite (CRM→invoice→mail) boots deterministically — the one missing piece called out in PLAN §6.
+
+## 28. Dynamic Model abstraction (phase P)
+
+- **When:** phase P (after O; builds on the DatabaseBuilder→CrudBuilder chain).
+- **Where:** [`crates/modules/src/model.rs`](file:///c:/laragon/www/master/crates/modules/src/model.rs)
+  (`ModelDef` / `ModelField` / `FieldType` / `ModelPermissions` / `TableSpec` + `validate` +
+  `to_table_spec`); [`src-tauri/src/models/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/models/mod.rs)
+  (`ModelRegistry` persists defs to a `models` table + builds the backing table via `db::dynamic`);
+  [`src/routes/ModelBuilder.tsx`](file:///c:/laragon/www/master/src/routes/ModelBuilder.tsx)
+  (define fields → save → "build table" → auto CRUD via CrudBuilder).
+- **Decision — one definition, four surfaces.** A `ModelDef` generates the DB table (DDL from
+  `fields`), the list/detail auto-form (CrudBuilder consumes the same `fields`), the query/insert
+  API (`db_query` / `db_insert` with the same column set), and a permission hook
+  (`ModelPermissions` carrying `read`/`write` capability + an `entitlement` feature). This is the
+  Frappe-Doctype / Strapi-content-type-builder leap: define once, get table+UI+API+gating with no
+  hand-written CRUD.
+- **Decision — SDK-portable `TableSpec`, not a host type.** `ModelDef::to_table_spec()` returns an
+  SDK-local `TableSpec`/`ColumnSpec`; the host maps it onto `db::dynamic::CreateTableRequest`. Keeps
+  the model contract free of Tauri/host deps so sidecars and sibling apps reuse it verbatim.
+- **Decision — validation in the SDK.** `ModelDef::validate()` (identifier allowlist + SQL
+  reserved-word denylist + duplicate/reference checks) runs before persist, so a bad model never
+  reaches DDL. 4 SDK unit tests guard validate + `to_table_spec`.
+- **Why:** closes scorecard #2 (Dynamic data modeling) — the dimension the comparison flags as the
+  "business-app killer." It is what turns Master from "three builders" into "an app platform."
