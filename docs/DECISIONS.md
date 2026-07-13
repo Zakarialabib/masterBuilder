@@ -371,3 +371,17 @@ architectural rewrite so L starts from green.
 - **Why:** turns a bag of modules into a *workflow* platform — `invoice.paid` can fire three systems
   from one UI rule. Pairs naturally with phase Q (capability enforcement + signing) as its security
   companion, and event_log is the seed for phase T/EX replay + audit.
+
+## 30. Phase Q: capability enforcement + Ed25519 manifest signing (2026-07-14)
+
+- **Decision — deny-by-default capability enforcement.** `CapabilitySet` is `GrantAll` (infra/admin modules) or `Allow(HashSet<Capability>)` built from `CapabilitySet::from_declared(manifest.capabilities)`; `allows(cap)` is true iff the cap is in the allow-set. `CapabilityGate` (host-side, `src-tauri/src/modules/mod.rs`) wraps every module transport and intercepts `ModuleRequest::Can(cap)`, replying `ModuleResponse::Allowed(self.caps.allows(cap))`; everything else forwards. The manifest's declared `capabilities` becomes the hard limit, not advice — a module asking for any cap it didn't declare is refused.
+
+- **Decision — opt-in Ed25519 manifest signing.** `ModuleManifest` (SDK, `crates/modules/src/lib.rs`) gains `capabilities: Vec<Capability>` (default empty → deny all) and `signature: Option<ManifestSignature>`. `KeyRing` holds trusted `VerifyingKey`s; `dev_keyring()` registers a deterministic dev keypair so dev-signed manifests verify out-of-box. Enforcement is gated by config flag `enforce_manifest_signing` (default false): false → empty ring → open/dev mode where all 60+ existing unsigned manifests still load; true → ring seeded with `dev_keyring()` and any manifest failing `KeyRing::verify` is QUARANTINED at scan as `ModuleStatus::Failed` ("unsigned/untrusted manifest"), never started.
+
+- **Rationale — matches the platforms we pattern after.** Tauri's own capability model (deny-by-default, explicit grants), Grafana plugin signing, and Forge module permissions all converge on the same shape: declare what you need, verify the source, refuse by default. We adopt the same posture at the module boundary so a third-party or sidecar module can't silently acquire `CanStore`/`CanEmit`/etc.
+
+- **Decision — SDK-portable schema provisioning through the bus.** `ModuleRequest` adds `Can(Capability)` and `ProvisionSchema(model::TableSpec)`; `ModuleContext::can(cap)` dispatches `Can`. `ProvisionSchema` carries an SDK-local `TableSpec` mapped in `HostTransport` onto `db::dynamic::create_table`, so a module creates its own tables without any host-specific code. A `SchemaProvision` capability gates it.
+
+- **Trade-offs — opt-in signing, and `GrantAll` for infra.** Signing is opt-in specifically so the 60+ existing unsigned manifests keep booting; flipping it on globally would quarantine every one. `GrantAll` exists so host/infra modules (db, auth, queue) keep full access without per-cap declarations. The cost is a transitional window where untrusted manifests load in open mode — accepted until `enforce_manifest_signing` is enabled in a given deployment.
+
+- **Verification — end-to-end CV2 pilot.** `cargo check` green; `cargo test -p master-modules` 8/8 pass; a `CrmModule` (id `"crm"`) registered in `modules/mod.rs` scan() provisions `crm_contacts` (email PK-unique, full_name, company) + `crm_deals` (title, amount REAL, stage) via `ProvisionSchema`, logs, then emits `"crm.ready"` — proving `SchemaProvision` + capability-bus + EventBus together. Its signed `module-manifests/crm.json` was produced by `crates/modules/examples/sign_crm.rs` with the dev key.

@@ -138,7 +138,7 @@ can call. Five pieces, each landing in its own phase:
 | N | **Sidecar transport** behind the `Module` trait (`SidecarTransport` over JSON-lines stdio) | done |
 | O | **Cross-app shared `modules.db`** (same `ModuleRegistry` + `module_status` schema; point two apps at one DB path) | done |
 | P | **Dynamic Model abstraction** — one `ModelDef` yields DB table + auto CRUD form + query/insert API + permission hook (`crates/modules/src/model.rs`, `src-tauri/src/models/mod.rs`, `src/routes/ModelBuilder.tsx`) | done |
-| Q | **Capability enforcement + Ed25519 manifest signing** (deny-by-default `Can*` check at `Module::start`; unsigned manifests quarantined) | next |
+| Q | **Capability enforcement + Ed25519 manifest signing** (deny-by-default `Can*` check at `Module::start`; unsigned manifests quarantined) — see `docs/MODULE-SIGNING.md` + DECISIONS §30 | done |
 | R | **Remote catalog + marketplace** (install-from-URL registry; `assets` module for premium delivery; billing wired to phase-I entitlements) | next |
 | S | **Event surface + automation engine** (outbound webhooks subscribe to EventBus; `AutomationRule` = trigger event + ordered actions [emit/webhook/db_insert/module_request]; event log + UI) — see `docs/AUTOMATION.md` | done |
 | T | **RBAC / workspaces / module migrations / i18n** (roles bound to modules+features; tenant isolation; per-module migration runner; per-module translations) | next |
@@ -149,11 +149,49 @@ can call. Five pieces, each landing in its own phase:
 | CV4 | **Convergence** — app-suite selection + `feature_flags` gating (same binary serves crm + signage) | next |
 | CV5 | **Convergence** — full port wave (business + signage, dependency-ordered) | next |
 | EX1–EX6 | **Excellence** — docs site, i18n, tests/CI, security posture, a11y, governance (adopt from siblings) | next |
+| V1 | **Migrations & file import** — drag-drop `.sql`/`.db`/`.json` into DatabaseBuilder; `db_import_*` IPC; safe executor reusing Rust `run_migrations`; staged preview→apply | next |
+| V2 | **CRUD filters + pagination** — wire backend `limit`/`offset` + multi-filter into CrudBuilder; list surface for Models | next |
+| V3 | **Theming customization** — `Theme` (mode/accent/radius/density) via CSS vars + app config; per-suite default; adopt sibling tokens | next |
+| V4 | **App configuration surface** — structured `AppConfig` UI (suite, locale, theme, flags, defaults); manifest `config_fields` rendered | next |
+| V5 | **Setup Wizard (stepper)** — modules contribute steps; wizard emits manifest+config; first-run + "add module" flows | next |
 
 > **Why K before L:** the round-2 architecture rewrites boot paths and `AppState`; shipping
 > the release-build correctness fixes first (bundled migrations/manifests, real window URLs)
 > means phase L lands on paths that already work in an installed bundle — not CWD-relative
 > scaffolding that has to be re-fixed.
+
+### 4.1 DX & Setup Wizard track (V1–V5)
+
+The builders are the product surface; this track makes them *discoverable and onboarding-friendly*
+and closes gaps observed in smeMaster / Simple-Signage (neither exposes SQL/.db import or a setup
+wizard through the builders). All status notes below are code-verified.
+
+- **Backend already supports pagination** — `src-tauri/src/db/dynamic.rs` `db_query` honors
+  `limit`/`offset` (capped at 1000) and `filters`/`order_by`. So **V2 is a frontend-only gap**:
+  wire `useQueryRows` pagination + a multi-filter builder into `CrudBuilder`.
+- **V1 — migrations & file import.** smeMaster moved SQL migrations to Rust
+  (`src-tauri/src/db/migrations.rs` runs `*.sql` on boot; `migrations.ts` is now a stub);
+  Simple-Signage `src/core/data/DataPortability.ts` does JSON-bundle import/export. Master should
+  expose a **drag-drop dropzone in `DatabaseStudio`** for `.sql` (safe executor reusing
+  `run_migrations`), `.db`/`.sqlite` (`ATTACH`), and `.json` (bundle) — staged preview→apply, same
+  progress + try-catch contract as module install.
+- **V3 — theming.** Today only `useUi.dark`. Promote to a `Theme` (mode/accent/radius/density)
+  applied via CSS custom properties; adopt sibling theme tokens; per-suite default; Block-Editor
+  templates reference theme vars.
+- **V4 — app configuration.** Structured `AppConfig` UI (suite, locale, theme, feature flags,
+  defaults, retention). Modules declare `config_fields` in manifests today — Settings should
+  render them (ties to phases I/P).
+- **V5 — Setup Wizard (stepper).** A step-by-step flow where **the module system and the stepper
+  help each other**: modules contribute wizard steps via manifest (`wizard_steps`); the wizard
+  walks Suite → Modules → Data Model (Model Builder + V1 import) → CRUD (V2) → Pages (Block
+  Editor) → Theme (V3) → App Config (V4) → Review & Activate, and *emits* a manifest + `AppConfig`
+  + flags + theme. Every new module auto-surfaces its fields/events/steps in the wizard — the
+  modular contract generates the onboarding. See
+  [MODULAR-COMPARISON-AND-ROADMAP.md Part 4](./MODULAR-COMPARISON-AND-ROADMAP.md) for the full
+  design and award-scorecard rows.
+
+> **Cheap wins:** V1 and V2 mostly surface backend that already exists; V3/V4 are small (CSS vars +
+> a Settings rewrite); V5 is the capstone that makes the modular story demo-ready.
 
 ## 5. Non-goals (locked out)
 

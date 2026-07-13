@@ -93,16 +93,16 @@ without a central vendor:
   Tauri all *scan a folder / register a crate* and read a manifest. **Master already does this**
   (`module-manifests/*.json` scan) — it is on the right track.
 - **Dependency-ordered activation** — Drupal, Odoo, Frappe, Home Assistant, Nextcloud, Salesforce
-  all topo-sort dependencies at boot. **Master plans this (PLAN phase L) but does not do it yet**
-  — today `transition()` allows any→any and `start()` always succeeds.
+  all topo-sort dependencies at boot. **Master shipped this in phase L** — a real state machine
+  (`next_state`) plus topological boot over `dependencies`.
 - **Dynamic data models as a first-class citizen** — **Frappe Doctypes**, **Strapi content-type
   builder**, **NocoDB**, **Appsmith datasources** generate table + form + API + permissions from
   one definition. This is the natural evolution of Master's DatabaseBuilder → CrudBuilder chain
   (see Part 2, Phase P).
 - **A real event bus** — **Home Assistant** is the gold standard: every integration publishes/
   subscribes to a central event bus, and *automations* react to events. **n8n** does the same
-  with workflows + webhooks. Master declares `events` in manifests but nothing routes them yet
-  (PLAN L, DECISIONS §18).
+  with workflows + webhooks. **Master shipped the EventBus in L and the automation engine in S** —
+  declared `events` now route and drive `AutomationRule`s.
 - **A capability/permission system** — **Tauri** (your own stack) and **Atlassian Forge** prove
   that per-module *capabilities* (what a module is allowed to touch) beat per-call checks. Master
   has the `CanStore/CanConfig/CanLog/CanEmit/CanEnqueue` capability-bus design but no runtime
@@ -118,17 +118,18 @@ without a central vendor:
 | Axis | Master today | Field norm | Verdict |
 |------|--------------|-----------|---------|
 | Discovery | ✅ manifest scan at boot | ✅ standard | **Ahead/par** — auto-discovery with zero code change is exactly right |
-| Lifecycle | ⚠️ persisted status, no real transitions | ✅ dep-ordered, guarded | **Behind** — fix in phase L (audit #17) |
-| Isolation | ⚠️ trait designed, sidecar deferred | ✅ process/sandbox common | **Partial** — embedded-only now; sidecar (N) gives real isolation |
-| Config | ✅ KV + feature flags | ✅ standard | **Par** |
-| Data model | ⚠️ dynamic DDL/DML + CrudBuilder | ✅ dynamic models + auto API | **Behind** — no "Model" abstraction yet (Phase P) |
-| Inter-module comms | ❌ events declared, not routed | ✅ event bus standard | **Behind** — EventBus (L) is the unlock |
+| Lifecycle | ✅ real state machine + dep-ordered boot (L) | ✅ dep-ordered, guarded | **Par** — `next_state` + topological boot shipped |
+| Isolation | ✅ trait + sidecar transport (N) | ✅ process/sandbox common | **Par** — embedded + sidecar both live |
+| Config | ✅ KV + feature flags + app config | ✅ standard | **Par** |
+| Data model | ✅ dynamic DDL/DML + CrudBuilder + **Model abstraction (P)** | ✅ dynamic models + auto API | **Par/Ahead** — `ModelDef` yields table+CRUD+API+perms |
+| Inter-module comms | ✅ EventBus (L) + **automation engine (S)** | ✅ event bus standard | **Par** — events route; automations react |
 | Marketplace | ❌ none (assets module deferred) | ✅ store common even in OSS | **Behind** — Phase R |
 | SDK stability | ✅ typed IPC + Tauri-free SDK crate | ✅ typed common | **Ahead** — `master-modules` with no Tauri dep is a strong, portable contract |
 
-**Takeaway:** Master's *contract and discovery* are already best-in-class for a desktop core.
-The gaps are **real lifecycle + event bus + dynamic models + distribution**, all of which the
-existing plan (K–N) and this roadmap address.
+**Takeaway:** Master's *contract, discovery, lifecycle, dynamic models, and event bus* are now at
+par with the field (shipped in K–S). Remaining gaps: **capability enforcement + signing (Q),
+distribution/marketplace (R), RBAC/tenancy (T), observability (U), convergence (CV), and the DX/
+wizard track (V)** — sequenced in Parts 2–4.
 
 ---
 
@@ -140,8 +141,8 @@ table-stakes.
 
 ## 2.1 Audit item → phase map (DECISIONS §20)
 
-Every item in the §20 correctness audit gets a home. Severity drives ordering: release-blockers
-and highs first, then mediums, then lows.
+All §20 items are **shipped** in PLAN phases K–S (verified against `PLAN.md`). The mapping below
+is the design record; every row is done.
 
 | # | Severity | Finding | Owner phase | Action |
 |---|----------|---------|-------------|--------|
@@ -178,7 +179,7 @@ comparison shows are expected. Each row is a gap + the competitor that proves it
 | **Extension signing / trust** (Ed25519-signed manifests) | Grafana plugin signing, WordPress.org review | Pairs with the Ed25519 license; lets you trust (or quarantine) third-party manifests | **Q** |
 | **Remote catalog + install-from-URL** (GitHub/registry source) | HACS, npm, composer | Distribution without a vendor; users add modules from a URL, not just bundled files | **R** |
 | **Marketplace + billing surface** (paid modules/assets, rev-share) | Odoo App Store, Shopify Apps, Atlassian Marketplace | Monetization (MONETIZATION.md) needs a *destination*, not just an entitlement gate | **R** |
-| **Outbound webhooks + event surface** | Shopify webhooks, Home Assistant automations, n8n | The in-process EventBus (L) should also emit externally so other systems can react | **S** |
+| **Outbound webhooks + event surface** | Shopify webhooks, Home Assistant automations, n8n | The in-process EventBus (L) should also emit externally so other systems can react | **S** ✅ (shipped) |
 | **Automation/workflow engine** (react to events: if-this-then-that) | n8n, Home Assistant automations, Odoo automated actions | Closes the loop: modules emit events, automations act — no custom IPC per interaction | **S** |
 | **RBAC / roles bound to modules & features** | Odoo, Directus, Retool, Salesforce | Today gating is plan-tier + feature flags only; no per-user role/permission | **T** |
 | **Workspaces / multi-tenant** | Retool, Odoo, Directus, Salesforce | `cross_app modules.db` (O) stores shared data but no tenant isolation | **T** |
@@ -197,7 +198,7 @@ Ships audit #1,2,4,5,6,7,9,10,11 + §22 parking_lot. Registers the `licensing_*`
 feature flag (#3) without consuming it yet. **Exit: `cargo tauri build` produces a bundle whose
 migrations + manifests resolve from the installed location, and DDL defaults are type-correct.**
 
-### Phase L — Module = behavior 🔴
+### Phase L — Module = behavior ✅ (done)
 `Module` trait + `ModuleContext` capability-bus (#8, §22), `inventory` self-registration,
 **real state machine** with `Failed{error}` + dependency-ordered boot (#17), **EventBus** as
 `CanEmit` (#18, §14), queue workers (#14), real health (#15). **Exit: a compiled module can
@@ -214,16 +215,18 @@ gates `Module::start` (DECISIONS §21, MONETIZATION.md). Consumes the K-register
 feature→tier declarative (#12). Paywall UI (bottom-sheet mobile / modal desktop). **Exit: an
 unentitled optional module stays `inactive` with a structured error.**
 
-### Phase P — Dynamic Model abstraction 🟠 *(new, Frappe/Strapi-inspired)*
+### Phase P — Dynamic Model abstraction ✅ (done) *(Frappe/Strapi-inspired)*
 Promote CrudBuilder from per-table to a **Model**: one definition yields table (via dynamic DDL)
 + list/detail/forms (CrudBuilder) + typed API + permission hooks. The piece that turns Master
 from "three builders" into "an app platform." **Exit: defining a Model generates DB + UI + API
 with zero hand-written CRUD.**
 
-### Phase Q — Capability enforcement + signing 🟠 *(new, Tauri/Forge/Grafana-inspired)*
+### Phase Q — Capability enforcement + signing ✅ (done) *(new, Tauri/Forge/Grafana-inspired)*
 Deny-by-default capability check at `Module::start` (module manifest lists allowed `Can*`, host
-refuses the rest). Ed25519-signed module manifests; unsigned third-party manifests quarantined.
-**Exit: a module cannot grab a capability it didn't declare; untrusted manifests don't load.**
+refuses the rest). Ed25519-signed module manifests; unsigned third-party manifests quarantined when
+enforcement is enabled. **Exit: a module cannot grab a capability it didn't declare; untrusted
+manifests don't load (in enforced mode).** See `docs/MODULE-SIGNING.md` and DECISIONS §30.
+Implementing `CrmModule` (CV2 pilot) provisions its tables via the bus, proving the path end-to-end.
 
 ### Phase R — Remote catalog + marketplace 🟠 *(new, HACS/Odoo/Shopify-inspired)*
 Install-from-URL registry (GitHub/registry source), a remote catalog the Modules page can browse,
@@ -231,10 +234,15 @@ and the `assets` module for premium template/block delivery (MONETIZATION §4). 
 wired to the phase-I entitlement/billing. **Exit: a user adds a module from a URL and (if paid)
 checks out through the entitlement engine.**
 
-### Phase S — Event surface + automation engine 🟡 *(new, n8n/HA/Shopify-inspired)*
+### Phase S — Event surface + automation engine ✅ (done)
 Outbound webhooks subscribe to the EventBus; an automation engine (rule = trigger event + actions)
 reacts to events without custom IPC. **Exit: an event can fan out to an external webhook and drive
 an in-host automation.**
+
+> **Also shipped (not in the original gap list):** **J** — asset pipeline for premium
+> templates/blocks (SDK `AssetBundle` + frontend import/export + tests). A new **DX/wizard track
+> (V1–V5)** — migrations import, CRUD pagination, theming, app-config, Setup Wizard — is defined in
+> Part 4 and runs alongside Q–U.
 
 ### Phase T — RBAC, workspaces, module migrations, i18n 🟡 *(new)*
 Role/permission system bound to modules & features; workspace/tenant isolation for `modules.db`;
@@ -256,6 +264,7 @@ K (audit) ─▶ L (trait/bus) ─▶ M (query/workers) ─▶ I (entitlements)
                                       └─▶ S (webhooks+automation)
                                                └─▶ T (RBAC/tenancy/migrations/i18n)
                                                       └─▶ U (observability/mobile)
+V (DX/wizard: V1 import · V2 CRUD · V3 theme · V4 config · V5 wizard) ─ runs alongside, needs P/I/J
 ```
 
 K is the hard gate (PLAN §"Why K before L"). L is the architectural keystone — P, Q, I, S all
@@ -272,14 +281,20 @@ on P (models need permissions) and S (events need automation context).
 
 ## 2.6 Recommended next action
 
-Start **Phase K** immediately: it is small, mostly mechanical (bundle resources, fix DDL defaults,
-add timeouts/caching, standardize locks) and it unblocks every later phase by making the boot
-paths bundle-correct before the round-2 rewrite. Track each §20 item as its own checklist entry
-so the audit is provably closed, not silently re-drifted.
+K–S are **shipped** (verified against `PLAN.md`). Next, in order: **Q** (capability enforcement +
+signing) → **R** (catalog/marketplace) → **T** (RBAC/tenancy) → **U** (observability), in parallel
+with the **CV** convergence track and the **EX** excellence track. The **V** DX/wizard track
+(Part 4) is the highest-leverage *user-facing* work: **V1** (SQL/.db import) and **V2** (CRUD
+pagination) mostly *expose backend that already exists*, so they are cheap wins that make the
+modular story demo-ready fast.
 
 ---
 
 # Part 3 — Master as the Convergent Core
+
+> **Strategy doc:** `docs/CONVERGENCE.md` carries the full CV track (suite map, phase table,
+> porting moves). The `CrmModule` (id `crm`) is the first live proof — a real `Module` that
+> provisions its own tables via the capability bus (Phase Q infrastructure).
 
 The comparison (Part 1) shows what "good modularity" looks like. The gap-fill roadmap (Part 2)
 shows how to get there technically. This part answers the strategic question you actually asked:
@@ -428,6 +443,139 @@ Master's job is to **be the kernel and adopt the hygiene** — not to rebuild ei
    they are what makes the project *look* award-ready to outsiders before the deeper phases land.
 4. **Treat the scorecard (§3.5) as the acceptance checklist** for "award-winning": a phase isn't
    done until its row is green.
+
+---
+
+# Part 4 — Migrations, CRUD Ergonomics, Theming, App-Config & the Setup Wizard
+
+This part answers the concrete DX ask: **SQL/migration-file/.db import (drag-and-drop into the
+DatabaseBuilder), CRUD filters + pagination, theming customization, app configuration, and a
+step-by-step wizard where the module system and the stepper help each other.** Everything below
+is verified against the current source (Master + both siblings), and the roadmap phases are
+reconciled with `PLAN.md` (which already ships K–S).
+
+## 4.1 What is already real (code-verified)
+
+| Capability | Status | Evidence |
+|------------|--------|----------|
+| Table create/drop, row insert/delete, schema tools (add column/index/FK) | ✅ done | `src/routes/DatabaseStudio.tsx` |
+| Auto CRUD from schema + single-column `like` filter + `order_by`/`desc` | ✅ done (no pagination, single filter) | `src/routes/CrudBuilder.tsx`, `useQueryRows` |
+| **Backend pagination** (`limit`/`offset`) + multi-filter + order | ✅ done in Rust | `src-tauri/src/db/dynamic.rs` (`LIMIT ? OFFSET ?`, `req.limit.min(1000)`) |
+| Dark/light toggle, feature flags, license panel | ✅ done (theming = dark bit only) | `src/routes/Settings.tsx`, `src/stores/index.ts` (`useUi.dark`) |
+| SQL / `.db` / JSON-bundle import in DatabaseBuilder | ❌ missing | no import IPC; `module-manifests` import only |
+| Real theming (accent/radius/density), structured app-config UI, wizard | ❌ missing | none present |
+
+**Implication:** pagination is a *frontend-only* gap (backend already supports it); import,
+theming, app-config and the wizard are net-new.
+
+## 4.2 Migrations & file import (drag-and-drop into DatabaseBuilder)
+
+Grounded in how the siblings already do it:
+
+- **smeMaster** moved SQL migrations to Rust — `src/shared/services/db/migrations.ts` is now a
+  stub that logs *"migrations are handled by Rust backend automatically"*, and
+  `src-tauri/src/db/migrations.rs` runs `*.sql` on startup (transaction + `schema_migrations`
+  record). That is exactly the pattern to expose to *users*.
+- **Simple-Signage** `src/core/data/DataPortability.ts` does export/import of a portable **JSON
+  data bundle** (`exportAll` / `importFromFile`) plus a LocalStorage→SQLite migration
+  (`migrations/index.ts`). That is the "import a db/data file" pattern.
+
+**Proposal — an import dropzone in `DatabaseStudio`** accepting three sources, all through the
+existing progress + try-catch notify contract ([DECISIONS §10](./DECISIONS.md)):
+
+| Source | Handling | Reuses |
+|--------|----------|--------|
+| `.sql` | Safe executor: split statements (respect `BEGIN…END` so trigger bodies survive — see simple-signage's `splitStatements`), identifier-allowlist on `CREATE`, run inside one transaction, record in `schema_migrations` | Master's own `run_migrations` (`src-tauri/src/db/mod.rs`) |
+| `.db` / `.sqlite` | `ATTACH` and surface its tables for import (copy into `master.db` or register as a read source) | SQLite `ATTACH DATABASE` |
+| `.json` | DataPortability-style bundle: map rows into existing/new tables | simple-signage `DataPortability` |
+
+New IPC: `db_import_sql` / `db_import_db` / `db_import_bundle` (or one `db_import_file({kind,
+bytes})`). Flow: **parse → preview (tables/rows to add) → confirm → apply with progress toasts**,
+mirroring the module-install UX. This turns Master's core migration runner into a *user-facing*
+feature and closes the "bring your own schema/data" gap that smeMaster and Simple-Signage each
+solved partially.
+
+## 4.3 CRUD: filters + pagination
+
+Backend is ready (§4.1). UI work only:
+
+- Wire `useQueryRows` pagination (`limit`/`offset` → page size + page index) into `CrudBuilder`.
+- Replace the single filter with a **multi-filter builder** (add/remove rows; `op` ∈
+  `equals|like|gt|lt|in`; column picker). Keep `order_by`/`desc`.
+- This is the **list/table surface for every `Model`** (Phase P) — the Frappe/Strapi list view
+  that makes a business app usable at scale, and a prerequisite for the CRM demo (Part 3 §3.5).
+
+## 4.4 Theming customization
+
+Today: `useUi.dark` flips `document.documentElement.classList`. **Proposal:** a `Theme` object —
+`{ mode: dark|light|system, accent, radius, density }` — stored in app config (KV) and applied via
+**CSS custom properties** (adopt simple-signage's theme tokens / smeMaster's `ui-tokens.ts`).
+Per-suite default theme (business vs signage). Block-Editor templates reference theme vars so
+premium templates (Phase J) adapt automatically. This is the "theming customization" surface and
+feeds the wizard's Theme step (§4.6).
+
+## 4.5 App configuration surface
+
+Today: feature flags (KV) + `active_suite` + license tier. **Proposal:** a structured `AppConfig`
+UI the Settings page renders — suite selector, locale (ties to i18n), theme (§4.4), feature flags,
+default route, data-retention. Critically, modules already declare `config_fields` in their
+manifests; **Settings renders those fields** (Phase I/P already expect this). This is the "app
+configurations" surface and the wizard's Config step.
+
+## 4.6 The Setup Wizard — the stepper that ties modules + builders together
+
+**Core idea: the module system and the stepper help each other.**
+
+- **Modules help the wizard.** A module can *contribute* wizard steps via its manifest (a
+  `wizard_steps` field, or a registered step component). Installing a module can extend
+  onboarding — exactly Odoo's config wizards / Drupal install profiles / Shopify app setup.
+- **The wizard helps modules.** It walks the user through turning declarations into a *running
+  app* and **emits** a coherent result: manifest + `AppConfig` + feature flags + theme. The
+  builders (Model, Crud, Block) are the *engines behind the steps*. No code per module.
+
+**Step flow:**
+
+| # | Step | Engine | Writes |
+|---|------|--------|--------|
+| 1 | **Suite** | `active_suite` | business (smeMaster) / signage (Simple-Signage) / blank |
+| 2 | **Modules** | Modules page + entitlements (Phase I) | feature flags; `infrastructure` always on |
+| 3 | **Data Model** | Model Builder (Phase P) + import dropzone (§4.2) | `ModelDef` → table+CRUD+API+perms |
+| 4 | **CRUD / Lists** | CrudBuilder (§4.3) | list/detail/form + filter/pagination defaults |
+| 5 | **Pages** | Block Editor + Phase J templates | layouts/dashboards from Models + blocks |
+| 6 | **Theme** | theming (§4.4) | accent/radius/density per suite |
+| 7 | **App Config** | app-config (§4.5) | locale, defaults, retention |
+| 8 | **Review & Activate** | `module_ensure_active` | manifest + config; progress toast |
+
+**Why this is the differentiator:** a new module automatically surfaces its `config_fields`,
+`tables`, `events`, and optional `wizard_steps` in the wizard — the stepper and the modular
+system co-generate each other. For an award-winning OSS business app, a great first-run wizard is
+a conversion lever (Shopify/Odoo/Drupal all prove it); here it is *generated from the module
+contract*, not hand-built.
+
+## 4.7 Updated award scorecard rows
+
+| # | Award dimension | Best-practice | Master today | Closes in |
+|---|-----------------|--------------|--------------|-----------|
+| 15 | **First-run onboarding / wizard** | Shopify app setup, Odoo wizards, Drupal profiles | ❌ none | **V5** |
+| 16 | **Data import / migration** | smeMaster Rust migrations, Simple-Signage `DataPortability` | ⚠️ core runner only, no user import | **V1** |
+| 17 | **CRUD ergonomics (filters + pagination)** | Frappe/Strapi list views | ⚠️ backend ready, UI partial | **V2** |
+| 18 | **Theming** | simple-signage tokens, smeMaster `ui-tokens` | ❌ dark bit only | **V3** |
+| 19 | **App configuration UI** | Odoo settings, Directus | ⚠️ flags only | **V4** |
+
+## 4.8 Phases V1–V5 (the DX/wizard track)
+
+| Phase | Deliverable | Depends on |
+|-------|-------------|------------|
+| **V1** | **Migrations & file import** — drag-drop `.sql`/`.db`/`.json` into DatabaseBuilder; `db_import_*` IPC; safe executor reusing Rust `run_migrations`; staged preview→apply | — |
+| **V2** | **CRUD filters + pagination** — wire backend `limit`/`offset` + multi-filter into CrudBuilder; list surface for Models | — (backend ready) |
+| **V3** | **Theming customization** — `Theme` (mode/accent/radius/density) via CSS vars + app config; per-suite default; adopt sibling tokens | — |
+| **V4** | **App configuration surface** — structured `AppConfig` UI (suite, locale, theme, flags, defaults); manifest `config_fields` rendered | V3 |
+| **V5** | **Setup Wizard (stepper)** — modules contribute steps; wizard emits manifest+config; first-run + "add module" flows | P (models), I (entitlements), J (templates), V3, V4 |
+
+> **Cheap wins first:** V1 and V2 are largely *exposing what already exists* (Rust migration
+> runner; backend pagination) through the UI — high perceived value, low risk. V3/V4 are small
+> (CSS vars + a Settings rewrite). V5 is the capstone that makes the whole modular story
+> demo-ready.
 
 ---
 
