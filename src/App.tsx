@@ -9,6 +9,7 @@ import { Modules } from "@/routes/Modules";
 import { Logs } from "@/routes/Logs";
 import { DatabaseStudio } from "@/routes/DatabaseStudio";
 import { CrudBuilder } from "@/routes/CrudBuilder";
+import { ModelBuilder } from "@/routes/ModelBuilder";
 import { BlockEditor } from "@/routes/BlockEditor";
 import { Toaster } from "@/components/ui/Toaster";
 
@@ -27,6 +28,7 @@ export default function App() {
           <Route path="/modules" element={<Modules />} />
           <Route path="/database" element={<DatabaseStudio />} />
           <Route path="/crud" element={<CrudBuilder />} />
+          <Route path="/models" element={<ModelBuilder />} />
           <Route path="/blocks" element={<BlockEditor />} />
           <Route path="/logs" element={<Logs />} />
           <Route path="/settings" element={<Settings />} />

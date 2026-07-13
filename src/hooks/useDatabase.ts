@@ -24,6 +24,24 @@ export function useRows(name: string | null, limit = 50, offset = 0) {
   });
 }
 
+/// Structured, injection-safe read with filters + ordering (phase M).
+export function useQueryRows(
+  name: string | null,
+  opts: { filters?: { column: string; op: string; value: unknown }[]; order_by?: string; desc?: boolean } = {}
+) {
+  return useQuery({
+    queryKey: ["db", "query", name, JSON.stringify(opts)],
+    queryFn: () =>
+      ipc.dbQuery({
+        table: name as string,
+        filters: opts.filters,
+        order_by: opts.order_by,
+        desc: opts.desc,
+      }),
+    enabled: Boolean(name),
+  });
+}
+
 type ColSpec = { name: string; type: string; nullable: boolean; primary_key: boolean; unique: boolean };
 
 export function useCreateTable() {

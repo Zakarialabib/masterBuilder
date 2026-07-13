@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Database, Plus, Trash2, Table2, RefreshCw } from "lucide-react";
+import { Database, Plus, Trash2, Table2, RefreshCw, KeyRound } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ipc } from "@/bindings/internal";
 import type { ColumnDef } from "@/bindings/internal";
 import { useTables, useTable, useRows, useCreateTable, useDropTable, useInsertRow, useDeleteRow } from "@/hooks/useDatabase";
@@ -261,6 +262,9 @@ export function DatabaseStudio() {
               </table>
             </div>
 
+            {/* Schema evolution (phase H) */}
+            <SchemaTools table={selected} onChanged={() => info.refetch()} />
+
             <button
               onClick={() => {
                 rows.refetch();
@@ -275,4 +279,98 @@ export function DatabaseStudio() {
       </div>
     </div>
   );
+}
+
+function SchemaTools({ table, onChanged }: { table: string; onChanged: () => void }) {
+  const qc = useQueryClient();
+  const [col, setCol] = useState("");
+  const [colType, setColType] = useState("TEXT");
+  const [idxCols, setIdxCols] = useState("");
+  const [refTable, setRefTable] = useState("");
+  const [refCol, setRefCol] = useState("");
+
+  const run = async (label: string, fn: () => Promise<unknown>) => {
+    const id = notify.progress(label, table);
+    try {
+      await fn();
+      qc.invalidateQueries({ queryKey: ["db", "table", table] });
+      onChanged();
+      notify.success(label, "done");
+    } catch (e) {
+      notify.error(`${label} failed`, String(e));
+    } finally {
+      useNotifyDismiss(id);
+    }
+  };
+
+  return (
+    <div className="space-y-2 rounded border border-neutral-800 bg-neutral-950/40 p-2 text-xs">
+      <div className="font-medium text-neutral-300">Schema tools</div>
+      <div className="flex flex-wrap items-end gap-2">
+        <input
+          value={col}
+          onChange={(e) => setCol(e.target.value)}
+          placeholder="new_column"
+          className="w-32 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+        />
+        <select
+          value={colType}
+          onChange={(e) => setColType(e.target.value)}
+          className="rounded border border-neutral-700 bg-neutral-900 px-1 py-1"
+        >
+          {["TEXT", "INTEGER", "REAL", "BOOLEAN", "BLOB"].map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+        <button
+          onClick={() => run("Add column", () => ipc.dbAddColumn(table, col.trim(), colType, true))}
+          className="rounded bg-sky-600 px-2 py-1 hover:bg-sky-500"
+        >
+          Add column
+        </button>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <input
+          value={idxCols}
+          onChange={(e) => setIdxCols(e.target.value)}
+          placeholder="col1,col2"
+          className="w-40 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+        />
+        <button
+          onClick={() =>
+            run("Add index", () =>
+              ipc.dbAddIndex(table, `idx_${idxCols.replace(/,/g, "_")}`, idxCols.split(",").map((s) => s.trim()), false)
+            )
+          }
+          className="rounded bg-sky-600 px-2 py-1 hover:bg-sky-500"
+        >
+          Add index
+        </button>
+      </div>
+      <div className="flex flex-wrap items-end gap-2">
+        <input
+          value={refTable}
+          onChange={(e) => setRefTable(e.target.value)}
+          placeholder="ref_table"
+          className="w-28 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+        />
+        <input
+          value={refCol}
+          onChange={(e) => setRefCol(e.target.value)}
+          placeholder="ref_col"
+          className="w-28 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+        />
+        <button
+          onClick={() => run("Add foreign key", () => ipc.dbAddForeignKey(table, col.trim(), refTable.trim(), refCol.trim()))}
+          className="flex items-center gap-1 rounded bg-amber-600 px-2 py-1 hover:bg-amber-500"
+        >
+          <KeyRound className="h-3 w-3" /> FK on {col || "?"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function useNotifyDismiss(id: string) {
+  import("@/stores/notifications").then((m) => setTimeout(() => m.useNotify.getState().dismiss(id), 600));
 }

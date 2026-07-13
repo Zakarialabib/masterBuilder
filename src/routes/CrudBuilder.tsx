@@ -1,10 +1,10 @@
 import { useMemo, useState } from "react";
-import { Plus, Pencil, Trash2, Table2, Save, X } from "lucide-react";
+import { Plus, Pencil, Trash2, Table2, Save, X, Filter, ArrowUpDown } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import {
   useTables,
   useTable,
-  useRows,
+  useQueryRows,
   useInsertRow,
   useUpdateRow,
   useDeleteRow,
@@ -106,9 +106,16 @@ export function CrudBuilder() {
   const [selected, setSelected] = useState<string | null>(null);
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [adding, setAdding] = useState(false);
+  const [filterCol, setFilterCol] = useState("");
+  const [filterVal, setFilterVal] = useState("");
+  const [orderBy, setOrderBy] = useState("");
+  const [desc, setDesc] = useState(false);
 
   const info = useTable(selected);
-  const rows = useRows(selected);
+  const filters = filterCol && filterVal
+    ? [{ column: filterCol, op: "like", value: `%${filterVal}%` }]
+    : undefined;
+  const rows = useQueryRows(selected, { filters, order_by: orderBy || undefined, desc });
   const del = useDeleteRow();
 
   const columns = useMemo(
@@ -156,6 +163,44 @@ export function CrudBuilder() {
                 className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 text-xs hover:bg-emerald-500"
               >
                 <Plus className="h-3.5 w-3.5" /> New
+              </button>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs">
+              <Filter className="h-3.5 w-3.5 opacity-50" />
+              <select
+                value={filterCol}
+                onChange={(e) => setFilterCol(e.target.value)}
+                className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+              >
+                <option value="">— filter column —</option>
+                {columns.map((c) => (
+                  <option key={c.name} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+              <input
+                value={filterVal}
+                onChange={(e) => setFilterVal(e.target.value)}
+                placeholder="contains…"
+                className="w-32 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+              />
+              <ArrowUpDown className="ml-2 h-3.5 w-3.5 opacity-50" />
+              <select
+                value={orderBy}
+                onChange={(e) => setOrderBy(e.target.value)}
+                className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+              >
+                <option value="">— order by —</option>
+                {columns.map((c) => (
+                  <option key={c.name} value={c.name}>{c.name}</option>
+                ))}
+              </select>
+              <button
+                disabled={!orderBy}
+                onClick={() => setDesc((d) => !d)}
+                className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:border-neutral-500 disabled:opacity-40"
+              >
+                {desc ? "↓ desc" : "↑ asc"}
               </button>
             </div>
 

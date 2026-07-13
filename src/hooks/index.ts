@@ -64,3 +64,5 @@ export function useConfig() {
   });
   return { query, setFlag };
 }
+
+export { useLicense, useActivateLicense, useEntitlement } from "@/hooks/useLicense";

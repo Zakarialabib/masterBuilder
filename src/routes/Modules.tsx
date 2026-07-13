@@ -1,9 +1,17 @@
 import { useRef, useState } from "react";
-import { Boxes, Download, Upload, PlayCircle, FilePlus2, CheckCircle2 } from "lucide-react";
+import { Boxes, Download, Upload, PlayCircle, FilePlus2, CheckCircle2, Lock } from "lucide-react";
 import { ipc } from "@/bindings/internal";
-import { useModules } from "@/hooks";
+import { useModules, useEntitlement } from "@/hooks";
 import { notify, useNotify } from "@/stores/notifications";
 import { z } from "zod";
+import { Paywall } from "@/components/Paywall";
+
+/// Module id → required tier, mirroring the Rust `FEATURE_TIERS` map.
+const MODULE_TIER: Record<string, "pro" | "enterprise"> = {
+  ai: "pro",
+  vault: "pro",
+  deliverability: "pro",
+};
 
 const statusColor: Record<string, string> = {
   active: "bg-emerald-500",
@@ -47,6 +55,7 @@ const manifestSchema = z.object({
 export function Modules() {
   const { data: modules, isLoading, refetch } = useModules();
   const [imported, setImported] = useState<string[]>([]);
+  const [paywall, setPaywall] = useState<{ feature: string; tier: "pro" | "enterprise" } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const runLifecycle = async (id: string, name: string, action: "start" | "stop" | "restart") => {
@@ -66,7 +75,14 @@ export function Modules() {
     }
   };
 
-  const install = (id: string, name: string) => runLifecycle(id, name, "start");
+  const install = (id: string, name: string) => {
+    const tier = MODULE_TIER[id];
+    if (tier && !useEntitlement(`${id}_enable`)) {
+      setPaywall({ feature: `${id}_enable`, tier });
+      return;
+    }
+    runLifecycle(id, name, "start");
+  };
 
   const importFile = async (file: File) => {
     const id = notify.progress("Importing module", file.name);
@@ -155,7 +171,14 @@ export function Modules() {
           <div key={m.id} className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-4">
             <div className="flex items-start justify-between">
               <div>
-                <div className="font-medium">{m.name}</div>
+                <div className="font-medium flex items-center gap-2">
+                  {m.name}
+                  {MODULE_TIER[m.id] && (
+                    <span className="flex items-center gap-0.5 rounded bg-amber-500/20 px-1 text-[10px] uppercase text-amber-300">
+                      <Lock className="h-3 w-3" /> Pro
+                    </span>
+                  )}
+                </div>
                 <div className="text-xs text-neutral-500">
                   {m.id} · v{m.version}
                 </div>
@@ -201,6 +224,14 @@ export function Modules() {
       <p className="flex items-center gap-1 text-xs text-neutral-600">
         <FilePlus2 className="h-3.5 w-3.5" /> Enter a manifest id to scaffold a new module (UI ready, backend stubbed).
       </p>
+
+      {paywall && (
+        <Paywall
+          feature={paywall.feature}
+          requiredTier={paywall.tier}
+          onClose={() => setPaywall(null)}
+        />
+      )}
     </div>
   );
 }

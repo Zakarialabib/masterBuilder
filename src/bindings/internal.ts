@@ -1,0 +1,392 @@
+// Hand-maintained IPC type bindings — single source of truth for the frontend.
+// Mirrors src-tauri/src/ipc/mod.rs command signatures exactly.
+// We intentionally avoid tauri-specta codegen for full control (see DEVELOPER-GUIDE §IPC).
+// During `tauri dev`, these call the real Rust commands. In a plain browser (no Tauri),
+// every call resolves to a safe mock so the UI is still explorable.
+
+import { invoke as tauriInvoke, type InvokeArgs } from "@tauri-apps/api/core";
+
+export type AppResult<T> = T; // success path; errors throw `AppError`
+
+export interface AppError {
+  kind:
+    | "Database"
+    | "Io"
+    | "Serialization"
+    | "Network"
+    | "Auth"
+    | "NotFound"
+    | "InvalidInput"
+    | "Timeout"
+    | "Busy"
+    | "Internal"
+    | "SubsystemInactive"
+    | "SubsystemUnavailable"
+    | "SubsystemNotFound";
+  message: string;
+}
+
+export interface LogEntry {
+  ts: string;
+  level: string;
+  target: string;
+  message: string;
+  fields: Record<string, string>;
+}
+
+export interface VersionInfo {
+  app: string;
+  db_migration: number;
+}
+
+export interface HealthStatus {
+  db: boolean;
+  auth: boolean;
+  modules: number;
+}
+
+export interface AppConfig {
+  active_suite: string; // "signage" | "crm" | ...
+  feature_flags: Record<string, boolean>;
+  theme: string;
+}
+
+export interface Session {
+  id: string;
+  user_id: string;
+  token: string;
+  expires_at: string;
+}
+
+export interface ProxyContentResult {
+  content_type: string;
+  body: string;
+  encoding: "text" | "base64";
+  cached: boolean;
+  etag: string | null;
+}
+
+export interface Job {
+  id: string;
+  queue: string;
+  payload: unknown;
+  status: "queued" | "running" | "done" | "failed";
+  created_at: string;
+}
+
+export type ModuleClassification = "infrastructure" | "optional" | "app";
+export type ModuleStatus =
+  | "registered"
+  | "starting"
+  | "active"
+  | "stopping"
+  | "stopped"
+  | "failed";
+
+export type LicenseTier = "free" | "basic" | "pro" | "enterprise";
+
+export interface LicenseStatus {
+  tier: LicenseTier;
+  key: string | null;
+  active: boolean;
+}
+
+export interface ModuleInfo {
+  id: string;
+  name: string;
+  version: string;
+  classification: ModuleClassification;
+  status: ModuleStatus;
+}
+
+export type FieldType =
+  | "text"
+  | "integer"
+  | "real"
+  | "boolean"
+  | "blob"
+  | "reference";
+
+export interface ModelField {
+  name: string;
+  type: FieldType;
+  label: string;
+  nullable?: boolean;
+  unique?: boolean;
+  references?: string | null;
+  placeholder?: string | null;
+}
+
+export interface ModelPermissions {
+  read_capability?: string | null;
+  write_capability?: string | null;
+  entitlement?: string | null;
+}
+
+export interface ModelDef {
+  id: string;
+  label: string;
+  description?: string;
+  fields: ModelField[];
+  permissions?: ModelPermissions;
+  suite?: string;
+}
+
+export interface ColumnMeta {
+  name: string;
+  type: string;
+  notnull: boolean;
+  pk: boolean;
+  unique: boolean;
+}
+
+export interface TableInfo {
+  name: string;
+  columns: ColumnMeta[];
+  row_count: number;
+}
+
+export interface ColumnDef {
+  name: string;
+  type: string;
+  nullable: boolean;
+  primary_key: boolean;
+  unique: boolean;
+}
+
+export interface CreateTableRequest {
+  name: string;
+  columns: ColumnDef[];
+  drop_if_exists: boolean;
+}
+
+export interface QueryResult {
+  columns: string[];
+  rows: Record<string, unknown>[];
+}
+
+export interface Filter {
+  column: string;
+  op: string; // = != > < >= <= like
+  value: unknown;
+}
+
+export interface QueryRequest {
+  table: string;
+  filters?: Filter[];
+  order_by?: string;
+  desc?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+export interface WindowInfo {
+  label: string;
+  title: string;
+  url: string;
+}
+
+// ---- environment detection ----
+const hasTauri =
+  typeof window !== "undefined" &&
+  "__TAURI_INTERNALS__" in window;
+
+async function invoke<T>(cmd: string, args?: InvokeArgs): Promise<T> {
+  if (hasTauri) {
+    return tauriInvoke<T>(cmd, args);
+  }
+  // Browser mock fallback (no Tauri runtime).
+  return browserMock<T>(cmd, args);
+}
+
+function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
+  const a = (args ?? {}) as Record<string, unknown>;
+  switch (cmd) {
+    case "ping":
+      return Promise.resolve("pong" as unknown as T);
+    case "version":
+      return Promise.resolve({ app: "0.1.0", db_migration: 1 } as unknown as T);
+    case "health":
+      return Promise.resolve({ db: false, auth: false, modules: 0 } as unknown as T);
+    case "modules_list":
+      return Promise.resolve([] as unknown as T);
+    case "log_recent":
+      return Promise.resolve([] as unknown as T);
+    case "auth_session":
+      return Promise.resolve(null as unknown as T);
+    case "auth_force_change_required":
+      return Promise.resolve(false as unknown as T);
+    case "config_get":
+      return Promise.resolve({
+        active_suite: "signage",
+        feature_flags: {},
+        theme: "dark",
+      } as unknown as T);
+    case "window_list":
+      return Promise.resolve([] as unknown as T);
+    case "queue_pending":
+      return Promise.resolve(0 as unknown as T);
+    case "proxy_content":
+      return Promise.resolve({
+        content_type: "text/plain",
+        body: "browser-mock",
+        encoding: "text",
+        cached: false,
+        etag: null,
+      } as unknown as T);
+    case "window_create":
+      return Promise.resolve({
+        label: String(a.label ?? "win"),
+        title: String(a.title ?? ""),
+        url: String(a.route ?? ""),
+      } as unknown as T);
+    case "db_list_tables":
+      return Promise.resolve(["demo_items"] as unknown as T);
+    case "db_describe_table":
+      return Promise.resolve({
+        name: String(a.table ?? "t"),
+        columns: [
+          { name: "id", type: "INTEGER", notnull: true, pk: true, unique: false },
+          { name: "title", type: "TEXT", notnull: false, pk: false, unique: false },
+        ],
+        row_count: 2,
+      } as unknown as T);
+    case "db_select":
+      return Promise.resolve({
+        columns: ["id", "title"],
+        rows: [
+          { id: 1, title: "Sample A" },
+          { id: 2, title: "Sample B" },
+        ],
+      } as unknown as T);
+    case "db_create_table":
+    case "db_drop_table":
+    case "db_insert":
+    case "db_update":
+    case "db_delete":
+      return Promise.resolve(0 as unknown as T);
+    case "auth_login":
+      return Promise.resolve({
+        id: "mock-session",
+        user_id: "admin",
+        token: "mock-token",
+        expires_at: new Date(Date.now() + 7 * 864e5).toISOString(),
+      } as unknown as T);
+    case "license_status":
+      return Promise.resolve({
+        tier: "free",
+        key: null,
+        active: false,
+      } as unknown as T);
+    case "license_activate":
+      // Mock: any PRO-/ENT-/BASIC- key sets the matching tier.
+      return Promise.resolve({
+        tier: String((a.key ?? "free")).toLowerCase().startsWith("pro")
+          ? "pro"
+          : String(a.key ?? "").toLowerCase().startsWith("ent")
+          ? "enterprise"
+          : "basic",
+        key: a.key ?? null,
+        active: true,
+      } as unknown as T);
+    case "entitlement_check":
+      return Promise.resolve(false as unknown as T);
+    case "model_list":
+      return Promise.resolve([] as unknown as T);
+    case "model_get":
+      return Promise.resolve({
+        id: "sample",
+        label: "Sample",
+        description: "",
+        fields: [{ name: "name", type: "text", label: "Name" }],
+        permissions: { entitlement: null },
+        suite: "business",
+      } as unknown as T);
+    case "model_save":
+    case "model_ensure_table":
+    case "model_delete":
+      return Promise.resolve(undefined as unknown as T);
+    default:
+      // unknown command -> no-op success
+      return Promise.resolve(undefined as unknown as T);
+  }
+}
+
+// ---- command wrappers (stable surface for hooks) ----
+export const ipc = {
+  ping: () => invoke<string>("ping"),
+  version: () => invoke<VersionInfo>("version"),
+  health: () => invoke<HealthStatus>("health"),
+  logRecent: (n?: number) => invoke<LogEntry[]>("log_recent", { n }),
+  logClear: () => invoke<void>("log_clear"),
+  logEvent: (level: string, target: string, message: string) =>
+    invoke<void>("log_event", { level, target, message }),
+  configGet: () => invoke<AppConfig>("config_get"),
+  configSetFlag: (key: string, value: boolean) =>
+    invoke<void>("config_set_flag", { key, value }),
+  authLogin: (username: string, password: string) =>
+    invoke<Session>("auth_login", { username, password }),
+  authLogout: (token: string) => invoke<void>("auth_logout", { token }),
+  authSession: () => invoke<Session | null>("auth_session"),
+  authForceChangeRequired: () => invoke<boolean>("auth_force_change_required"),
+  proxyContent: (url: string, maxAge?: number, force?: boolean) =>
+    invoke<ProxyContentResult>("proxy_content", { url, max_age: maxAge, force }),
+  queueEnqueue: (queue: string, payload: unknown) =>
+    invoke<Job>("queue_enqueue", { queue, payload }),
+  queuePending: (queue: string) => invoke<number>("queue_pending", { queue }),
+  queueCompleted: (queue: string) =>
+    invoke<Job[]>("queue_completed", { queue }),
+  modulesList: () => invoke<ModuleInfo[]>("modules_list"),
+  moduleStatus: (id: string) => invoke<ModuleStatus | null>("module_status", { id }),
+  moduleEnsureActive: (id: string) => invoke<void>("module_ensure_active", { id }),
+  moduleStart: (id: string) => invoke<void>("module_start", { id }),
+  moduleStop: (id: string) => invoke<void>("module_stop", { id }),
+  moduleRestart: (id: string) => invoke<void>("module_restart", { id }),
+  modelList: () => invoke<ModelDef[]>("model_list"),
+  modelGet: (id: string) => invoke<ModelDef>("model_get", { id }),
+  modelSave: (def: ModelDef) => invoke<void>("model_save", { def }),
+  modelEnsureTable: (id: string, dropIfExists?: boolean) =>
+    invoke<void>("model_ensure_table", { id, dropIfExists }),
+  modelDelete: (id: string) => invoke<void>("model_delete", { id }),
+  windowCreate: (
+    label: string,
+    title: string,
+    route: string,
+    width?: number,
+    height?: number
+  ) => invoke<WindowInfo>("window_create", { label, title, route, width, height }),
+  windowClose: (label: string) => invoke<void>("window_close", { label }),
+  windowList: () => invoke<WindowInfo[]>("window_list"),
+  windowFocus: (label: string) => invoke<void>("window_focus", { label }),
+  // ---- dynamic database (DatabaseBuilder / CrudBuilder) ----
+  dbListTables: () => invoke<string[]>("db_list_tables"),
+  dbDescribeTable: (table: string) =>
+    invoke<TableInfo>("db_describe_table", { table }),
+  dbCreateTable: (req: CreateTableRequest) =>
+    invoke<void>("db_create_table", { req }),
+  dbDropTable: (table: string) => invoke<void>("db_drop_table", { table }),
+  dbSelect: (table: string, limit?: number, offset?: number) =>
+    invoke<QueryResult>("db_select", { table, limit, offset }),
+  dbQuery: (req: QueryRequest) => invoke<QueryResult>("db_query", { req }),
+  dbInsert: (table: string, values: Record<string, unknown>) =>
+    invoke<number>("db_insert", { table, values }),
+  dbUpdate: (table: string, id: number, values: Record<string, unknown>) =>
+    invoke<number>("db_update", { table, id, values }),
+  dbDelete: (table: string, id: number) =>
+    invoke<number>("db_delete", { table, id }),
+  // schema evolution (phase H)
+  dbAddIndex: (table: string, name: string, columns: string[], unique?: boolean) =>
+    invoke<void>("db_add_index", { table, name, columns, unique }),
+  dbAddColumn: (table: string, column: string, type: string, nullable?: boolean) =>
+    invoke<void>("db_add_column", { table, column, type, nullable }),
+  dbDropColumn: (table: string, column: string) =>
+    invoke<void>("db_drop_column", { table, column }),
+  dbAddForeignKey: (table: string, column: string, refTable: string, refColumn: string) =>
+    invoke<void>("db_add_foreign_key", { table, column, ref_table: refTable, ref_column: refColumn }),
+  entitlementCheck: (feature: string) => invoke<boolean>("entitlement_check", { feature }),
+  // licensing
+  licenseStatus: () => invoke<LicenseStatus>("license_status"),
+  licenseActivate: (key: string) => invoke<LicenseStatus>("license_activate", { key }),
+};
+
+export const isTauri = hasTauri;
