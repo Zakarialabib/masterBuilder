@@ -52,11 +52,11 @@ impl WindowManager {
                     url: route.to_string(),
                 });
             }
-            let url = format!("{}#{}", "http://localhost:1420", route);
+            let url = format!("/#{}", route);
             let _win: WebviewWindow = tauri::WebviewWindowBuilder::new(
                 &self.app,
                 label,
-                tauri::WebviewUrl::External(url.parse().unwrap()),
+                tauri::WebviewUrl::App(url.into()),
             )
             .title(title)
             .inner_size(width.unwrap_or(800) as f64, height.unwrap_or(600) as f64)

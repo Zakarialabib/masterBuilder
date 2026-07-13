@@ -10,23 +10,26 @@ pub mod config;
 pub mod db;
 pub mod error;
 pub mod ipc;
+pub mod licensing;
 pub mod logging;
 pub mod modules;
+pub mod models;
 pub mod network;
 pub mod queue;
 pub mod windows;
 
 use app_state::AppState;
 use logging::LogRingBuffer;
+use models::ModelRegistry;
 use modules::ModuleRegistry;
 use std::sync::Arc;
 use tauri::Manager;
 use tracing_subscriber::prelude::*;
 
-/// Path to the bundled module manifests (mirrors module-manifests/ at repo root).
-fn manifests_dir() -> std::path::PathBuf {
-    // When running from the binary, manifests live next to it under `module-manifests`.
-    // During dev they are at the workspace root.
+/// Path to the module manifests. In release builds they are bundled via
+/// `tauri.conf.json` `bundle.resources`; for `tauri dev` the CWD-probe
+/// chain (workspace-root then repo-root) resolves them.
+fn manifests_dir(_app: &tauri::AppHandle) -> std::path::PathBuf {
     let candidates = [
         std::path::PathBuf::from("../../module-manifests"),
         std::path::PathBuf::from("module-manifests"),
@@ -73,13 +76,10 @@ pub fn run() {
             let data_dir = app.path().app_data_dir().expect("app data dir");
             let db_path = data_dir.join("master.db");
             let db = db::open(&db_path)?;
-            let migrations_dir = std::path::PathBuf::from("src/db/migrations");
-            db::run_migrations(&db, &migrations_dir).ok();
-            // Also try the repo-root migrations path when running from target/.
-            if db::current_version(&db) == 0 {
-                let alt = std::path::PathBuf::from("../../src-tauri/src/db/migrations");
-                let _ = db::run_migrations(&db, &alt);
-            }
+
+            // Migrations are bundled at compile time (no CWD probe in release).
+            db::run_migrations(&db, db::BUNDLED_MIGRATIONS)
+                .map_err(|e| format!("migration failed: {e}"))?;
 
             // Config
             let config = Arc::new(config::ConfigService::new(db.clone()));
@@ -87,16 +87,30 @@ pub fn run() {
             // Auth seed
             let local = auth::LocalProvider::new(db.clone());
             let _force = local.ensure_default_user().map_err(|e| e.to_string())?;
-
-            // Modules
-            let modules = Arc::new(ModuleRegistry::new(db.clone()));
-            modules.scan(&manifests_dir());
-
-            // Remaining services
+            let auth = Arc::new(auth::AuthState::new(Arc::new(local) as Arc<dyn auth::AuthProvider>));
             let network = Arc::new(network::NetworkService::new());
             let queue = Arc::new(queue::QueueService::new());
-            let windows = Arc::new(windows::WindowManager::new(handle));
-            let auth = Arc::new(auth::AuthState::default());
+            let windows = Arc::new(windows::WindowManager::new(handle.clone()));
+            let licensing = Arc::new(licensing::EntitlementEngine::new(db.clone()));
+
+            // Modules (registry + trait-based module scan). Needs config +
+            // licensing for the host capability transport.
+            let modules = Arc::new(ModuleRegistry::new(db.clone(), config.clone(), licensing.clone()));
+            modules.scan(&manifests_dir(&handle));
+
+            // Phase P: Dynamic Model registry (persists ModelDefs + builds tables).
+            let models = Arc::new(ModelRegistry::new(db.clone()));
+
+            // Background job worker for the default queue (email/AI/media jobs).
+            // A real module would register a worker with its own handler.
+            queue.start_worker("default", |payload| {
+                tracing::info!("processing job: {}", payload);
+                // Skeleton: accept any payload; real handlers do the work.
+                if payload.get("fail").and_then(|v| v.as_bool()).unwrap_or(false) {
+                    return Err("simulated failure".into());
+                }
+                Ok(())
+            });
 
             app.manage(AppState {
                 db,
@@ -104,9 +118,11 @@ pub fn run() {
                 config,
                 auth,
                 modules,
+                models,
                 network,
                 queue,
                 windows,
+                licensing,
             });
 
             tracing::info!("Master core started");
@@ -134,6 +150,7 @@ pub fn run() {
             // queue
             ipc::queue_enqueue,
             ipc::queue_pending,
+            ipc::queue_completed,
             // modules
             ipc::modules_list,
             ipc::module_status,
@@ -141,6 +158,12 @@ pub fn run() {
             ipc::module_start,
             ipc::module_stop,
             ipc::module_restart,
+            // phase P: dynamic models
+            ipc::model_list,
+            ipc::model_get,
+            ipc::model_save,
+            ipc::model_ensure_table,
+            ipc::model_delete,
             // windows
             ipc::window_create,
             ipc::window_close,
@@ -152,9 +175,18 @@ pub fn run() {
             ipc::db_create_table,
             ipc::db_drop_table,
             ipc::db_select,
+            ipc::db_query,
             ipc::db_insert,
             ipc::db_update,
             ipc::db_delete,
+            ipc::db_add_index,
+            ipc::db_add_column,
+            ipc::db_drop_column,
+            ipc::db_add_foreign_key,
+            // licensing / entitlements
+            ipc::license_status,
+            ipc::license_activate,
+            ipc::entitlement_check,
         ])
         .run(tauri::generate_context!())
         .expect("error while running master");

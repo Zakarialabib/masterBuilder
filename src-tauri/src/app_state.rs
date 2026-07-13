@@ -3,7 +3,9 @@
 use crate::auth::AuthState;
 use crate::config::ConfigService;
 use crate::db::DbPool;
+use crate::licensing::EntitlementEngine;
 use crate::logging::LogRingBuffer;
+use crate::models::ModelRegistry;
 use crate::modules::ModuleRegistry;
 use crate::network::NetworkService;
 use crate::queue::QueueService;
@@ -17,7 +19,9 @@ pub struct AppState {
     pub config: Arc<ConfigService>,
     pub auth: Arc<AuthState>,
     pub modules: Arc<ModuleRegistry>,
+    pub models: Arc<ModelRegistry>,
     pub network: Arc<NetworkService>,
     pub queue: Arc<QueueService>,
     pub windows: Arc<WindowManager>,
+    pub licensing: Arc<EntitlementEngine>,
 }

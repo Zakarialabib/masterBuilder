@@ -8,6 +8,7 @@ use crate::db::{DbConn, DbPool};
 use rusqlite::types::Value as SqlValue;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
+use master_modules::query::{Filter, QueryRequest, QueryResult};
 
 /// Column definition used when creating a table at runtime.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -46,17 +47,100 @@ pub struct ColumnMeta {
     pub unique: bool,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct QueryResult {
-    pub columns: Vec<String>,
-    pub rows: Vec<serde_json::Value>, // array-of-objects
+/// Build + run a structured query. Identifiers (table/column/op) are validated
+/// against the allowlist; every value is bound as a parameter.
+pub fn query(conn: &DbConn, req: &QueryRequest) -> Result<QueryResult, AppError> {
+    validate_identifier(&req.table)?;
+    let limit = req.limit.min(1000).max(1);
+    let cols = columns_of(conn, &req.table)?;
+    if cols.is_empty() {
+        return Err(AppError::NotFound(format!("table '{}' not found", req.table)));
+    }
+    let known: std::collections::HashSet<String> = cols.iter().map(|(n, _)| n.clone()).collect();
+
+    let mut sql = format!("SELECT * FROM \"{}\"", req.table);
+    let mut params: Vec<SqlValue> = Vec::new();
+
+    if !req.filters.is_empty() {
+        let mut conds = Vec::new();
+        for f in &req.filters {
+            validate_identifier(&f.column)?;
+            if !known.contains(&f.column) {
+                return Err(AppError::InvalidInput(format!(
+                    "unknown column '{}' in filter",
+                    f.column
+                )));
+            }
+            let op = match f.op.as_str() {
+                "=" | "!=" | ">" | "<" | ">=" | "<=" => f.op.as_str(),
+                "like" => "LIKE",
+                _ => return Err(AppError::InvalidInput(format!("unsupported op '{}'", f.op))),
+            };
+            conds.push(format!("\"{}\" {} ?", f.column, op));
+            params.push(bind_json(&f.value));
+        }
+        sql.push_str(" WHERE ");
+        sql.push_str(&conds.join(" AND "));
+    }
+
+    if !req.order_by.is_empty() {
+        validate_identifier(&req.order_by)?;
+        if !known.contains(&req.order_by) {
+            return Err(AppError::InvalidInput(format!(
+                "unknown column '{}' in order_by",
+                req.order_by
+            )));
+        }
+        sql.push_str(&format!(
+            " ORDER BY \"{}\" {}",
+            req.order_by,
+            if req.desc { "DESC" } else { "ASC" }
+        ));
+    }
+
+    sql.push_str(" LIMIT ? OFFSET ?");
+    params.push(SqlValue::Integer(limit as i64));
+    params.push(SqlValue::Integer(req.offset as i64));
+
+    let col_names: Vec<String> = cols.iter().map(|(n, _)| n.clone()).collect();
+    let mut stmt = conn.prepare(&sql)?;
+    let rows = stmt.query_map(rusqlite::params_from_iter(params.iter()), |r| {
+        let mut obj = serde_json::Map::new();
+        for (i, (n, decl)) in cols.iter().enumerate() {
+            obj.insert(n.clone(), read_typed(r, i, decl)?);
+        }
+        Ok(serde_json::Value::Object(obj))
+    })?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row?);
+    }
+    Ok(QueryResult {
+        columns: col_names,
+        rows: out,
+    })
 }
+
+/// Reserved SQL keywords disallowed as identifiers (so `SELECT`, `TABLE`, etc.
+/// can't slip through the allowlist and become ambiguous SQL).
+const RESERVED: &[&str] = &[
+    "SELECT", "INSERT", "UPDATE", "DELETE", "DROP", "CREATE", "ALTER", "TABLE",
+    "INDEX", "WHERE", "FROM", "INTO", "VALUES", "SET", "PRAGMA", "JOIN",
+    "ORDER", "GROUP", "BY", "LIMIT", "OFFSET", "AND", "OR", "NOT", "NULL",
+    "PRIMARY", "KEY", "UNIQUE", "FOREIGN", "REFERENCES", "DEFAULT", "CHECK",
+    "TRIGGER", "BEGIN", "END", "ABORT", "RAISE", "ON", "CASCADE", "AS",
+];
 
 /// Allowed SQL identifier characters: letters, digits, underscore. Must start
 /// with a letter or underscore. Sole guard against SQL injection via names.
 pub fn validate_identifier(name: &str) -> Result<(), AppError> {
     if name.is_empty() {
         return Err(AppError::InvalidInput("identifier is empty".into()));
+    }
+    if RESERVED.contains(&name.to_uppercase().as_str()) {
+        return Err(AppError::InvalidInput(format!(
+            "identifier '{name}' is a reserved SQL keyword"
+        )));
     }
     if !name
         .chars()
@@ -160,7 +244,7 @@ pub fn describe_table(conn: &DbConn, table: &str) -> Result<TableInfo, AppError>
     })
 }
 
-pub fn create_table(conn: &DbConn, req: &CreateTableRequest) -> Result<(), AppError> {
+pub fn create_table(conn: &mut DbConn, req: &CreateTableRequest) -> Result<(), AppError> {
     validate_identifier(&req.name)?;
     if req.columns.is_empty() {
         return Err(AppError::InvalidInput("a table needs at least one column".into()));
@@ -198,7 +282,9 @@ pub fn create_table(conn: &DbConn, req: &CreateTableRequest) -> Result<(), AppEr
     } else {
         format!("CREATE TABLE IF NOT EXISTS \"{}\" ({})", req.name, body)
     };
-    conn.execute_batch(&sql)?;
+    let tx = conn.transaction()?;
+    tx.execute_batch(&sql)?;
+    tx.commit()?;
     Ok(())
 }
 
@@ -349,6 +435,10 @@ impl DynamicDb {
     pub fn conn(&self) -> Result<DbConn, AppError> {
         self.pool.get().map_err(|e| AppError::Database(e.to_string()))
     }
+    pub fn query(&self, req: &QueryRequest) -> Result<QueryResult, AppError> {
+        let conn = self.conn()?;
+        query(&conn, req)
+    }
 }
 
 // ---- schema evolution (phase H polish) ----
@@ -386,7 +476,18 @@ pub fn add_column(
     validate_identifier(column)?;
     validate_sql_type(r#type)?;
     let def = format!("\"{column}\" {}", r#type.to_uppercase());
-    let def = if nullable { def } else { format!("{def} NOT NULL DEFAULT ''") };
+    // Non-nullable columns need a type-correct default (not the TEXT-only '').
+    let def = if nullable {
+        def
+    } else {
+        let dflt = match r#type.to_uppercase().as_str() {
+            "INTEGER" | "BOOLEAN" => "0",
+            "REAL" => "0.0",
+            "BLOB" => "X''",
+            _ => "''",
+        };
+        format!("{def} NOT NULL DEFAULT {dflt}")
+    };
     conn.execute_batch(&format!("ALTER TABLE \"{table}\" ADD COLUMN {def}"))?;
     Ok(())
 }

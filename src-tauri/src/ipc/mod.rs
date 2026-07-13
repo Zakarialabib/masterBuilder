@@ -4,6 +4,7 @@
 use crate::app_state::AppState;
 use crate::auth::AuthProvider;
 use crate::error::AppError;
+use master_modules::model::ModelDef;
 use master_modules::{ModuleInfo, ModuleStatus};
 use serde::{Deserialize, Serialize};
 
@@ -99,11 +100,11 @@ pub async fn auth_login(
     password: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::auth::Session, AppError> {
-    let provider = crate::auth::LocalProvider::new(state.db.clone());
+    let provider = state.auth.provider.clone();
     let session = provider
         .login(crate::auth::LoginCredentials::Local { username, password })
         .await?;
-    *state.auth.current.write().unwrap() = Some(session.clone());
+    *state.auth.current.write() = Some(session.clone());
     Ok(session)
 }
 
@@ -112,9 +113,9 @@ pub async fn auth_logout(
     token: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
-    let provider = crate::auth::LocalProvider::new(state.db.clone());
+    let provider = state.auth.provider.clone();
     provider.logout(&token).await?;
-    *state.auth.current.write().unwrap() = None;
+    *state.auth.current.write() = None;
     Ok(())
 }
 
@@ -122,7 +123,7 @@ pub async fn auth_logout(
 pub async fn auth_session(
     state: tauri::State<'_, AppState>,
 ) -> Result<Option<crate::auth::Session>, AppError> {
-    Ok(state.auth.current.read().unwrap().clone())
+    Ok(state.auth.current.read().clone())
 }
 
 #[tauri::command]
@@ -170,6 +171,14 @@ pub async fn queue_pending(
     Ok(state.queue.pending(&queue))
 }
 
+#[tauri::command]
+pub async fn queue_completed(
+    queue: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<crate::queue::Job>, AppError> {
+    Ok(state.queue.completed(&queue).into_iter().collect())
+}
+
 // ---- Modules ----
 
 #[tauri::command]
@@ -183,6 +192,46 @@ pub async fn module_status(
     state: tauri::State<'_, AppState>,
 ) -> Result<Option<ModuleStatus>, AppError> {
     Ok(state.modules.status(&id))
+}
+
+// ── Phase P: Dynamic Models ──────────────────────────────────────────────
+
+#[tauri::command]
+pub async fn model_list(state: tauri::State<'_, AppState>) -> Result<Vec<ModelDef>, AppError> {
+    state.models.list()
+}
+
+#[tauri::command]
+pub async fn model_get(
+    id: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<ModelDef, AppError> {
+    state.models.get(&id)
+}
+
+#[tauri::command]
+pub async fn model_save(
+    def: ModelDef,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.models.save(&def)
+}
+
+#[tauri::command]
+pub async fn model_ensure_table(
+    id: String,
+    drop_if_exists: Option<bool>,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.models.ensure_table(&id, drop_if_exists.unwrap_or(false))
+}
+
+#[tauri::command]
+pub async fn model_delete(
+    id: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.models.delete(&id)
 }
 
 #[tauri::command]
@@ -278,8 +327,8 @@ pub async fn db_create_table(
     req: crate::db::CreateTableRequest,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
-    crate::db::create_table(&conn, &req)
+    let mut conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    crate::db::create_table(&mut conn, &req)
 }
 
 #[tauri::command]
@@ -300,6 +349,15 @@ pub async fn db_select(
 ) -> Result<crate::db::QueryResult, AppError> {
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::select_rows(&conn, &table, limit.unwrap_or(50), offset.unwrap_or(0))
+}
+
+#[tauri::command]
+pub async fn db_query(
+    req: crate::db::QueryRequest,
+    state: tauri::State<'_, AppState>,
+) -> Result<crate::db::QueryResult, AppError> {
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    crate::db::query(&conn, &req)
 }
 
 #[tauri::command]
@@ -331,4 +389,75 @@ pub async fn db_delete(
 ) -> Result<u64, AppError> {
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::delete_row(&conn, &table, id)
+}
+
+#[tauri::command]
+pub async fn db_add_index(
+    table: String,
+    name: String,
+    columns: Vec<String>,
+    unique: Option<bool>,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    crate::db::add_index(&conn, &table, &name, &columns, unique.unwrap_or(false))
+}
+
+#[tauri::command]
+pub async fn db_add_column(
+    table: String,
+    column: String,
+    r#type: String,
+    nullable: Option<bool>,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    crate::db::add_column(&conn, &table, &column, &r#type, nullable.unwrap_or(true))
+}
+
+#[tauri::command]
+pub async fn db_drop_column(
+    table: String,
+    column: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    crate::db::drop_column(&conn, &table, &column)
+}
+
+#[tauri::command]
+pub async fn db_add_foreign_key(
+    table: String,
+    column: String,
+    ref_table: String,
+    ref_column: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    crate::db::add_foreign_key(&conn, &table, &column, &ref_table, &ref_column)
+}
+
+// ---- Licensing / entitlements (phase I) ----
+
+#[tauri::command]
+pub async fn license_status(
+    state: tauri::State<'_, AppState>,
+) -> Result<crate::licensing::LicenseStatus, AppError> {
+    Ok(state.licensing.status())
+}
+
+#[tauri::command]
+pub async fn license_activate(
+    key: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<crate::licensing::LicenseStatus, AppError> {
+    state.licensing.activate(&key)
+}
+
+#[tauri::command]
+pub async fn entitlement_check(
+    feature: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<bool, AppError> {
+    Ok(state.licensing.check(&feature))
 }

@@ -3,10 +3,11 @@
 pub mod dynamic;
 
 pub use dynamic::{
-    ColumnDef, ColumnMeta, CreateTableRequest, QueryResult, TableInfo, create_table, delete_row,
-    describe_table, drop_table, insert_row, list_tables, select_rows, update_row,
-    validate_identifier,
+    ColumnDef, ColumnMeta, CreateTableRequest, TableInfo, add_column, add_foreign_key, add_index,
+    create_table, delete_row, describe_table, drop_column, drop_table, insert_row, list_tables,
+    query, select_rows, update_row, validate_identifier,
 };
+pub use master_modules::query::{Filter, QueryRequest, QueryResult};
 
 use crate::error::AppError;
 use parking_lot::Mutex;
@@ -45,9 +46,16 @@ fn apply_pragmas(c: &mut Connection) -> Result<(), rusqlite::Error> {
     Ok(())
 }
 
-/// Minimal migration runner. Walks `migrations/*.sql`, applies unapplied in a
-/// transaction, records each in `schema_migrations`. No external dep.
-pub fn run_migrations(pool: &DbPool, dir: &Path) -> Result<(), AppError> {
+/// Bundled migrations (compiled in via `include_str!`) so a release
+/// build never depends on CWD-relative `.sql` files.
+pub const BUNDLED_MIGRATIONS: &[&str] = &[
+    include_str!("migrations/0001_init.sql"),
+];
+
+/// Minimal migration runner. Applies either a directory of `*.sql` (dev) or
+/// an in-memory slice (release). Each migration runs in its own transaction
+/// and is recorded in `schema_migrations`; errors are propagated (not swallowed).
+pub fn run_migrations(pool: &DbPool, migrations: &[&str]) -> Result<(), AppError> {
     let mut conn = pool.get().map_err(|e| AppError::Database(e.to_string()))?;
     conn.execute_batch(
         "CREATE TABLE IF NOT EXISTS schema_migrations (
@@ -63,29 +71,13 @@ pub fn run_migrations(pool: &DbPool, dir: &Path) -> Result<(), AppError> {
     };
     versions.sort();
 
-    if !dir.exists() {
-        return Ok(());
-    }
-    let mut files: Vec<_> = std::fs::read_dir(dir)?
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| p.extension().map(|x| x == "sql").unwrap_or(false))
-        .collect();
-    files.sort();
-
-    for f in files {
-        let name = f.file_stem().unwrap_or_default().to_string_lossy().to_string();
-        let version: u32 = name
-            .split('_')
-            .next()
-            .and_then(|s| s.parse().ok())
-            .ok_or_else(|| AppError::Internal(format!("bad migration name: {}", name)))?;
+    for (i, sql) in migrations.iter().enumerate() {
+        let version = (i as u32) + 1;
         if versions.contains(&version) {
             continue;
         }
-        let sql = std::fs::read_to_string(&f)?;
         let tx = conn.transaction()?;
-        tx.execute_batch(&sql)?;
+        tx.execute_batch(sql)?;
         tx.execute(
             "INSERT INTO schema_migrations (version, applied_at) VALUES (?1, ?2)",
             rusqlite::params![version, chrono::Utc::now().to_rfc3339()],

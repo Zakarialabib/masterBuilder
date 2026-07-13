@@ -3,6 +3,7 @@
 
 use crate::db::{kv_get, kv_set, DbPool};
 use crate::error::AppError;
+use parking_lot::Mutex;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
@@ -17,28 +18,40 @@ pub struct AppConfig {
 
 pub struct ConfigService {
     pool: DbPool,
+    /// Cache of the last loaded config so `get_flag` doesn't re-read +
+    /// re-deserialize the whole blob on every call.
+    cache: Mutex<Option<AppConfig>>,
 }
 
 impl ConfigService {
     pub fn new(pool: DbPool) -> Self {
-        Self { pool }
+        Self {
+            pool,
+            cache: Mutex::new(None),
+        }
     }
 
     pub fn load(&self) -> Result<AppConfig, AppError> {
+        if let Some(c) = self.cache.lock().clone() {
+            return Ok(c);
+        }
         let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
-        match kv_get(&conn, "app_config")? {
-            Some(json) => Ok(serde_json::from_str(&json)?),
+        let cfg = match kv_get(&conn, "app_config")? {
+            Some(json) => serde_json::from_str(&json)?,
             None => {
                 let def = AppConfig::default();
                 self.save(&def)?;
-                Ok(def)
+                def
             }
-        }
+        };
+        *self.cache.lock() = Some(cfg.clone());
+        Ok(cfg)
     }
 
     pub fn save(&self, cfg: &AppConfig) -> Result<(), AppError> {
         let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
         kv_set(&conn, "app_config", &serde_json::to_string(cfg)?)?;
+        *self.cache.lock() = Some(cfg.clone());
         Ok(())
     }
 

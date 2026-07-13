@@ -32,7 +32,10 @@ struct Cached {
 impl NetworkService {
     pub fn new() -> Self {
         Self {
-            client: reqwest::Client::new(),
+            client: reqwest::Client::builder()
+                .timeout(std::time::Duration::from_secs(30))
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new()),
             cache: parking_lot::Mutex::new(std::collections::HashMap::new()),
         }
     }

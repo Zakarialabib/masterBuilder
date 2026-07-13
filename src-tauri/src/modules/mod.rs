@@ -1,17 +1,26 @@
-//! Module registry with a real (persisted) lifecycle.
+//! Module registry: trait-based modules, capability bus, event bus, and a
+//! persisted, guarded state machine.
 //!
-//! Status transitions are persisted to a `module_status` table so activations
-//! survive restarts — this is the concrete phase-G lifecycle MVP. True sidecar
-//! process transport is deferred but the status machine + persistence here are
-//! what the modules page drives.
+//! Phase L delivers the seam from `modularized.md` §3–§4: a module implements
+//! the SDK `Module` trait; the host gives it a `ModuleContext` (capability bus)
+//! and drives its lifecycle through the `next_state` machine. The same trait is
+//! used for embedded (in-process) and sidecar (separate binary) modules — only
+//! the `ModuleTransport` differs (see `sidecar` module).
 
+use crate::config::ConfigService;
 use crate::db::DbPool;
 use crate::error::AppError;
-use master_modules::{ModuleClassification, ModuleInfo, ModuleManifest, ModuleStatus};
+use crate::licensing::EntitlementEngine;
+use master_modules::module::{
+    info, next_state, EventBus, Module, ModuleContext, ModuleRequest, ModuleResponse,
+    ModuleTransport, Transition,
+};
+use master_modules::module::{SidecarTransport};
+use master_modules::{ModuleClassification, ModuleInfo, ModuleManifest, ModuleMode, ModuleStatus};
 use rusqlite::OptionalExtension;
 use std::collections::HashMap;
 use std::path::Path;
-use std::sync::RwLock;
+use std::sync::Arc;
 
 const INIT_SQL: &str = "
 CREATE TABLE IF NOT EXISTS module_status (
@@ -21,32 +30,107 @@ CREATE TABLE IF NOT EXISTS module_status (
     updated_at TEXT NOT NULL
 );";
 
+/// Transport that turns a module's capability requests into host service calls.
+/// This is the embedded (in-process) implementation; a sidecar would serialise
+/// the `ModuleRequest` over stdio/socket instead.
+pub struct HostTransport {
+    pub db: DbPool,
+    pub config: Arc<ConfigService>,
+    pub licensing: Arc<EntitlementEngine>,
+    pub bus: EventBus,
+}
+
+impl ModuleTransport for HostTransport {
+    fn dispatch(&self, req: ModuleRequest) -> Result<ModuleResponse, String> {
+        match req {
+            ModuleRequest::DbQuery(q) => {
+                let conn = self.db.get().map_err(|e| e.to_string())?;
+                let res = crate::db::dynamic::query(&conn, &q).map_err(|e| e.to_string())?;
+                Ok(ModuleResponse::Rows(res))
+            }
+            ModuleRequest::DbInsert { table, values } => {
+                let conn = self.db.get().map_err(|e| e.to_string())?;
+                let id = crate::db::dynamic::insert_row(&conn, &table, &values)
+                    .map_err(|e| e.to_string())?;
+                Ok(ModuleResponse::RowId(id))
+            }
+            ModuleRequest::ConfigGet { key } => {
+                let cfg = self.config.load().map_err(|e| e.to_string())?;
+                let v = cfg.feature_flags.get(&key).map(|b| serde_json::Value::Bool(*b));
+                Ok(ModuleResponse::Value(v))
+            }
+            ModuleRequest::ConfigSet { key, value } => {
+                let mut cfg = self.config.load().map_err(|e| e.to_string())?;
+                cfg.feature_flags.insert(key, value_as_bool(&value));
+                self.config.save(&cfg).map_err(|e| e.to_string())?;
+                Ok(ModuleResponse::Ok)
+            }
+            ModuleRequest::Entitlement { feature } => {
+                Ok(ModuleResponse::Allowed(self.licensing.check(&feature)))
+            }
+            ModuleRequest::Log { level, message } => {
+                tracing::info!(target: "module", "{}: {}", level, message);
+                Ok(ModuleResponse::Ok)
+            }
+            ModuleRequest::Emit { name, payload } => {
+                self.bus.publish(&name, payload);
+                Ok(ModuleResponse::Ok)
+            }
+        }
+    }
+}
+
+fn value_as_bool(v: &serde_json::Value) -> bool {
+    v.as_bool().unwrap_or_else(|| v.as_str() == Some("true"))
+}
+
+/// A registered module instance: manifest + the trait object + its context.
+struct Entry {
+    manifest: Arc<ModuleManifest>,
+    module: Arc<dyn Module>,
+    ctx: ModuleContext,
+}
+
 pub struct ModuleRegistry {
-    manifests: RwLock<HashMap<String, ModuleManifest>>,
-    status: RwLock<HashMap<String, ModuleStatus>>,
+    entries: parking_lot::RwLock<HashMap<String, Entry>>,
+    status: parking_lot::RwLock<HashMap<String, ModuleStatus>>,
     pool: DbPool,
+    bus: EventBus,
+    host: Arc<dyn ModuleTransport>,
 }
 
 impl ModuleRegistry {
-    pub fn new(pool: DbPool) -> Self {
+    pub fn new(
+        pool: DbPool,
+        config: Arc<ConfigService>,
+        licensing: Arc<EntitlementEngine>,
+    ) -> Self {
         if let Ok(conn) = pool.get() {
             let _ = conn.execute_batch(INIT_SQL);
         }
+        let bus = EventBus::new();
+        let host: Arc<dyn ModuleTransport> = Arc::new(HostTransport {
+            db: pool.clone(),
+            config,
+            licensing,
+            bus: bus.clone(),
+        });
         Self {
-            manifests: RwLock::new(HashMap::new()),
-            status: RwLock::new(HashMap::new()),
+            entries: parking_lot::RwLock::new(HashMap::new()),
+            status: parking_lot::RwLock::new(HashMap::new()),
             pool,
+            bus,
+            host,
         }
     }
 
-    /// Scan `<id>.json` manifests. Persisted status wins; otherwise default by
-    /// `always_active`.
+    /// Scan manifests and register each as an embedded module.
     pub fn scan(&self, dir: &Path) {
         if !dir.exists() {
             return;
         }
-        let mut m = self.manifests.write().unwrap();
-        let mut s = self.status.write().unwrap();
+        let mut entries = self.entries.write();
+        let mut status = self.status.write();
         for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let path = entry.path();
             if path.extension().and_then(|e| e.to_str()) != Some("json") {
@@ -59,21 +143,49 @@ impl ModuleRegistry {
             match ModuleManifest::from_json(&bytes) {
                 Ok(manifest) => {
                     let id = manifest.id.clone();
+                    let always_active = manifest.always_active;
+                    let arc = Arc::new(manifest);
+                    // Pick the transport by mode. Sidecar modules run as a
+                    // separate binary (JSON-lines protocol); if the binary is
+                    // missing we fall back to the host transport rather than
+                    // failing the whole scan.
+                    let transport: Arc<dyn ModuleTransport> = match arc.mode {
+                        ModuleMode::Embedded => self.host.clone(),
+                        ModuleMode::Sidecar | ModuleMode::Standalone => {
+                            let bin = format!("master-module-{}", id);
+                            match SidecarTransport::spawn(&bin, &[]) {
+                                Ok(t) => Arc::new(t),
+                                Err(e) => {
+                                    tracing::warn!(
+                                        "sidecar {} unavailable ({}); using host transport",
+                                        id,
+                                        e
+                                    );
+                                    self.host.clone()
+                                }
+                            }
+                        }
+                    };
+                    let ctx = ModuleContext::new(arc.clone(), self.bus.clone(), transport);
+                    let module: Arc<dyn Module> = Arc::new(EmbeddedModule { id: id.clone() });
+                    entries.insert(
+                        id.clone(),
+                        Entry { manifest: arc, module, ctx },
+                    );
                     let persisted = self.load_status(&id);
                     let st = persisted.unwrap_or_else(|| {
-                        if manifest.always_active {
+                        if always_active {
                             ModuleStatus::Active
                         } else {
                             ModuleStatus::Registered
                         }
                     });
-                    s.insert(id.clone(), st);
-                    m.insert(id, manifest);
+                    status.insert(id, st);
                 }
                 Err(e) => tracing::warn!("skip invalid manifest {:?}: {}", path, e),
             }
         }
-        tracing::info!("scanned {} module manifests", m.len());
+        tracing::info!("scanned {} module manifests", entries.len());
     }
 
     fn load_status(&self, id: &str) -> Option<ModuleStatus> {
@@ -87,7 +199,7 @@ impl ModuleRegistry {
             .optional()
             .ok()
             .flatten();
-        row.and_then(|st| parse_status(&st))
+        row.and_then(|s| parse_status(&s))
     }
 
     fn save_status(&self, id: &str, st: ModuleStatus, err: Option<&str>) {
@@ -105,44 +217,64 @@ impl ModuleRegistry {
         }
     }
 
-    fn transition(&self, id: &str, to: ModuleStatus) -> Result<(), AppError> {
-        if !self.manifests.read().unwrap().contains_key(id) {
+    /// Apply a guarded transition; returns Err if the edge is illegal.
+    fn transition(&self, id: &str, intent: Transition) -> Result<(), AppError> {
+        if !self.entries.read().contains_key(id) {
             return Err(AppError::SubsystemNotFound(id.to_string()));
         }
-        self.status.write().unwrap().insert(id.to_string(), to);
+        let cur = *self.status.read().get(id).unwrap_or(&ModuleStatus::Registered);
+        let to = next_state(cur, intent).ok_or_else(|| {
+            AppError::InvalidInput(format!("illegal transition {:?} -> {:?}", cur, intent))
+        })?;
+        self.status.write().insert(id.to_string(), to);
         self.save_status(id, to, None);
         Ok(())
     }
 
     pub fn list(&self) -> Vec<ModuleInfo> {
-        let m = self.manifests.read().unwrap();
-        let s = self.status.read().unwrap();
-        m.values()
-            .map(|mf| ModuleInfo {
-                id: mf.id.clone(),
-                name: mf.name.clone(),
-                version: mf.version.clone(),
-                classification: mf.classification,
-                status: *s.get(&mf.id).unwrap_or(&ModuleStatus::Registered),
+        let e = self.entries.read();
+        let s = self.status.read();
+        e.values()
+            .map(|en| {
+                let st = *s.get(&en.manifest.id).unwrap_or(&ModuleStatus::Registered);
+                info(en.manifest.as_ref(), st)
             })
             .collect()
     }
 
     pub fn status(&self, id: &str) -> Option<ModuleStatus> {
-        self.status.read().unwrap().get(id).copied()
+        self.status.read().get(id).copied()
     }
 
-    /// Begin starting a module. Real impls (sidecar) hook in here; for now we
-    /// record the lifecycle transition and persist it.
+    /// Start a module: drive the state machine and invoke the trait `start`.
     pub fn start(&self, id: &str) -> Result<(), AppError> {
-        self.transition(id, ModuleStatus::Starting)?;
-        // Simulate bring-up; mark active. Swap this for real worker spawn later.
-        self.transition(id, ModuleStatus::Active)
+        self.transition(id, Transition::Start)?;
+        let ctrl: Option<(Arc<dyn Module>, ModuleContext)> = self
+            .entries
+            .read()
+            .get(id)
+            .map(|en| (en.module.clone(), en.ctx.clone()));
+        if let Some((module, ctx)) = ctrl {
+            if let Err(e) = module.start(&ctx) {
+                self.transition(id, Transition::Fail).ok();
+                self.save_status(id, ModuleStatus::Failed, Some(&e));
+                return Err(AppError::Internal(format!("module {} start failed: {}", id, e)));
+            }
+        }
+        self.transition(id, Transition::Succeed)
     }
 
     pub fn stop(&self, id: &str) -> Result<(), AppError> {
-        self.transition(id, ModuleStatus::Stopping)?;
-        self.transition(id, ModuleStatus::Stopped)
+        self.transition(id, Transition::Stop)?;
+        let ctrl: Option<(Arc<dyn Module>, ModuleContext)> = self
+            .entries
+            .read()
+            .get(id)
+            .map(|en| (en.module.clone(), en.ctx.clone()));
+        if let Some((module, ctx)) = ctrl {
+            let _ = module.stop(&ctx);
+        }
+        self.transition(id, Transition::Succeed)
     }
 
     pub fn restart(&self, id: &str) -> Result<(), AppError> {
@@ -158,9 +290,37 @@ impl ModuleRegistry {
         }
     }
 
+    /// Subscribe the caller to a module event (read side of the event bus).
+    pub fn subscribe(&self, name: &str) -> master_modules::module::EventReceiver {
+        self.bus.subscribe(name)
+    }
+
     pub fn classifications(&self) -> Vec<ModuleClassification> {
-        let m = self.manifests.read().unwrap();
-        m.values().map(|mf| mf.classification).collect()
+        let e = self.entries.read();
+        e.values().map(|en| en.manifest.classification).collect()
+    }
+}
+
+/// Placeholder embedded module. A real module (crm, signage, vault...) would
+/// implement `Module` and register itself; this proves the trait + context +
+/// capability-bus path end to end.
+struct EmbeddedModule {
+    id: String,
+}
+
+impl Module for EmbeddedModule {
+    fn id(&self) -> &str {
+        &self.id
+    }
+    fn start(&self, ctx: &ModuleContext) -> Result<(), String> {
+        ctx.request(ModuleRequest::Log {
+            level: "info".into(),
+            message: format!("module {} started", self.id),
+        })?;
+        Ok(())
+    }
+    fn stop(&self, _ctx: &ModuleContext) -> Result<(), String> {
+        Ok(())
     }
 }
 

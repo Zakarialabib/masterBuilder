@@ -9,7 +9,8 @@ use argon2::password_hash::{
 };
 use argon2::Argon2;
 use serde::{Deserialize, Serialize};
-use std::sync::RwLock;
+use std::sync::Arc;
+use parking_lot::RwLock;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Session {
@@ -21,12 +22,16 @@ pub struct Session {
 
 pub struct AuthState {
     pub current: RwLock<Option<Session>>,
+    /// Pluggable provider. Today `LocalProvider`; OAuth slots in with zero
+    /// consumer change (the IPC commands call `state.auth.provider`).
+    pub provider: Arc<dyn AuthProvider>,
 }
 
-impl Default for AuthState {
-    fn default() -> Self {
+impl AuthState {
+    pub fn new(provider: Arc<dyn AuthProvider>) -> Self {
         Self {
             current: RwLock::new(None),
+            provider,
         }
     }
 }
