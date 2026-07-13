@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 import { Plus, Pencil, Trash2, Table2, Save, X, Filter, ArrowUpDown } from "lucide-react";
-import { ipc } from "@/bindings/internal";
 import {
   useTables,
   useTable,
@@ -9,7 +8,6 @@ import {
   useUpdateRow,
   useDeleteRow,
 } from "@/hooks/useDatabase";
-
 /** Coerce a raw form string into the column's declared JSON type. */
 function coerce(raw: string, type: string): unknown {
   if (type === "INTEGER" || type === "REAL") return raw === "" ? (type === "REAL" ? 0 : 0) : Number(raw);

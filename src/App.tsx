@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { useSession } from "@/stores";
 import { AppShell } from "@/components/shell/AppShell";

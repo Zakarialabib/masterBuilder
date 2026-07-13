@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { Boxes, Download, Upload, PlayCircle, FilePlus2, CheckCircle2, Lock } from "lucide-react";
+import { Download, Upload, PlayCircle, FilePlus2, CheckCircle2, Lock } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import { useModules, useEntitlement } from "@/hooks";
 import { notify, useNotify } from "@/stores/notifications";
@@ -184,6 +184,24 @@ export function Modules() {
                 </div>
               </div>
               <span className={`h-2.5 w-2.5 rounded-full ${statusColor[m.status] ?? "bg-neutral-500"}`} />
+            </div>
+            {/* Phase Q: signature + capability surface */}
+            <div className="mt-2 flex flex-wrap items-center gap-1 text-[10px]">
+              <span
+                className={`rounded px-1.5 py-0.5 ${
+                  m.signed
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-neutral-700 text-neutral-400"
+                }`}
+                title="Ed25519 manifest signature"
+              >
+                {m.signed ? "signed" : "unsigned"}
+              </span>
+              {m.capabilities.map((c) => (
+                <span key={c} className="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-300">
+                  {c}
+                </span>
+              ))}
             </div>
             <div className="mt-3 flex items-center justify-between">
               <span className="rounded bg-neutral-800 px-2 py-0.5 text-xs uppercase">{m.classification}</span>

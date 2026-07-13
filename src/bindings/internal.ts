@@ -97,6 +97,40 @@ export interface ModuleInfo {
   version: string;
   classification: ModuleClassification;
   status: ModuleStatus;
+  capabilities: Capability[];
+  signed: boolean;
+}
+
+export type Capability =
+  | "schema_provision"
+  | "db_read"
+  | "db_write"
+  | "config_read"
+  | "config_write"
+  | "emit"
+  | "entitlement"
+  | "network_fetch"
+  | "filesystem_read"
+  | "filesystem_write"
+  | "module_request"
+  | "*";
+
+export interface ManifestSignature {
+  key_id: string;
+  signature: string;
+}
+
+export interface ModuleManifest {
+  id: string;
+  name: string;
+  description?: string;
+  manifest_version?: number;
+  version?: string;
+  classification: ModuleClassification;
+  capabilities: Capability[];
+  always_active?: boolean;
+  mode?: "embedded" | "sidecar" | "standalone";
+  signature?: ManifestSignature | null;
 }
 
 export type FieldType =
@@ -359,6 +393,13 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
     case "automation_rule_delete":
     case "webhook_save":
     case "webhook_delete":
+    case "module_sign":
+      return Promise.resolve({
+        key_id: "dev",
+        signature: "b64mock",
+      } as unknown as T);
+    case "module_verify":
+      return Promise.resolve(true as unknown as T);
     case "event_publish":
       return Promise.resolve(undefined as unknown as T);
     default:
@@ -397,6 +438,10 @@ export const ipc = {
   moduleStart: (id: string) => invoke<void>("module_start", { id }),
   moduleStop: (id: string) => invoke<void>("module_stop", { id }),
   moduleRestart: (id: string) => invoke<void>("module_restart", { id }),
+  moduleSign: (manifest: ModuleManifest) =>
+    invoke<ManifestSignature>("module_sign", { manifest }),
+  moduleVerify: (manifest: ModuleManifest, signature: ManifestSignature) =>
+    invoke<boolean>("module_verify", { manifest, signature }),
   modelList: () => invoke<ModelDef[]>("model_list"),
   modelGet: (id: string) => invoke<ModelDef>("model_get", { id }),
   modelSave: (def: ModelDef) => invoke<void>("model_save", { def }),

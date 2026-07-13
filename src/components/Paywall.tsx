@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Lock, CheckCircle2, X } from "lucide-react";
 import { useActivateLicense } from "@/hooks/useLicense";
-import { notify } from "@/stores/notifications";
 
 export interface PaywallProps {
   feature: string;
