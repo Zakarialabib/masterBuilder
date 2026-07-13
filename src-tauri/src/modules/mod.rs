@@ -295,6 +295,17 @@ impl ModuleRegistry {
         self.bus.subscribe(name)
     }
 
+    /// Shared event bus (used to attach the automation/webhook engine).
+    pub fn bus(&self) -> EventBus {
+        self.bus.clone()
+    }
+
+    /// Host capability transport (used by the automation engine to dispatch
+    /// module requests as rule actions).
+    pub fn host_transport(&self) -> Arc<dyn ModuleTransport> {
+        self.host.clone()
+    }
+
     pub fn classifications(&self) -> Vec<ModuleClassification> {
         let e = self.entries.read();
         e.values().map(|en| en.manifest.classification).collect()

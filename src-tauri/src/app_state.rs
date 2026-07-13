@@ -1,6 +1,7 @@
 //! Tauri-managed application state.
 
 use crate::auth::AuthState;
+use crate::automation::AutomationEngine;
 use crate::config::ConfigService;
 use crate::db::DbPool;
 use crate::licensing::EntitlementEngine;
@@ -20,6 +21,7 @@ pub struct AppState {
     pub auth: Arc<AuthState>,
     pub modules: Arc<ModuleRegistry>,
     pub models: Arc<ModelRegistry>,
+    pub automation: Arc<AutomationEngine>,
     pub network: Arc<NetworkService>,
     pub queue: Arc<QueueService>,
     pub windows: Arc<WindowManager>,

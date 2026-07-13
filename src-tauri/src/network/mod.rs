@@ -40,6 +40,28 @@ impl NetworkService {
         }
     }
 
+    /// POST JSON to an outbound webhook endpoint (used by the automation engine
+    /// and webhook dispatch). Optional `secret` is sent as an `X-Webhook-Secret`
+    /// header so receivers can verify authenticity. Timeouts are inherited from
+    /// the shared 30s client.
+    pub async fn http_post(
+        &self,
+        url: &str,
+        body: &serde_json::Value,
+        secret: Option<&str>,
+    ) -> Result<(), AppError> {
+        let mut req = self.client.post(url).json(body);
+        if let Some(s) = secret {
+            req = req.header("X-Webhook-Secret", s);
+        }
+        req.send()
+            .await
+            .map_err(|e| AppError::Network(e.to_string()))?
+            .error_for_status()
+            .map_err(|e| AppError::Network(e.to_string()))?;
+        Ok(())
+    }
+
     /// Fetch arbitrary content server-side, with an ETag conditional + TTL cache.
     pub async fn proxy_content(
         &self,

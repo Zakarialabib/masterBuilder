@@ -6,6 +6,7 @@
 
 pub mod app_state;
 pub mod auth;
+pub mod automation;
 pub mod config;
 pub mod db;
 pub mod error;
@@ -19,6 +20,7 @@ pub mod queue;
 pub mod windows;
 
 use app_state::AppState;
+use automation::AutomationEngine;
 use logging::LogRingBuffer;
 use models::ModelRegistry;
 use modules::ModuleRegistry;
@@ -101,6 +103,17 @@ pub fn run() {
             // Phase P: Dynamic Model registry (persists ModelDefs + builds tables).
             let models = Arc::new(ModelRegistry::new(db.clone()));
 
+            // Phase S: event surface + automation engine. Attaches to the
+            // shared event bus as a cross-cutting EventHandler so every event
+            // fans out to webhooks + automation rules + the event log.
+            let automation = Arc::new(AutomationEngine::new(
+                db.clone(),
+                network.clone(),
+                modules.bus(),
+                modules.host_transport(),
+            ));
+            modules.bus().add_handler(automation.clone());
+
             // Background job worker for the default queue (email/AI/media jobs).
             // A real module would register a worker with its own handler.
             queue.start_worker("default", |payload| {
@@ -119,6 +132,7 @@ pub fn run() {
                 auth,
                 modules,
                 models,
+                automation,
                 network,
                 queue,
                 windows,
@@ -164,6 +178,15 @@ pub fn run() {
             ipc::model_save,
             ipc::model_ensure_table,
             ipc::model_delete,
+            // phase S: event surface + automation
+            ipc::automation_rule_list,
+            ipc::automation_rule_save,
+            ipc::automation_rule_delete,
+            ipc::webhook_list,
+            ipc::webhook_save,
+            ipc::webhook_delete,
+            ipc::event_publish,
+            ipc::event_log,
             // windows
             ipc::window_create,
             ipc::window_close,

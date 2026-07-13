@@ -6,6 +6,7 @@ use crate::auth::AuthProvider;
 use crate::error::AppError;
 use master_modules::model::ModelDef;
 use master_modules::{ModuleInfo, ModuleStatus};
+use crate::automation::{AutomationRule, WebhookEndpoint};
 use serde::{Deserialize, Serialize};
 
 #[tauri::command]
@@ -232,6 +233,72 @@ pub async fn model_delete(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     state.models.delete(&id)
+}
+
+// ── Phase S: Event surface + automation ───────────────────────────────────
+
+#[tauri::command]
+pub async fn automation_rule_list(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<AutomationRule>, AppError> {
+    state.automation.list_rules()
+}
+
+#[tauri::command]
+pub async fn automation_rule_save(
+    rule: AutomationRule,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.automation.save_rule(&rule)
+}
+
+#[tauri::command]
+pub async fn automation_rule_delete(
+    id: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.automation.delete_rule(&id)
+}
+
+#[tauri::command]
+pub async fn webhook_list(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<WebhookEndpoint>, AppError> {
+    state.automation.list_webhooks()
+}
+
+#[tauri::command]
+pub async fn webhook_save(
+    endpoint: WebhookEndpoint,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.automation.save_webhook(&endpoint)
+}
+
+#[tauri::command]
+pub async fn webhook_delete(
+    id: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.automation.delete_webhook(&id)
+}
+
+#[tauri::command]
+pub async fn event_publish(
+    name: String,
+    payload: serde_json::Value,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.modules.bus().publish(&name, payload);
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn event_log(
+    limit: Option<u32>,
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<(String, serde_json::Value, String)>, AppError> {
+    state.automation.recent_events(limit.unwrap_or(100))
 }
 
 #[tauri::command]
