@@ -1,0 +1,272 @@
+//! The runtime `Module` trait + capability bus + event bus.
+//!
+//! This is the seam that makes a module portable across Master, Simple-Signage,
+//! and smeMaster. A module implements `Module`; the host gives it a
+//! `ModuleContext` (a capability bus: database, config, events, log) and drives
+//! its state machine. How it actually runs (embedded in-process, or as a sidecar
+//! binary) is decided by `ModuleMode` in the manifest — see `sidecar.rs`.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+
+use serde::{Deserialize, Serialize};
+
+use crate::{ModuleInfo, ModuleManifest, ModuleStatus};
+
+/// A typed request a module makes of the host's capability bus.
+///
+/// Rather than handing modules raw handles (which would couple them to
+/// Tauri/rusqlite), they call `ctx.request(ModuleRequest::...)`. The host
+/// interprets the request with full access to its services. This keeps the
+/// SDK free of app-specific imports and is what lets the *same* module code
+/// run embedded or inside a sidecar.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum ModuleRequest {
+    /// Run a structured read against the shared DB (see `assets`/CrudBuilder).
+    DbQuery(crate::query::QueryRequest),
+    /// Insert a row; returns the new row id.
+    DbInsert { table: String, values: HashMap<String, serde_json::Value> },
+    /// Read a config value (key).
+    ConfigGet { key: String },
+    /// Persist a config value.
+    ConfigSet { key: String, value: serde_json::Value },
+    /// Query an entitlement (feature → bool).
+    Entitlement { feature: String },
+    /// Emit a structured log line.
+    Log { level: String, message: String },
+    /// Publish an event on the bus.
+    Emit { name: String, payload: serde_json::Value },
+}
+
+/// The host's reply to a `ModuleRequest`.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum ModuleResponse {
+    Rows(crate::query::QueryResult),
+    RowId(u64),
+    Value(Option<serde_json::Value>),
+    Ok,
+    Allowed(bool),
+    Unit,
+}
+
+/// Capability bus handed to every module. Cheap to clone (Arc inside).
+#[derive(Clone)]
+pub struct ModuleContext {
+    pub manifest: Arc<ModuleManifest>,
+    bus: EventBus,
+    sender: Arc<dyn ModuleTransport + Send + Sync>,
+}
+
+impl ModuleContext {
+    pub fn new(
+        manifest: Arc<ModuleManifest>,
+        bus: EventBus,
+        sender: Arc<dyn ModuleTransport + Send + Sync>,
+    ) -> Self {
+        Self { manifest, bus, sender }
+    }
+
+    /// Make a capability request to the host.
+    pub fn request(&self, req: ModuleRequest) -> Result<ModuleResponse, String> {
+        self.sender.dispatch(req)
+    }
+
+    /// Subscribe to an event; returns a receiver end.
+    pub fn subscribe(&self, name: &str) -> EventReceiver {
+        self.bus.subscribe(name)
+    }
+
+    /// Publish an event (also reachable via `ModuleRequest::Emit`).
+    pub fn emit(&self, name: &str, payload: serde_json::Value) {
+        self.bus.publish(name, payload);
+    }
+}
+
+/// The transport a module uses to reach the host. `EmbeddedModule` implements
+/// this directly against host services; `SidecarModule` serialises requests
+/// over stdio/socket.
+pub trait ModuleTransport: Send + Sync {
+    fn dispatch(&self, req: ModuleRequest) -> Result<ModuleResponse, String>;
+}
+
+/// The trait every module implements. `init` returns a boxed controller; the
+/// host calls `start`/`stop` to drive the state machine.
+pub trait Module: Send + Sync {
+    /// Human-readable id (must match the manifest `id`).
+    fn id(&self) -> &str;
+
+    /// One-time setup; receives the capability bus. Must not block long.
+    fn start(&self, ctx: &ModuleContext) -> Result<(), String>;
+
+    /// Tear down; release resources, stop background work.
+    fn stop(&self, ctx: &ModuleContext) -> Result<(), String>;
+}
+
+/// Minimal pub/sub event bus shared by all modules (in-process instance).
+#[derive(Clone)]
+pub struct EventBus {
+    inner: Arc<Mutex<HashMap<String, Vec<EventReceiver>>>>,
+}
+
+/// A cloneable multi-producer, multi-consumer-ish receiver. We keep it simple:
+/// a channel per subscriber.
+#[derive(Clone)]
+pub struct EventReceiver {
+    tx: Arc<Mutex<Vec<(String, serde_json::Value)>>>,
+}
+
+impl EventReceiver {
+    pub fn try_recv(&self) -> Option<(String, serde_json::Value)> {
+        let mut q = self.tx.lock().unwrap();
+        if q.is_empty() {
+            None
+        } else {
+            Some(q.remove(0))
+        }
+    }
+
+    pub fn drain(&self) -> Vec<(String, serde_json::Value)> {
+        let mut q = self.tx.lock().unwrap();
+        std::mem::take(&mut *q)
+    }
+}
+
+impl EventBus {
+    pub fn new() -> Self {
+        Self { inner: Arc::new(Mutex::new(HashMap::new())) }
+    }
+
+    pub fn subscribe(&self, name: &str) -> EventReceiver {
+        let rx = EventReceiver { tx: Arc::new(Mutex::new(Vec::new())) };
+        self.inner
+            .lock()
+            .unwrap()
+            .entry(name.to_string())
+            .or_default()
+            .push(rx.clone());
+        rx
+    }
+
+    pub fn publish(&self, name: &str, payload: serde_json::Value) {
+        let subs = self.inner.lock().unwrap();
+        if let Some(list) = subs.get(name) {
+            for rx in list {
+                rx.tx.lock().unwrap().push((name.to_string(), payload.clone()));
+            }
+        }
+    }
+}
+
+impl Default for EventBus {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// State-machine transition guard: only these edges are legal. Mirrors
+/// `modularized.md` §4.1. Any other transition is a bug and returns `None`,
+/// so the host surfaces it instead of entering an inconsistent state.
+pub fn next_state(current: ModuleStatus, intent: Transition) -> Option<ModuleStatus> {
+    use ModuleStatus::*;
+    use Transition::*;
+    match (current, intent) {
+        (Registered, Start) => Some(Starting),
+        (Starting, Succeed) => Some(Active),
+        (Starting, Fail) => Some(Failed),
+        (Active, Stop) => Some(Stopping),
+        (Stopping, Succeed) => Some(Stopped),
+        (Stopping, Fail) => Some(Failed),
+        (Stopped, Start) => Some(Starting),
+        (Failed, Start) => Some(Starting),
+        (Registered, Stop) => Some(Stopped), // already stopped
+        _ => None,
+    }
+}
+
+#[derive(Debug, Clone, Copy)]
+pub enum Transition {
+    Start,
+    Stop,
+    Succeed,
+    Fail,
+}
+
+/// Compute a `ModuleInfo` snapshot from a manifest + status (UI shape).
+pub fn info(manifest: &ModuleManifest, status: ModuleStatus) -> ModuleInfo {
+    ModuleInfo {
+        id: manifest.id.clone(),
+        name: manifest.name.clone(),
+        version: manifest.version.clone(),
+        classification: manifest.classification,
+        status,
+    }
+}
+
+/// Transport that runs a module as a separate binary (`ModuleMode::Sidecar`).
+///
+/// The host writes one JSON `ModuleRequest` per line to the child's stdin; the
+/// child writes one JSON `ModuleResponse` per line to stdout. This keeps the
+/// exact same capability-bus contract as `EmbeddedModule` — only the transport
+/// differs — so a module is portable between in-process and sidecar execution
+/// with zero trait changes.
+///
+/// The child reads until EOF on stdin, then exits. A real host pairs this with
+/// `tauri_plugin_shell` (for bundled sidecars) or `std::process::Command`.
+pub struct SidecarTransport {
+    child: Mutex<std::process::Child>,
+}
+
+impl SidecarTransport {
+    /// Spawn `program` (e.g. the module's sidecar binary). The binary must
+    /// speak the JSON-lines `ModuleRequest`/`ModuleResponse` protocol.
+    pub fn spawn(program: &str, args: &[&str]) -> std::io::Result<Self> {
+        let child = std::process::Command::new(program)
+            .args(args)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .spawn()?;
+        Ok(Self {
+            child: Mutex::new(child),
+        })
+    }
+}
+
+impl ModuleTransport for SidecarTransport {
+    fn dispatch(&self, req: ModuleRequest) -> Result<ModuleResponse, String> {
+        let mut child = self.child.lock().unwrap();
+        let line = serde_json::to_string(&req).map_err(|e| e.to_string())?;
+
+        // Write the request (borrow stdin, then release before touching stdout).
+        {
+            let stdin = child
+                .stdin
+                .as_mut()
+                .ok_or_else(|| "sidecar stdin unavailable".to_string())?;
+            use std::io::Write;
+            stdin
+                .write_all(line.as_bytes())
+                .and_then(|_| stdin.write_all(b"\n"))
+                .and_then(|_| stdin.flush())
+                .map_err(|e| e.to_string())?;
+        }
+
+        // Read the response (separate mutable borrow of stdout).
+        let mut stdout = child
+            .stdout
+            .as_mut()
+            .ok_or_else(|| "sidecar stdout unavailable".to_string())?;
+        use std::io::BufRead;
+        let mut reader = std::io::BufReader::new(stdout);
+        let mut buf = String::new();
+        reader
+            .read_line(&mut buf)
+            .map_err(|e| e.to_string())?;
+        serde_json::from_str(buf.trim()).map_err(|e| e.to_string())
+    }
+}
+
+impl Drop for SidecarTransport {
+    fn drop(&mut self) {
+        let _ = self.child.lock().unwrap().kill();
+    }
+}

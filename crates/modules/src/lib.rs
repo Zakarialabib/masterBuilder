@@ -11,6 +11,11 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+pub mod assets;
+pub mod model;
+pub mod module;
+pub mod query;
+
 /// Schema version of the module-manifest format. Bump when the JSON shape
 /// changes in a breaking way; `Master` rejects manifests with an incompatible
 /// `manifest_version`.
@@ -30,10 +35,11 @@ pub enum ModuleClassification {
 }
 
 /// Where a module runs. The same code, different execution context.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, Default, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum ModuleMode {
     /// Compiled into the host binary; direct dispatch, no IPC overhead.
+    #[default]
     Embedded,
     /// Separate binary launched on demand; JSON-RPC over stdio/socket.
     Sidecar,
@@ -120,6 +126,10 @@ pub struct ModuleManifest {
     pub config_fields: Vec<ConfigField>,
     #[serde(default)]
     pub always_active: bool,
+    /// How the module runs. Embedded = in-process (default); Sidecar = separate
+    /// binary launched on demand (see `SidecarTransport`).
+    #[serde(default)]
+    pub mode: ModuleMode,
 }
 
 fn default_manifest_version() -> u32 {
