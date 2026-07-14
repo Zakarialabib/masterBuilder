@@ -1,11 +1,13 @@
-import { useRef, useState, useEffect, useCallback } from "react";
+import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download } from "lucide-react";
+import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download, Network, ListOrdered, Play, Lock } from "lucide-react";
 import { ipc } from "@/bindings/internal";
-import type { CatalogEntry, ModuleClassification } from "@/bindings/internal";
+import type { CatalogEntry, ModuleClassification, ModuleInfo } from "@/bindings/internal";
 import { useModules, useEntitlement } from "@/hooks";
 import { notify, useNotify } from "@/stores/notifications";
+import { useSession } from "@/stores";
+import { topoOrder } from "@/lib/topoOrder";
 import { z } from "zod";
 import { Paywall } from "@/components/Paywall";
 import { ModuleCard } from "@/components/modules/ModuleCard";
@@ -96,6 +98,10 @@ export function Modules() {
   };
 
   const runLifecycle = async (id: string, name: string, action: "start" | "stop" | "restart") => {
+    if (!canControl) {
+      notify.error("RBAC: module:control required", `${name} needs the module:control feature.`);
+      return;
+    }
     const verb = action === "start" ? "Starting" : action === "stop" ? "Stopping" : "Restarting";
     try {
       if (action === "start") await ipc.moduleStart(id);
@@ -113,6 +119,80 @@ export function Modules() {
   };
 
   const activate = (id: string) => runLifecycle(id, id, "start");
+
+  // RBAC surfacing (module:control lock). The Rust `module_start`/`module_stop`
+  // / `module_restart` commands are guarded by `require_feature(&state, actor,
+  // "module:control")`; we reflect that boundary in the UI.
+  const session = useSession((s) => s.session);
+  const actorId = session?.user_id ?? "anonymous";
+  const [canControl, setCanControl] = useState<boolean>(true);
+  const [rbacChecking, setRbacChecking] = useState<boolean>(true);
+  useEffect(() => {
+    let alive = true;
+    setRbacChecking(true);
+    ipc
+      .rbacCheck(actorId, "module:control")
+      .then((allowed) => {
+        if (alive) setCanControl(allowed);
+      })
+      .catch(() => {
+        if (alive) setCanControl(false);
+      })
+      .finally(() => {
+        if (alive) setRbacChecking(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [actorId]);
+
+  // Topological boot order (UI mirror of Rust topo_order). Computed from the
+  // modules' depends_on graph; cycles fall back to stable order.
+  const orderedIds = useMemo(
+    () => topoOrder((modules ?? []).map((m) => ({ id: m.id, depends_on: m.depends_on }))),
+    [modules],
+  );
+  const moduleById = useMemo(
+    () => new Map((modules ?? []).map((m) => [m.id, m] as const)),
+    [modules],
+  );
+
+  // Start all modules sequentially in topological order (dependencies first).
+  const [startingAll, setStartingAll] = useState(false);
+  const startAllOrdered = async () => {
+    if (!canControl || startingAll) return;
+    setStartingAll(true);
+    let started = 0;
+    const failed: string[] = [];
+    const nameOf = (id: string) => moduleById.get(id)?.name ?? id;
+    try {
+      for (const id of orderedIds) {
+        const m = moduleById.get(id);
+        if (m && m.status === "active") {
+          started++;
+          continue;
+        }
+        try {
+          await ipc.moduleStart(id);
+          started++;
+        } catch (e) {
+          failed.push(id);
+          notify.error(`Failed to start ${nameOf(id)}`, String(e instanceof Error ? e.message : e));
+        }
+      }
+      await refetch();
+      if (failed.length === 0) {
+        notify.success("Started all modules", `Booted ${started} in topological order.`);
+      } else {
+        notify.error(
+          "Some modules failed to start",
+          `${started} ok, ${failed.length} failed: ${failed.map(nameOf).join(", ")}`,
+        );
+      }
+    } finally {
+      setStartingAll(false);
+    }
+  };
 
   const install = (id: string, name: string) => {
     const tier = MODULE_TIER[id];
@@ -164,6 +244,25 @@ export function Modules() {
             </span>
             <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
               <span className="font-medium text-[var(--text)]">{modules?.length ?? 0}</span> discovered
+            </span>
+            <span
+              className={`flex items-center gap-1 rounded-md border px-2 py-1 text-xs ${
+                rbacChecking
+                  ? "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)]"
+                  : canControl
+                    ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                    : "border-rose-500/30 bg-rose-500/10 text-rose-300"
+              }`}
+              title={
+                rbacChecking
+                  ? "Checking RBAC…"
+                  : canControl
+                    ? `RBAC enforced — actor "${actorId}" has module:control`
+                    : `RBAC enforced — actor "${actorId}" lacks module:control`
+              }
+            >
+              {!rbacChecking && !canControl && <Lock className="h-3.5 w-3.5" />}
+              RBAC: module:control {rbacChecking ? "…" : canControl ? "ok" : "locked"}
             </span>
           </>
         }
@@ -229,6 +328,19 @@ export function Modules() {
           <Store className="h-4 w-4" /> Catalog
         </button>
       </div>
+
+      {/* Topological boot order (UI mirror of Rust topo_order). Shows the
+          dependency-ordered startup sequence + a Start-all-ordered action. */}
+      {view === "installed" && (modules?.length ?? 0) > 0 && (
+        <BootOrderPanel
+          orderedIds={orderedIds}
+          moduleById={moduleById}
+          canControl={canControl}
+          rbacChecking={rbacChecking}
+          startingAll={startingAll}
+          onStartAllOrdered={startAllOrdered}
+        />
+      )}
 
       {imported.length > 0 && (
         <motion.div
@@ -306,14 +418,27 @@ export function Modules() {
             <AnimatePresence>
               {filtered.map((m) => (
                 <StaggerItem key={m.id} layout>
-                  <ModuleCard
-                    module={m}
-                    tier={MODULE_TIER[m.id]}
-                    onChoose={() => install(m.id, m.name)}
-                    onDetails={() => navigate(`/modules/${m.id}`)}
-                    onRestart={() => runLifecycle(m.id, m.name, "restart")}
-                    onStop={() => runLifecycle(m.id, m.name, "stop")}
-                  />
+                  <div className="relative">
+                    <ModuleCard
+                      module={m}
+                      tier={MODULE_TIER[m.id]}
+                      onChoose={() => install(m.id, m.name)}
+                      onDetails={() => navigate(`/modules/${m.id}`)}
+                      onRestart={() => runLifecycle(m.id, m.name, "restart")}
+                      onStop={() => runLifecycle(m.id, m.name, "stop")}
+                    />
+                    {!canControl && (
+                      <div
+                        className="absolute inset-0 flex flex-col items-center justify-center gap-1 rounded-2xl bg-black/55 backdrop-blur-[1px]"
+                        title={`RBAC: module:control required to control "${m.name}"`}
+                      >
+                        <Lock className="h-5 w-5 text-rose-300" />
+                        <span className="text-[10px] font-medium uppercase tracking-wide text-rose-200">
+                          Needs module:control
+                        </span>
+                      </div>
+                    )}
+                  </div>
                 </StaggerItem>
               ))}
             </AnimatePresence>
@@ -459,5 +584,113 @@ function CatalogList({
         </AnimatePresence>
       </div>
     </StaggerGroup>
-  );
-}
+    );
+    }
+
+    /// Boot Order panel — surfaces the topological startup sequence (UI mirror of
+    /// the Rust `topo_order`) and offers a sequential "Start all (ordered)" action.
+    /// Pure/presentational; all state comes from `Modules`.
+    interface BootOrderPanelProps {
+    orderedIds: string[];
+    moduleById: Map<string, ModuleInfo>;
+    canControl: boolean;
+    rbacChecking: boolean;
+    startingAll: boolean;
+    onStartAllOrdered: () => void;
+    }
+
+    function BootOrderPanel({
+    orderedIds,
+    moduleById,
+    canControl,
+    rbacChecking,
+    startingAll,
+    onStartAllOrdered,
+    }: BootOrderPanelProps) {
+    const [open, setOpen] = useState(true);
+    return (
+    <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 shadow-xl shadow-black/30 backdrop-blur-xl">
+    <div className="flex items-center justify-between gap-3">
+    <button
+      onClick={() => setOpen((o) => !o)}
+      className="flex items-center gap-2 text-left"
+    >
+      <Network className="h-4 w-4 text-[var(--accent)]" />
+      <span className="font-semibold text-neutral-50">Boot Order</span>
+      <span className="text-xs text-neutral-500">
+        {orderedIds.length} module{orderedIds.length === 1 ? "" : "s"} · dependency-ordered
+      </span>
+    </button>
+    <button
+      onClick={onStartAllOrdered}
+      disabled={!canControl || rbacChecking || startingAll || orderedIds.length === 0}
+      title={
+        !canControl
+          ? "RBAC: module:control required"
+          : rbacChecking
+            ? "Checking permissions…"
+            : "Start all modules in topological order"
+      }
+      className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-emerald-500 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      {startingAll ? (
+        <>
+          <ListOrdered className="h-3.5 w-3.5 animate-pulse" /> Starting…
+        </>
+      ) : !canControl ? (
+        <>
+          <Lock className="h-3.5 w-3.5" /> Start all (locked)
+        </>
+      ) : (
+        <>
+          <Play className="h-3.5 w-3.5" /> Start all (ordered)
+        </>
+      )}
+    </button>
+    </div>
+
+    {open && (
+    <ol className="mt-3 space-y-1.5">
+      {orderedIds.map((id, i) => {
+        const m = moduleById.get(id);
+        const deps = (m?.depends_on ?? []).filter((d) => moduleById.has(d));
+        return (
+          <li
+            key={id}
+            className="flex items-center gap-3 rounded-md border border-white/5 bg-white/[0.02] px-3 py-2"
+          >
+            <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[var(--accent)]/20 text-xs font-semibold text-[var(--accent)]">
+              {i + 1}
+            </span>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <span className="truncate font-medium text-neutral-100">{m?.name ?? id}</span>
+                <span className="shrink-0 text-[10px] text-neutral-500">{id}</span>
+                {m?.status === "active" && (
+                  <span className="flex items-center gap-1 text-[10px] text-emerald-300">
+                    <CheckCircle2 className="h-3 w-3" /> active
+                  </span>
+                )}
+              </div>
+              {deps.length > 0 && (
+                <div className="mt-1 flex flex-wrap items-center gap-1">
+                  <span className="text-[10px] text-neutral-500">needs:</span>
+                  {deps.map((d) => (
+                    <span
+                      key={d}
+                      className="rounded bg-sky-500/15 px-1.5 py-0.5 text-[10px] text-sky-300"
+                    >
+                      {moduleById.get(d)?.name ?? d}
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
+          </li>
+        );
+      })}
+    </ol>
+    )}
+    </div>
+    );
+    }

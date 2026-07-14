@@ -35,6 +35,12 @@ export interface LogEntry {
   fields: Record<string, string>;
 }
 
+export interface LogStats {
+  total: number;
+  errors: number;
+  warns: number;
+}
+
 export interface VersionInfo {
   app: string;
   db_migration: number;
@@ -103,6 +109,8 @@ export interface ModuleInfo {
   /** Per-module config schema from the manifest (read-only until a per-module
    * config-value store + setter IPC lands). Mirrors `ConfigField` in the SDK. */
   config_fields?: ConfigField[];
+  /** UI-only dependency graph for boot-order display; Rust topo_order is authoritative. */
+  depends_on?: string[];
 }
 
 /// Module manifest `config_fields[]` shape (SDK `ConfigField`).
@@ -188,6 +196,8 @@ export interface ModuleManifest {
   always_active?: boolean;
   mode?: "embedded" | "sidecar" | "standalone";
   signature?: ManifestSignature | null;
+  /** UI-only dependency graph for boot-order display; Rust topo_order is authoritative. */
+  depends_on?: string[];
 }
 
 export type FieldType =
@@ -545,8 +555,10 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
       } as unknown as T);
     case "model_save":
     case "model_ensure_table":
-    case "model_delete":
+    case "log_clear":
       return Promise.resolve(undefined as unknown as T);
+    case "log_stats":
+      return Promise.resolve({ total: 0, errors: 0, warns: 0 } as unknown as T);
     case "automation_rule_list":
     case "webhook_list":
     case "event_log":
@@ -583,6 +595,7 @@ export const ipc = {
   health: () => invoke<HealthStatus>("health"),
   logRecent: (n?: number) => invoke<LogEntry[]>("log_recent", { n }),
   logClear: () => invoke<void>("log_clear"),
+  logStats: () => invoke<LogStats>("log_stats"),
   logEvent: (level: string, target: string, message: string) =>
     invoke<void>("log_event", { level, target, message }),
   configGet: () => invoke<AppConfig>("config_get"),
