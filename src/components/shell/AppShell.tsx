@@ -25,6 +25,7 @@ import {
   Receipt,
   SlidersHorizontal,
   Palette,
+  Wrench,
 } from "lucide-react";
 import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
@@ -37,29 +38,29 @@ import { ipc } from "@/bindings/internal";
 import { useState, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 
-const nav: { to: string; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; end?: boolean; section: string }[] = [
+const nav: { to: string; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; end?: boolean; section: string; devOnly?: boolean }[] = [
   { to: "/", label: "nav.dashboard", icon: LayoutDashboard, end: true, section: "nav.section.workspace" },
-  { to: "/modules", label: "nav.modules", icon: Boxes, section: "nav.section.workspace" },
-  { to: "/catalog", label: "nav.catalog", icon: Store, section: "nav.section.workspace" },
-  { to: "/roles", label: "nav.roles", icon: ShieldCheck, section: "nav.section.workspace" },
-  { to: "/database", label: "nav.database", icon: Database, section: "nav.section.data" },
-  { to: "/crud", label: "nav.crud", icon: Table2, section: "nav.section.data" },
-  { to: "/config", label: "nav.config", icon: SlidersHorizontal, section: "nav.section.data" },
-  { to: "/models", label: "nav.models", icon: Layers, section: "nav.section.data" },
-  { to: "/automation", label: "nav.automation", icon: Zap, section: "nav.section.build" },
-  { to: "/blocks", label: "nav.blocks", icon: Blocks, section: "nav.section.build" },
+  { to: "/modules", label: "nav.modules", icon: Boxes, section: "nav.section.workspace", devOnly: true },
+  { to: "/catalog", label: "nav.catalog", icon: Store, section: "nav.section.workspace", devOnly: true },
+  { to: "/roles", label: "nav.roles", icon: ShieldCheck, section: "nav.section.workspace", devOnly: true },
+  { to: "/database", label: "nav.database", icon: Database, section: "nav.section.data", devOnly: true },
+  { to: "/crud", label: "nav.crud", icon: Table2, section: "nav.section.data", devOnly: true },
+  { to: "/config", label: "nav.config", icon: SlidersHorizontal, section: "nav.section.data", devOnly: true },
+  { to: "/models", label: "nav.models", icon: Layers, section: "nav.section.data", devOnly: true },
+  { to: "/automation", label: "nav.automation", icon: Zap, section: "nav.section.build", devOnly: true },
+  { to: "/blocks", label: "nav.blocks", icon: Blocks, section: "nav.section.build", devOnly: true },
   { to: "/contacts", label: "nav.contacts", icon: Users, section: "nav.section.modules" },
   { to: "/tasks", label: "nav.tasks", icon: CheckSquare, section: "nav.section.modules" },
   { to: "/displays", label: "nav.displays", icon: Monitor, section: "nav.section.modules" },
   { to: "/playlists", label: "nav.playlists", icon: ListMusic, section: "nav.section.modules" },
   { to: "/invoices", label: "nav.invoices", icon: Receipt, section: "nav.section.modules" },
-  { to: "/logs", label: "nav.logs", icon: ScrollText, section: "nav.section.system" },
+  { to: "/logs", label: "nav.logs", icon: ScrollText, section: "nav.section.system", devOnly: true },
   { to: "/settings", label: "nav.settings", icon: Cog, section: "nav.section.system" },
-  { to: "/theming", label: "nav.theming", icon: Palette, section: "nav.section.system" },
+  { to: "/theming", label: "nav.theming", icon: Palette, section: "nav.section.system", devOnly: true },
 ];
 
 export function AppShell() {
-  const { dark, sidebarCollapsed, toggleDark, toggleSidebar, firstRun, dismissFirstRun } = useUi();
+  const { dark, sidebarCollapsed, toggleDark, toggleSidebar, firstRun, dismissFirstRun, devMode, toggleDevMode } = useUi();
   const { logout } = useAuth();
   const health = useHealth();
   const { data: modules, refetch } = useModules();
@@ -91,7 +92,8 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const activeNav = nav.find((n) =>
+  const visibleNav = devMode ? nav : nav.filter((n) => !n.devOnly);
+  const activeNav = visibleNav.find((n) =>
     n.end ? location.pathname === n.to : location.pathname.startsWith(n.to),
   );
 
@@ -138,8 +140,8 @@ export function AppShell() {
           )}
         </div>
         <nav aria-label="Primary" className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
-          {nav.map((n, i) => {
-            const prev = nav[i - 1];
+          {visibleNav.map((n, i) => {
+            const prev = visibleNav[i - 1];
             const showHeader = !prev || prev.section !== n.section;
             return (
               <div key={n.to}>
@@ -247,6 +249,35 @@ export function AppShell() {
                   </div>
                 </>
               )}
+            </div>
+
+            {/* Builder mode toggle — reveals/hides the builder surfaces
+                (Modules, Catalog, Config, Theming, Crud, …). When OFF,
+                end-users see only the finished app (Dashboard + modules). */}
+            <div className="flex items-center gap-2 pl-3">
+              <button
+                onClick={toggleDevMode}
+                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  devMode
+                    ? "bg-[var(--accent-soft)] text-[var(--text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                }`}
+                aria-pressed={devMode}
+                aria-label={devMode ? t("action.builderOn") : t("action.builderOff")}
+                title={devMode ? t("action.builderOn") : t("action.builderOff")}
+              >
+                <Wrench size={15} />
+                {!sidebarCollapsed && (
+                  <span className="flex items-center gap-1.5">
+                    {t("action.builder")}
+                    {devMode && (
+                      <span className="rounded-full bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                        ON
+                      </span>
+                    )}
+                  </span>
+                )}
+              </button>
             </div>
 
             {/* Knowledge + Account */}

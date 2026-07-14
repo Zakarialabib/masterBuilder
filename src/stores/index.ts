@@ -23,9 +23,11 @@ interface UiState {
   dark: boolean;
   sidebarCollapsed: boolean;
   firstRun: boolean;
+  devMode: boolean;
   toggleDark: () => void;
   toggleSidebar: () => void;
   dismissFirstRun: () => void;
+  toggleDevMode: () => void;
 }
 
 export const useUi = create<UiState>()(
@@ -34,6 +36,7 @@ export const useUi = create<UiState>()(
       dark: true,
       sidebarCollapsed: false,
       firstRun: true,
+      devMode: true,
       toggleDark: () =>
         set((s) => {
           const dark = !s.dark;
@@ -42,6 +45,7 @@ export const useUi = create<UiState>()(
         }),
       toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
       dismissFirstRun: () => set({ firstRun: false }),
+      toggleDevMode: () => set((s) => ({ devMode: !s.devMode })),
     }),
     { name: "master-ui" }
   )
