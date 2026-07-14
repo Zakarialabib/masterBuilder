@@ -260,7 +260,10 @@ pub fn run() {
             ipc::db_drop_table,
             ipc::db_select,
             ipc::db_query,
-            ipc::db_insert,
+            ipc::db_import_file,
+            // Phase H: block persistence
+            ipc::block_save,
+            ipc::block_list,
             ipc::db_update,
             ipc::db_delete,
             ipc::db_add_index,

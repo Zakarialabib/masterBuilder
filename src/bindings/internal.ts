@@ -74,6 +74,18 @@ export interface UserSummary {
   role: string;
 }
 
+/** A persisted block (Phase H storage for the block editor). */
+export interface BlockRecord {
+  id: string;
+  block_type: string;
+  title?: string | null;
+  content?: string | null;
+  meta?: string | null;
+  page_id?: string | null;
+  position: number;
+  updated_at: string;
+}
+
 export interface ProxyContentResult {
   content_type: string;
   body: string;
@@ -522,6 +534,32 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
     case "db_update":
     case "db_delete":
       return Promise.resolve(0 as unknown as T);
+    case "block_save": {
+      const a = args as { id?: string; block_type?: string; title?: string | null; content?: string | null; meta?: string | null; page_id?: string | null; position?: number };
+      return Promise.resolve({
+        id: a.id ?? "block-1",
+        block_type: a.block_type ?? "text",
+        title: a.title ?? null,
+        content: a.content ?? null,
+        meta: a.meta ?? null,
+        page_id: a.page_id ?? null,
+        position: a.position ?? 0,
+        updated_at: new Date().toISOString(),
+      } as unknown as T);
+    }
+    case "block_list":
+      return Promise.resolve([
+        {
+          id: "block-1",
+          block_type: "text",
+          title: "Welcome block",
+          content: "Edit me in the block editor.",
+          meta: null,
+          page_id: null,
+          position: 0,
+          updated_at: new Date().toISOString(),
+        },
+      ] as unknown as T);
     case "auth_login":
       return Promise.resolve({
         id: "mock-session",
@@ -733,6 +771,27 @@ export const ipc = {
     invoke<number>("db_update", { table, id, values }),
   dbDelete: (table: string, id: number) =>
     invoke<number>("db_delete", { table, id }),
+  // Phase H (block editor storage)
+  blockSave: (
+    id: string,
+    blockType: string,
+    title?: string | null,
+    content?: string | null,
+    meta?: string | null,
+    pageId?: string | null,
+    position?: number,
+  ) =>
+    invoke<BlockRecord>("block_save", {
+      id,
+      block_type: blockType,
+      title,
+      content,
+      meta,
+      page_id: pageId,
+      position,
+    }),
+  blockList: (pageId?: string | null) =>
+    invoke<BlockRecord[]>("block_list", { page_id: pageId }),
   // schema evolution (phase H)
   dbAddIndex: (table: string, name: string, columns: string[], unique?: boolean) =>
     invoke<void>("db_add_index", { table, name, columns, unique }),

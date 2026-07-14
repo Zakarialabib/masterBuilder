@@ -622,6 +622,6 @@ architectural rewrite so L starts from green.
   5. **E — Full remote registry.** ✅ `catalog_registry_fetch` (versioned index) + `catalog_install_remote`; `CatalogEntry.manifest_url`/version surfaced; Catalog "Remote registry" panel (fetch index + install by manifest_url). (`7f45ddb`)
   6. **F — Sidecar transport.** ✅ Host already spawns `master-module-<id>` by `mode`; added reference binary `crates/sidecar-example` (JSON-lines protocol, builds + smoke-tested) + `sidecar_demo.json` manifest + `ModuleDetail.mode`/badge. (`22cafbd`)
   7. **G — Mobile app (honest scope).** ✅ Responsive mobile bottom tab bar (<md) + `pb` content padding; installable PWA (`public/manifest.webmanifest` + `sw.js` + `icon.png` + theme-color + SW registration in `main.tsx`). Native `tauri android`/`ios` build path documented as the boundary (SDKs absent here). (this chunk)
-  8. **H — Block editor.** User owns `BlockEditor.tsx` (in-progress); NOT swept. Build block *persistence* (`blocks` table + `block_save/list` IPC + a separate `Blocks.tsx` route) so his editor has storage; do not edit his file. (next)
+  8. **H — Block editor.** ✅ Block *persistence* layer built (user-owned `BlockEditor.tsx` left untouched): `blocks` table (0002_blocks.sql migration), `block_save`/`block_list` IPC (data:write/data:read), `BlockRecord` type + bindings + browserMock, and a separate `Blocks.tsx` route (list + save). His editor can call the same IPC to persist composition. (this chunk)
 - **Reference discipline:** Simple-Signage/smeMaster are READ-ONLY (patterns only). No porting.
-- **Status:** A–G shipped + verified on `dev`; H in progress.
+- **Status:** A–H shipped + verified on `dev`. Loop complete.

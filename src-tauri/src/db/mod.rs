@@ -49,6 +49,7 @@ fn apply_pragmas(c: &mut Connection) -> Result<(), rusqlite::Error> {
 /// build never depends on CWD-relative `.sql` files.
 pub const BUNDLED_MIGRATIONS: &[&str] = &[
     include_str!("migrations/0001_init.sql"),
+    include_str!("migrations/0002_blocks.sql"),
 ];
 
 /// Minimal migration runner. Applies either a directory of `*.sql` (dev) or

@@ -804,6 +804,102 @@ pub async fn db_import_file(
     crate::db::import_file(&mut conn, &req)
 }
 
+// ---- Phase H: block persistence (storage for the user-owned BlockEditor) ----
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BlockRecord {
+    pub id: String,
+    pub block_type: String,
+    pub title: Option<String>,
+    pub content: Option<String>,
+    pub meta: Option<String>,
+    pub page_id: Option<String>,
+    pub position: i64,
+    pub updated_at: String,
+}
+
+#[tauri::command]
+pub async fn block_save(
+    id: String,
+    block_type: String,
+    title: Option<String>,
+    content: Option<String>,
+    meta: Option<String>,
+    page_id: Option<String>,
+    position: Option<i64>,
+    state: tauri::State<'_, AppState>,
+) -> Result<BlockRecord, AppError> {
+    require_feature(&state, &current_actor(&state), "data:write")?;
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let now = chrono::Utc::now().to_rfc3339();
+    let pos = position.unwrap_or(0);
+    conn.execute(
+        "INSERT INTO blocks (id, type, title, content, meta, page_id, position, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)
+         ON CONFLICT(id) DO UPDATE SET
+           type = ?2, title = ?3, content = ?4, meta = ?5, page_id = ?6,
+           position = ?7, updated_at = ?8",
+        rusqlite::params![id, block_type, title, content, meta, page_id, pos, now],
+    )
+    .map_err(|e| AppError::Database(e.to_string()))?;
+    Ok(BlockRecord {
+        id,
+        block_type,
+        title,
+        content,
+        meta,
+        page_id,
+        position: pos,
+        updated_at: now,
+    })
+}
+
+#[tauri::command]
+pub async fn block_list(
+    page_id: Option<String>,
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<BlockRecord>, AppError> {
+    require_feature(&state, &current_actor(&state), "data:read")?;
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let mut stmt = if let Some(pid) = &page_id {
+        conn.prepare(
+            "SELECT id, type, title, content, meta, page_id, position, updated_at \
+             FROM blocks WHERE page_id = ?1 ORDER BY position, updated_at",
+        )
+        .map_err(|e| AppError::Database(e.to_string()))?
+    } else {
+        conn.prepare(
+            "SELECT id, type, title, content, meta, page_id, position, updated_at \
+             FROM blocks ORDER BY page_id, position, updated_at",
+        )
+        .map_err(|e| AppError::Database(e.to_string()))?
+    };
+    let params: Vec<&dyn rusqlite::ToSql> = if page_id.is_some() {
+        vec![&page_id]
+    } else {
+        vec![]
+    };
+    let rows = stmt
+        .query_map(rusqlite::params_from_iter(params.iter().copied()), |r| {
+            Ok(BlockRecord {
+                id: r.get(0)?,
+                block_type: r.get(1)?,
+                title: r.get(2)?,
+                content: r.get(3)?,
+                meta: r.get(4)?,
+                page_id: r.get(5)?,
+                position: r.get(6)?,
+                updated_at: r.get(7)?,
+            })
+        })
+        .map_err(|e| AppError::Database(e.to_string()))?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| AppError::Database(e.to_string()))?);
+    }
+    Ok(out)
+}
+
 /// V1 (migrations & file import) — import request.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DbImportRequest {
