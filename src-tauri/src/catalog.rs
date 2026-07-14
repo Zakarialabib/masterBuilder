@@ -22,6 +22,20 @@ pub struct CatalogEntry {
     pub classification: master_modules::ModuleClassification,
     /// Whether this module is already installed (present in module-manifests/).
     pub installed: bool,
+    /// What the module provides (surfaced in the catalog UI so users can see
+    /// value before installing). Lightweight string summaries.
+    pub tables: Vec<String>,
+    pub events: Vec<String>,
+    pub capabilities: Vec<String>,
+    pub config_keys: Vec<String>,
+}
+
+fn cap_id(c: &master_modules::module::Capability) -> String {
+    // Capability serializes as snake_case (e.g. "schema_provision"); trim quotes.
+    serde_json::to_string(c)
+        .ok()
+        .map(|s| s.trim_matches('"').to_string())
+        .unwrap_or_else(|| format!("{c:?}").to_lowercase())
 }
 
 /// Resolve the catalog directory (a local stand-in for a remote registry).
@@ -47,6 +61,10 @@ fn manifest_to_entry(manifest: &ModuleManifest, installed: bool) -> CatalogEntry
         description: manifest.description.clone(),
         classification: manifest.classification,
         installed,
+        tables: manifest.tables.iter().map(|t| t.name.clone()).collect(),
+        events: manifest.events.iter().map(|e| e.name.clone()).collect(),
+        capabilities: manifest.capabilities.iter().map(cap_id).collect(),
+        config_keys: manifest.config_fields.iter().map(|c| c.key.clone()).collect(),
     }
 }
 

@@ -1,0 +1,25 @@
+{
+  "id": "demo_tasks",
+  "name": "Demo Tasks",
+  "description": "Catalog demo: a lightweight task list module. Declares a 'tasks' table, a 'task.created' event, and a refresh-interval config field so the marketplace can show what a module provides before install.",
+  "manifest_version": 1,
+  "version": "0.1.0",
+  "classification": "optional",
+  "feature_flags": [],
+  "tool_types": ["demo"],
+  "dependencies": [
+    { "module": "db", "reason": "Persists tasks", "required": true }
+  ],
+  "tables": [
+    { "name": "tasks", "description": "User tasks", "shared": false }
+  ],
+  "events": [
+    { "name": "task.created", "description": "A task was created", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "refresh_interval", "label": "Refresh interval (s)", "type": "number", "required": false, "default": 15 },
+    { "key": "default_priority", "label": "Default priority", "type": "select", "required": false, "default": "normal" }
+  ],
+  "capabilities": ["db_read", "db_write", "emit"],
+  "always_active": false
+}

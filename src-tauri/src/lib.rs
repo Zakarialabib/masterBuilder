@@ -18,6 +18,7 @@ pub mod modules;
 pub mod models;
 pub mod network;
 pub mod queue;
+pub mod rbac;
 pub mod windows;
 
 use app_state::AppState;
@@ -25,6 +26,7 @@ use automation::AutomationEngine;
 use logging::LogRingBuffer;
 use models::ModelRegistry;
 use modules::ModuleRegistry;
+use rbac::RbacEngine;
 use std::sync::Arc;
 use tauri::Manager;
 use tracing_subscriber::prelude::*;
@@ -103,6 +105,7 @@ pub fn run() {
             let queue = Arc::new(queue::QueueService::new());
             let windows = Arc::new(windows::WindowManager::new(handle.clone()));
             let licensing = Arc::new(licensing::EntitlementEngine::new(db.clone()));
+            let rbac = Arc::new(rbac::RbacEngine::new(db.clone()));
 
             // Modules (registry + trait-based module scan). Needs config +
             // licensing for the host capability transport.
@@ -153,6 +156,7 @@ pub fn run() {
                 queue,
                 windows,
                 licensing,
+                rbac,
             });
 
             tracing::info!("Master core started");
@@ -237,6 +241,14 @@ pub fn run() {
             ipc::license_status,
             ipc::license_activate,
             ipc::entitlement_check,
+            // RBAC (phase T, first slice)
+            ipc::rbac_list_roles,
+            ipc::rbac_create_role,
+            ipc::rbac_grant_entitlement,
+            ipc::rbac_revoke_entitlement,
+            ipc::rbac_assign_role,
+            ipc::rbac_unassign_role,
+            ipc::rbac_check,
         ])
         .run(tauri::generate_context!())
         .expect("error while running master");

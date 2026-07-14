@@ -646,3 +646,66 @@ pub async fn entitlement_check(
 ) -> Result<bool, AppError> {
     Ok(state.licensing.check(&feature))
 }
+
+// ---- RBAC (phase T, first slice) ----
+
+#[tauri::command]
+pub async fn rbac_list_roles(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<crate::rbac::Role>, AppError> {
+    state.rbac.list_roles()
+}
+
+#[tauri::command]
+pub async fn rbac_create_role(
+    id: String,
+    name: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<crate::rbac::Role, AppError> {
+    state.rbac.create_role(&id, &name)
+}
+
+#[tauri::command]
+pub async fn rbac_grant_entitlement(
+    role_id: String,
+    feature: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<crate::rbac::Role, AppError> {
+    state.rbac.grant_entitlement(&role_id, &feature)
+}
+
+#[tauri::command]
+pub async fn rbac_revoke_entitlement(
+    role_id: String,
+    feature: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<crate::rbac::Role, AppError> {
+    state.rbac.revoke_entitlement(&role_id, &feature)
+}
+
+#[tauri::command]
+pub async fn rbac_assign_role(
+    actor_id: String,
+    role_id: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.rbac.assign_role(&actor_id, &role_id)
+}
+
+#[tauri::command]
+pub async fn rbac_unassign_role(
+    actor_id: String,
+    role_id: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.rbac.unassign_role(&actor_id, &role_id)
+}
+
+#[tauri::command]
+pub async fn rbac_check(
+    actor_id: String,
+    feature: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<bool, AppError> {
+    state.rbac.check(&actor_id, &feature)
+}

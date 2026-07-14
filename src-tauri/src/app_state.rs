@@ -10,6 +10,7 @@ use crate::models::ModelRegistry;
 use crate::modules::ModuleRegistry;
 use crate::network::NetworkService;
 use crate::queue::QueueService;
+use crate::rbac::RbacEngine;
 use crate::windows::WindowManager;
 use std::sync::Arc;
 
@@ -26,4 +27,5 @@ pub struct AppState {
     pub queue: Arc<QueueService>,
     pub windows: Arc<WindowManager>,
     pub licensing: Arc<EntitlementEngine>,
+    pub rbac: Arc<RbacEngine>,
 }

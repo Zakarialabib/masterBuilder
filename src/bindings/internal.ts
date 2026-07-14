@@ -124,6 +124,18 @@ export interface CatalogEntry {
   description: string;
   classification: ModuleClassification;
   installed: boolean;
+  /** What the module provides (surfaced before install). */
+  tables: string[];
+  events: string[];
+  capabilities: string[];
+  config_keys: string[];
+}
+
+/// RBAC (phase T, first slice): a named set of entitlements.
+export interface Role {
+  id: string;
+  name: string;
+  entitlements: string[];
 }
 
 export type Capability =
@@ -337,6 +349,10 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
           description: "Browser-mock catalog entry.",
           classification: "optional",
           installed: false,
+          tables: ["widgets"],
+          events: [],
+          capabilities: ["db_read", "db_write"],
+          config_keys: ["refresh_interval"],
         },
       ] as unknown as T);
     case "catalog_install":
@@ -437,6 +453,26 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
         active: true,
       } as unknown as T);
     case "entitlement_check":
+      return Promise.resolve(false as unknown as T);
+    // RBAC (phase T, first slice) — browser mocks
+    case "rbac_list_roles":
+      return Promise.resolve([] as unknown as T);
+    case "rbac_create_role":
+      return Promise.resolve({
+        id: (a.id as string) ?? "role",
+        name: (a.name as string) ?? "Role",
+        entitlements: [],
+      } as unknown as T);
+    case "rbac_grant_entitlement":
+    case "rbac_revoke_entitlement":
+      return Promise.resolve({
+        id: (a.role_id as string) ?? "role",
+        name: "Role",
+        entitlements: [],
+      } as unknown as T);
+    case "rbac_assign_role":
+    case "rbac_unassign_role":
+    case "rbac_check":
       return Promise.resolve(false as unknown as T);
     case "model_list":
       return Promise.resolve([] as unknown as T);
@@ -581,6 +617,20 @@ export const ipc = {
   // licensing
   licenseStatus: () => invoke<LicenseStatus>("license_status"),
   licenseActivate: (key: string) => invoke<LicenseStatus>("license_activate", { key }),
+  // RBAC (phase T, first slice)
+  rbacListRoles: () => invoke<Role[]>("rbac_list_roles"),
+  rbacCreateRole: (id: string, name: string) =>
+    invoke<Role>("rbac_create_role", { id, name }),
+  rbacGrantEntitlement: (roleId: string, feature: string) =>
+    invoke<Role>("rbac_grant_entitlement", { role_id: roleId, feature }),
+  rbacRevokeEntitlement: (roleId: string, feature: string) =>
+    invoke<Role>("rbac_revoke_entitlement", { role_id: roleId, feature }),
+  rbacAssignRole: (actorId: string, roleId: string) =>
+    invoke<void>("rbac_assign_role", { actor_id: actorId, role_id: roleId }),
+  rbacUnassignRole: (actorId: string, roleId: string) =>
+    invoke<void>("rbac_unassign_role", { actor_id: actorId, role_id: roleId }),
+  rbacCheck: (actorId: string, feature: string) =>
+    invoke<boolean>("rbac_check", { actor_id: actorId, feature }),
 };
 
 export const isTauri = hasTauri;

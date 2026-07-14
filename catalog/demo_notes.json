@@ -1,0 +1,23 @@
+{
+  "id": "demo_notes",
+  "name": "Demo Notes",
+  "description": "Catalog demo: a notes module with a 'notes' table and a 'secret' config field (API key) to show how the config schema surfaces (read-only today) in the App config panel and the catalog.",
+  "manifest_version": 1,
+  "version": "0.1.0",
+  "classification": "optional",
+  "feature_flags": [],
+  "tool_types": ["demo"],
+  "dependencies": [
+    { "module": "db", "reason": "Persists notes", "required": true }
+  ],
+  "tables": [
+    { "name": "notes", "description": "User notes", "shared": false }
+  ],
+  "events": [],
+  "config_fields": [
+    { "key": "api_key", "label": "Sync API key", "type": "secret", "required": false, "secret": true, "hint": "Optional key for syncing notes to a remote vault" },
+    { "key": "markdown", "label": "Enable markdown", "type": "boolean", "required": false, "default": true }
+  ],
+  "capabilities": ["db_read", "db_write"],
+  "always_active": false
+}
