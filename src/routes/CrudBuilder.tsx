@@ -111,13 +111,24 @@ export function CrudBuilder() {
   const [filterVal, setFilterVal] = useState("");
   const [orderBy, setOrderBy] = useState("");
   const [desc, setDesc] = useState(false);
+  const [pageSize, setPageSize] = useState(50);
+  const [page, setPage] = useState(0);
   const navigate = useNavigate();
+
+  const offset = page * pageSize;
+  const limit = pageSize;
 
   const info = useTable(selected);
   const filters = filterCol && filterVal
     ? [{ column: filterCol, op: "like", value: `%${filterVal}%` }]
     : undefined;
-  const rows = useQueryRows(selected, { filters, order_by: orderBy || undefined, desc });
+  const rows = useQueryRows(selected, {
+    filters,
+    order_by: orderBy || undefined,
+    desc,
+    limit,
+    offset,
+  });
   const del = useDeleteRow();
 
   const columns = useMemo(
@@ -149,6 +160,7 @@ export function CrudBuilder() {
                   setSelected(t);
                   setEditing(null);
                   setAdding(false);
+                  setPage(0);
                 }}
                 className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm transition-colors ${
                   selected === t
@@ -200,7 +212,10 @@ export function CrudBuilder() {
               <Filter className="h-3.5 w-3.5 opacity-50" />
               <select
                 value={filterCol}
-                onChange={(e) => setFilterCol(e.target.value)}
+                onChange={(e) => {
+                  setFilterCol(e.target.value);
+                  setPage(0);
+                }}
                 className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
               >
                 <option value="">— filter column —</option>
@@ -210,14 +225,20 @@ export function CrudBuilder() {
               </select>
               <input
                 value={filterVal}
-                onChange={(e) => setFilterVal(e.target.value)}
+                onChange={(e) => {
+                  setFilterVal(e.target.value);
+                  setPage(0);
+                }}
                 placeholder="contains…"
                 className="w-32 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
               />
               <ArrowUpDown className="ml-2 h-3.5 w-3.5 opacity-50" />
               <select
                 value={orderBy}
-                onChange={(e) => setOrderBy(e.target.value)}
+                onChange={(e) => {
+                  setOrderBy(e.target.value);
+                  setPage(0);
+                }}
                 className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
               >
                 <option value="">— order by —</option>
@@ -227,7 +248,10 @@ export function CrudBuilder() {
               </select>
               <button
                 disabled={!orderBy}
-                onClick={() => setDesc((d) => !d)}
+                onClick={() => {
+                  setDesc((d) => !d);
+                  setPage(0);
+                }}
                 className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:border-neutral-500 disabled:opacity-40"
               >
                 {desc ? "↓ desc" : "↑ asc"}
@@ -299,6 +323,46 @@ export function CrudBuilder() {
                   )}
                 </tbody>
               </table>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs">
+              <div className="flex items-center gap-2">
+                <button
+                  disabled={page === 0}
+                  onClick={() => setPage((p) => Math.max(0, p - 1))}
+                  className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  ← Prev
+                </button>
+                <button
+                  disabled={(rows.data?.rows.length ?? 0) < pageSize}
+                  onClick={() => setPage((p) => p + 1)}
+                  className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next →
+                </button>
+              </div>
+
+              <span className="text-[var(--text-muted)]">
+                Page {page + 1} · showing {rows.data?.rows.length ?? 0} of{" "}
+                {(rows.data?.rows.length ?? 0) >= limit ? "many" : (rows.data?.rows.length ?? 0)}
+              </span>
+
+              <label className="flex items-center gap-1 text-[var(--text-muted)]">
+                rows
+                <select
+                  value={pageSize}
+                  onChange={(e) => {
+                    setPageSize(Number(e.target.value));
+                    setPage(0);
+                  }}
+                  className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+                >
+                  {[10, 25, 50, 100].map((s) => (
+                    <option key={s} value={s}>{s}</option>
+                  ))}
+                </select>
+              </label>
             </div>
           </div>
           )}

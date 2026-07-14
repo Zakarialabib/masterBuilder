@@ -24,10 +24,16 @@ export function useRows(name: string | null, limit = 50, offset = 0) {
   });
 }
 
-/// Structured, injection-safe read with filters + ordering (phase M).
+/// Structured, injection-safe read with filters + ordering + pagination (phase M + V2).
 export function useQueryRows(
   name: string | null,
-  opts: { filters?: { column: string; op: string; value: unknown }[]; order_by?: string; desc?: boolean } = {}
+  opts: {
+    filters?: { column: string; op: string; value: unknown }[];
+    order_by?: string;
+    desc?: boolean;
+    limit?: number;
+    offset?: number;
+  } = {}
 ) {
   return useQuery({
     queryKey: ["db", "query", name, JSON.stringify(opts)],
@@ -37,6 +43,8 @@ export function useQueryRows(
         filters: opts.filters,
         order_by: opts.order_by,
         desc: opts.desc,
+        limit: opts.limit,
+        offset: opts.offset,
       }),
     enabled: Boolean(name),
   });

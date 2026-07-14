@@ -1,14 +1,13 @@
 import { useConfig } from "@/hooks";
-import { useUi } from "@/stores";
 import { useLicense, useActivateLicense } from "@/hooks/useLicense";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
-import { Sun, Moon, Flag, KeyRound, Sparkles, Palette } from "lucide-react";
+import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
+import { AppConfigPanel } from "@/components/settings/AppConfigPanel";
+import { Palette, KeyRound, Sparkles } from "lucide-react";
 
 export function Settings() {
-  const { query, setFlag } = useConfig();
-  const { dark, toggleDark } = useUi();
-  const flags = query.data?.feature_flags ?? {};
+  const { query } = useConfig();
   const suite = query.data?.active_suite ?? "—";
 
   return (
@@ -24,60 +23,17 @@ export function Settings() {
         }
       />
 
-      {/* Appearance */}
+      {/* V3 — Appearance & theme (live controls via ThemeSwitcher) */}
       <Card padding="md">
         <div className="mb-3 flex items-center gap-2">
-          <Sun className="h-4 w-4 text-amber-300" />
-          <h2 className="text-sm font-semibold text-[var(--text)]">Appearance</h2>
+          <Palette className="h-4 w-4 text-amber-300" />
+          <h2 className="text-sm font-semibold text-[var(--text)]">Appearance &amp; theme</h2>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={toggleDark}
-            className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm hover:bg-[var(--surface-2)]"
-          >
-            {dark ? <Moon className="h-4 w-4" /> : <Sun className="h-4 w-4" />}
-            {dark ? "Switch to light" : "Switch to dark"}
-          </button>
-          <span className="text-xs text-[var(--text-muted)]">
-            Use the theme picker in the top bar for accent + glass.
-          </span>
-        </div>
+        <ThemeSwitcher />
       </Card>
 
-      {/* Feature flags */}
-      <Card padding="md">
-        <div className="mb-3 flex items-center gap-2">
-          <Flag className="h-4 w-4 text-sky-400" />
-          <h2 className="text-sm font-semibold text-[var(--text)]">Feature flags</h2>
-          <span className="ml-auto text-xs text-[var(--text-muted)]">
-            {Object.keys(flags).length} configured
-          </span>
-        </div>
-        <p className="mb-3 text-sm text-[var(--text-muted)]">
-          Tool toggles that activate optional modules (mirrors sibling <code className="rounded bg-[var(--bg)] px-1">FEATURE_FLAGS</code>).
-        </p>
-        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">
-          {Object.keys(flags).length === 0 && (
-            <div className="col-span-full rounded-lg border border-dashed border-[var(--border)] bg-[var(--bg)] p-4 text-center text-sm text-[var(--text-muted)]">
-              No flags configured.
-            </div>
-          )}
-          {Object.entries(flags).map(([k, v]) => (
-            <label
-              key={k}
-              className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] p-2 text-sm"
-            >
-              <input
-                type="checkbox"
-                checked={v}
-                onChange={(e) => setFlag.mutate({ key: k, value: e.target.checked })}
-                className="h-4 w-4"
-              />
-              <span className="truncate text-[var(--text)]">{k}</span>
-            </label>
-          ))}
-        </div>
-      </Card>
+      {/* V4 — structured App configuration surface */}
+      <AppConfigPanel />
 
       <LicensePanel />
     </div>
