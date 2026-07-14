@@ -238,6 +238,14 @@ export function SetupWizard({ modules, onClose, onActivate }: WizardProps) {
 
 /* ---------- step components ---------- */
 
+/** Render a ConfigField default value as a short, readable string. */
+function formatDefault(value: unknown): string {
+  if (typeof value === "boolean") return value ? "true" : "false";
+  if (value === null || value === undefined) return "—";
+  if (typeof value === "object") return JSON.stringify(value);
+  return String(value);
+}
+
 function WelcomeStep({ onNext }: { onNext: () => void }) {
   const steps = [
     { icon: Layers, label: "Pick a suite", note: "CRM, Signage, or blank" },
@@ -487,13 +495,80 @@ function ConfigureStep({
                   </div>
                 </div>
               </div>
-              <p className="mt-2 flex items-start gap-2 rounded-lg bg-amber-500/10 px-2.5 py-2 text-xs leading-relaxed text-amber-200/90">
-                <Cpu className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Module configuration will be available after activation — the
-                  config schema is not yet exposed by the runtime.
-                </span>
-              </p>
+              {m.config_fields?.length === 0 ? (
+                <p className="mt-2 text-xs text-neutral-500">
+                  No configurable options.
+                </p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  <div className="text-[10px] uppercase tracking-wide text-neutral-500">
+                    Config schema (read-only)
+                  </div>
+                  {m.config_fields?.map((f) => {
+                    const def =
+                      typeof f.default === "boolean"
+                        ? undefined
+                        : (f.default as string | number | undefined);
+                    return (
+                      <div
+                        key={f.key}
+                        className="rounded-lg border border-white/10 bg-white/[0.02] p-2.5"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 text-sm text-neutral-100">
+                              <span className="truncate font-medium">
+                                {f.label}
+                              </span>
+                              {f.required && (
+                                <span className="text-[10px] uppercase tracking-wide text-rose-400">
+                                  required
+                                </span>
+                              )}
+                            </div>
+                            <div className="truncate text-xs text-neutral-500">
+                              {f.key}
+                              {typeof f.default !== "undefined" && (
+                                <span className="ml-1 text-neutral-600">
+                                  · default: {formatDefault(f.default)}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded bg-violet-500/15 px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-violet-300">
+                            {f.type}
+                            {f.secret ? " · secret" : ""}
+                          </span>
+                        </div>
+                        {f.type === "boolean" ? (
+                          <input
+                            type="checkbox"
+                            disabled
+                            readOnly
+                            checked={Boolean(f.default)}
+                            className="mt-2 h-4 w-4 cursor-not-allowed accent-violet-500 opacity-70"
+                          />
+                        ) : (
+                          <input
+                            type={
+                              f.type === "secret"
+                                ? "password"
+                                : f.type === "number"
+                                  ? "number"
+                                  : "text"
+                            }
+                            disabled
+                            readOnly
+                            placeholder={f.hint ?? ""}
+                            defaultValue={def ?? ""}
+                            className="mt-2 w-full cursor-not-allowed rounded-md border border-white/10 bg-neutral-900/60 px-2 py-1.5 text-xs text-neutral-300 opacity-70"
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           ))}
         </div>
