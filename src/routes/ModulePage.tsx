@@ -13,11 +13,26 @@ import {
   Settings,
   Workflow,
   Layers,
+  Lock,
+  Copy,
+  ChevronDown,
+  ChevronRight,
+  Library,
+  Rocket,
+  FileCode2,
 } from "lucide-react";
 import { ipc } from "@/bindings/internal";
-import type { ModuleDetail, ConfigField, ModuleClassification } from "@/bindings/internal";
+import type {
+  ModuleDetail,
+  ConfigField,
+  ModuleClassification,
+  ModuleManifest,
+  Capability,
+  AppError,
+} from "@/bindings/internal";
 import { useModules } from "@/hooks";
 import { notify } from "@/stores/notifications";
+import { useSession } from "@/stores";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -99,6 +114,147 @@ function toPersistString(f: ConfigField, value: string): string {
 /// fields in manifests but not yet in the typed binding — read defensively).
 function fieldOptions(f: ConfigField): string[] | undefined {
   return (f as unknown as { options?: string[] }).options;
+}
+
+/// Curated, READ-ONLY catalog of reusable component blueprints discovered in
+/// the sibling repos (Simple-Signage, smeMaster). These are reference cards so
+/// a module author can see proven UI patterns to compose into a manifest — the
+/// source is NEVER imported or copied into `master`. Paths are relative to each
+/// sibling repo root and are enumerated (not bundled) for inspiration only.
+interface ComponentBlueprint {
+  name: string;
+  repo: "Simple-Signage" | "smeMaster";
+  path: string;
+  purpose: string;
+}
+
+const COMPONENT_BLUEPRINTS: ComponentBlueprint[] = [
+  {
+    name: "AnalyticsDashboard",
+    repo: "Simple-Signage",
+    path: "src/components/analytics/AnalyticsDashboard.tsx",
+    purpose: "Composite metrics dashboard with chart tiles and time ranges.",
+  },
+  {
+    name: "CameraGrid",
+    repo: "Simple-Signage",
+    path: "src/components/cctv/CameraGrid.tsx",
+    purpose: "Responsive tiled media grid with live previews and status overlays.",
+  },
+  {
+    name: "ChannelPlayer",
+    repo: "Simple-Signage",
+    path: "src/components/channels/ChannelPlayer.tsx",
+    purpose: "Playlist/loop playback surface with scheduling hooks.",
+  },
+  {
+    name: "SettingsCard",
+    repo: "Simple-Signage",
+    path: "src/components/common/SettingsCard.tsx",
+    purpose: "Grouped settings row with title, description and inline control.",
+  },
+  {
+    name: "DataList",
+    repo: "Simple-Signage",
+    path: "src/components/common/DataList.tsx",
+    purpose: "Virtualized list/table primitive with selection and actions.",
+  },
+  {
+    name: "ResizablePanel",
+    repo: "Simple-Signage",
+    path: "src/components/common/ResizablePanel.tsx",
+    purpose: "Draggable split-panel layout for editor/inspector canvases.",
+  },
+  {
+    name: "CommandPalette",
+    repo: "Simple-Signage",
+    path: "src/components/common/CommandPalette.tsx",
+    purpose: "Cmd-K fuzzy command + navigation palette shell.",
+  },
+  {
+    name: "CalendarPage / MonthView",
+    repo: "smeMaster",
+    path: "src/features/calendar/components/CalendarPage.tsx",
+    purpose: "Month/week/day calendar with event create/detail modals.",
+  },
+  {
+    name: "TaskKanbanView",
+    repo: "smeMaster",
+    path: "src/features/tasks/components/TaskKanbanView.tsx",
+    purpose: "Drag-and-drop kanban board with columns and cards.",
+  },
+  {
+    name: "StatBox",
+    repo: "smeMaster",
+    path: "src/features/dashboard/components/StatBox.tsx",
+    purpose: "Compact KPI stat tile with label, value and delta.",
+  },
+  {
+    name: "ContactGridView",
+    repo: "smeMaster",
+    path: "src/features/contacts/components/ContactGridView.tsx",
+    purpose: "Entity card grid with bulk selection and inline actions.",
+  },
+  {
+    name: "ThreadKanbanView",
+    repo: "smeMaster",
+    path: "src/features/mail/components/layout/ThreadKanbanView.tsx",
+    purpose: "Pivotable list→kanban view for any record collection.",
+  },
+  {
+    name: "InvoicingDashboard",
+    repo: "smeMaster",
+    path: "src/features/invoicing/components/InvoicingDashboard.tsx",
+    purpose: "Business summary dashboard with revenue and client panels.",
+  },
+  {
+    name: "HealthDashboard",
+    repo: "smeMaster",
+    path: "src/features/sync/components/HealthDashboard.tsx",
+    purpose: "Subsystem health/status dashboard with alerts and sync state.",
+  },
+  {
+    name: "WidgetHelpers",
+    repo: "smeMaster",
+    path: "src/features/dashboard/components/WidgetHelpers.tsx",
+    purpose: "Shared widget scaffolding (loading/empty/error states).",
+  },
+];
+
+/** A single selectable reference card. Selecting it copies its path so a dev
+ * can quickly locate the proven pattern in the sibling repo. */
+function BlueprintCard({
+  blueprint,
+  onCopy,
+}: {
+  blueprint: ComponentBlueprint;
+  onCopy: (b: ComponentBlueprint) => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={() => onCopy(blueprint)}
+      title={`Copy path: ${blueprint.path}`}
+      className="group flex h-full flex-col items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition-colors hover:border-[var(--ring)] hover:bg-[var(--surface-2)]"
+    >
+      <div className="flex w-full items-center justify-between gap-2">
+        <span className="flex min-w-0 items-center gap-1.5 font-mono text-xs font-semibold text-[var(--text)]">
+          <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
+          <span className="truncate">{blueprint.name}</span>
+        </span>
+        <Copy className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+      </div>
+      <p className="text-xs leading-snug text-[var(--text-muted)]">
+        {blueprint.purpose}
+      </p>
+      <span className="mt-auto inline-flex items-center gap-1.5 text-[10px] text-[var(--text-muted)]">
+        <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 font-medium capitalize text-[var(--text)]">
+          {blueprint.repo}
+        </span>
+        <span className="truncate font-mono">{blueprint.path}</span>
+      </span>
+    </button>
+  );
 }
 
 /** Compact inline empty placeholder for a section with no items. */
@@ -296,6 +452,103 @@ export function ModulePage() {
   const [savedKey, setSavedKey] = useState<string | null>(null);
   const [errorKey, setErrorKey] = useState<string | null>(null);
 
+  // --- Manifest authoring + scaffold state ---
+  const [manifestOpen, setManifestOpen] = useState(false);
+  const [scaffolding, setScaffolding] = useState(false);
+  const [scaffolded, setScaffolded] = useState(false);
+
+  // RBAC surfacing (module:control lock). Mirrors Modules.tsx: the Rust
+  // `module_start`/`module_stop` commands are guarded by
+  // `require_feature(&state, actor, "module:control")`; reflect that boundary.
+  const session = useSession((s) => s.session);
+  const actorId = session?.user_id ?? "anonymous";
+  const [canControl, setCanControl] = useState(true);
+  const [rbacChecking, setRbacChecking] = useState(true);
+  useEffect(() => {
+    let alive = true;
+    setRbacChecking(true);
+    ipc
+      .rbacCheck(actorId, "module:control")
+      .then((allowed) => {
+        if (alive) setCanControl(allowed);
+      })
+      .catch(() => {
+        if (alive) setCanControl(false);
+      })
+      .finally(() => {
+        if (alive) setRbacChecking(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [actorId]);
+
+  const scaffold = async () => {
+    if (!canControl) {
+      notify.error(
+        "RBAC: module:control required",
+        `${detail?.name ?? id} needs the module:control feature.`,
+      );
+      return;
+    }
+    if (scaffolding) return;
+    setScaffolding(true);
+    try {
+      await ipc.moduleStart(id);
+      setScaffolded(true);
+      notify.success("Module scaffolded", `Runtime provisioned for ${id}.`);
+    } catch (e) {
+      const err = e as AppError;
+      const forbidden = err && err.kind === "Forbidden";
+      notify.error(
+        forbidden ? "RBAC: module:control required" : "Scaffold failed",
+        err?.message ?? (e instanceof Error ? e.message : String(e)),
+      );
+    } finally {
+      setScaffolding(false);
+    }
+  };
+
+  const copyBlueprintPath = (b: ComponentBlueprint) => {
+    const text = `${b.repo}/${b.path}`;
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.clipboard &&
+      navigator.clipboard.writeText
+    ) {
+      navigator.clipboard.writeText(text).catch(() => undefined);
+    }
+    notify.info("Path copied", `${b.name} → ${text}`);
+  };
+
+  const copyManifest = () => {
+    const m = buildManifest(detail);
+    const text = JSON.stringify(m, null, 2);
+    if (
+      typeof navigator !== "undefined" &&
+      navigator.clipboard &&
+      navigator.clipboard.writeText
+    ) {
+      navigator.clipboard.writeText(text).catch(() => undefined);
+    }
+    notify.info("Manifest copied", "Module manifest JSON on clipboard.");
+  };
+
+  // Build the canonical ModuleManifest from live detail (read-only authoring
+  // view — there is no `ipc.moduleUpdateManifest` binding, so we never persist).
+  function buildManifest(d: ModuleDetail | null): ModuleManifest | null {
+    if (!d) return null;
+    return {
+      id: d.id,
+      name: d.name,
+      description: d.description,
+      classification: d.classification,
+      capabilities: d.capabilities as Capability[],
+      always_active: d.status === "active",
+      signature: null,
+    };
+  }
+
   useEffect(() => {
     let alive = true;
     setDetail(null);
@@ -437,6 +690,36 @@ export function ModulePage() {
                   <Database className="h-4 w-4" /> Open in Crud Builder
                 </Link>
               )}
+              <button
+                type="button"
+                onClick={scaffold}
+                disabled={!canControl || rbacChecking || scaffolding}
+                title={
+                  !rbacChecking && !canControl
+                    ? "RBAC: module:control locked"
+                    : "Provision runtime (tables/events)"
+                }
+                className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm font-medium transition ${
+                  !canControl || rbacChecking
+                    ? "cursor-not-allowed border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)]"
+                    : "border-[var(--ring)] bg-[var(--surface-2)] text-[var(--text)] hover:bg-[var(--ring)]"
+                }`}
+              >
+                {!rbacChecking && !canControl ? (
+                  <Lock className="h-4 w-4 text-rose-300" />
+                ) : scaffolding ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <Rocket className="h-4 w-4" />
+                )}
+                {!rbacChecking && !canControl
+                  ? "Locked"
+                  : scaffolding
+                    ? "Scaffolding…"
+                    : scaffolded
+                      ? "Scaffolded"
+                      : "Scaffold module"}
+              </button>
             </div>
           }
         >
@@ -489,14 +772,83 @@ export function ModulePage() {
           </Card>
         ) : (
           <>
-            <SegmentedControl
-              options={TABS.map((t) => ({
-                value: t.value,
-                label: `${t.label}${detail ? ` (${countFor(t.value)})` : ""}`,
-              }))}
-              value={tab}
-              onChange={(v) => setTab(v as TabValue)}
-            />
+            <Card padding="md" className={isGlass ? " glass-surface" : ""}>
+            <button
+              type="button"
+              onClick={() => setManifestOpen((o) => !o)}
+              className="flex w-full items-center justify-between gap-2 text-left"
+            >
+              <span className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                <FileCode2 className="h-4 w-4 text-[var(--accent)]" />
+                Manifest
+                <span className="text-[11px] font-normal text-[var(--text-muted)]">
+                  read-only · copy to clipboard
+                </span>
+              </span>
+              {manifestOpen ? (
+                <ChevronDown className="h-4 w-4 text-[var(--text-muted)]" />
+              ) : (
+                <ChevronRight className="h-4 w-4 text-[var(--text-muted)]" />
+              )}
+            </button>
+            {manifestOpen && (
+              <div className="mt-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <p className="text-xs text-[var(--text-muted)]">
+                    Canonical <code className="font-mono">ModuleManifest</code>{" "}
+                    for this module — derived from the live detail. There is no
+                    persist binding, so this view is reference-only.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={copyManifest}
+                    className="flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--text)] transition hover:border-[var(--ring)]"
+                  >
+                    <Copy className="h-3.5 w-3.5" /> Copy JSON
+                  </button>
+                </div>
+                <pre className="max-h-72 overflow-auto rounded-md border border-[var(--border)] bg-[var(--surface-2)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text)]">
+                  {JSON.stringify(buildManifest(detail), null, 2)}
+                </pre>
+              </div>
+            )}
+          </Card>
+
+          {/* Component-library reference panel — READ-ONLY blueprints
+              enumerated from the sibling repos (Simple-Signage / smeMaster).
+              Clicking a card copies its path; no code is imported or copied. */}
+          <Card padding="md" className={isGlass ? " glass-surface" : ""}>
+            <div className="mb-1 flex items-center gap-2">
+              <Library className="h-4 w-4 text-[var(--accent)]" />
+              <h3 className="text-sm font-semibold text-[var(--text)]">
+                Component Library
+              </h3>
+              <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-300">
+                Reference
+              </span>
+            </div>
+            <p className="mb-3 text-xs text-[var(--text-muted)]">
+              Proven component blueprints from{" "}
+              <span className="font-medium text-[var(--text)]">Simple-Signage</span>{" "}
+              and <span className="font-medium text-[var(--text)]">smeMaster</span>.
+              Read-only inspiration for composing a module manifest — click a
+              card to copy its path; source is never imported into master.
+            </p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {COMPONENT_BLUEPRINTS.map((b) => (
+                <BlueprintCard key={`${b.repo}/${b.path}`} blueprint={b} onCopy={copyBlueprintPath} />
+              ))}
+            </div>
+          </Card>
+
+          <SegmentedControl
+            options={TABS.map((t) => ({
+              value: t.value,
+              label: `${t.label}${detail ? ` (${countFor(t.value)})` : ""}`,
+            }))}
+            value={tab}
+            onChange={(v) => setTab(v as TabValue)}
+          />
 
             <div className="mt-4">
               {tab === "tables" && (
