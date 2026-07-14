@@ -22,6 +22,7 @@ import {
   FileCode2,
   Save,
   RotateCcw,
+  Plus,
 } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import type {
@@ -29,6 +30,7 @@ import type {
   ConfigField,
   ModuleClassification,
   ModuleManifest,
+  ComponentRef,
   Capability,
   AppError,
 } from "@/bindings/internal";
@@ -224,19 +226,21 @@ const COMPONENT_BLUEPRINTS: ComponentBlueprint[] = [
 ];
 
 /** A single selectable reference card. Selecting it copies its path so a dev
- * can quickly locate the proven pattern in the sibling repo. */
+ * can quickly locate the proven pattern in the sibling repo; an "Add" button
+ * records it as a reference in this module's manifest `component_library`. */
 function BlueprintCard({
   blueprint,
   onCopy,
+  onAdd,
+  added,
 }: {
   blueprint: ComponentBlueprint;
   onCopy: (b: ComponentBlueprint) => void;
+  onAdd: (b: ComponentBlueprint) => void;
+  added: boolean;
 }) {
   return (
-    <button
-      type="button"
-      onClick={() => onCopy(blueprint)}
-      title={`Copy path: ${blueprint.path}`}
+    <div
       className="group flex h-full flex-col items-start gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] p-3 text-left transition-colors hover:border-[var(--ring)] hover:bg-[var(--surface-2)]"
     >
       <div className="flex w-full items-center justify-between gap-2">
@@ -244,7 +248,16 @@ function BlueprintCard({
           <FileCode2 className="h-3.5 w-3.5 shrink-0 text-[var(--accent)]" />
           <span className="truncate">{blueprint.name}</span>
         </span>
-        <Copy className="h-3.5 w-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100" />
+        <button
+          type="button"
+          onClick={() => onAdd(blueprint)}
+          disabled={added}
+          title={added ? "Already in this module" : `Add ${blueprint.name} as a reference`}
+          className="flex shrink-0 items-center gap-1 rounded-md border border-[var(--accent)] bg-[var(--accent)] px-1.5 py-0.5 text-[10px] font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          {added ? <Check className="h-3 w-3" /> : <Plus className="h-3 w-3" />}
+          {added ? "Added" : "Add"}
+        </button>
       </div>
       <p className="text-xs leading-snug text-[var(--text-muted)]">
         {blueprint.purpose}
@@ -253,9 +266,16 @@ function BlueprintCard({
         <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 font-medium capitalize text-[var(--text)]">
           {blueprint.repo}
         </span>
-        <span className="truncate font-mono">{blueprint.path}</span>
+        <button
+          type="button"
+          onClick={() => onCopy(blueprint)}
+          className="truncate font-mono text-left hover:text-[var(--text)]"
+          title={`Copy path: ${blueprint.path}`}
+        >
+          {blueprint.path}
+        </button>
       </span>
-    </button>
+    </div>
   );
 }
 
@@ -459,6 +479,7 @@ export function ModulePage() {
   const [manifestDraft, setManifestDraft] = useState<string>("");
   const [savingManifest, setSavingManifest] = useState(false);
   const [manifestSaved, setManifestSaved] = useState(false);
+  const [addedRefs, setAddedRefs] = useState<ComponentRef[]>([]);
   const [scaffolding, setScaffolding] = useState(false);
   const [scaffolded, setScaffolded] = useState(false);
 
@@ -567,6 +588,61 @@ export function ModulePage() {
     }
   };
 
+  // Read the component_library entries currently in the editable draft.
+  const readRefs = (): ComponentRef[] => {
+    try {
+      const m = JSON.parse(manifestDraft) as ModuleManifest;
+      return m.component_library ?? [];
+    } catch {
+      return [];
+    }
+  };
+
+  // Add a sibling-component blueprint as a reference entry in the manifest's
+  // `component_library`. Pure metadata — no code is copied into Master.
+  const addBlueprint = async (b: ComponentBlueprint) => {
+    if (!canControl) {
+      notify.error("RBAC: module:control required", "Adding a reference needs the module:control feature.");
+      return;
+    }
+    const ref: ComponentRef = { name: b.name, source: b.repo, path: b.path, kind: "reference" };
+    const current = readRefs();
+    if (current.some((r) => r.name === ref.name && r.source === ref.source)) {
+      notify.info("Already added", `${b.name} is already in this module's library.`);
+      return;
+    }
+    const next = [...current, ref];
+    try {
+      const m = JSON.parse(manifestDraft) as ModuleManifest;
+      m.component_library = next;
+      const draft = JSON.stringify(m, null, 2);
+      setManifestDraft(draft);
+      setAddedRefs(next);
+      await ipc.moduleUpdateManifest(id, draft);
+      notify.success("Reference added", `${b.name} added to ${id}'s component library.`);
+    } catch (e) {
+      const err = e as AppError;
+      notify.error("Add failed", err?.message ?? (e instanceof Error ? e.message : String(e)));
+    }
+  };
+
+  const removeBlueprint = async (name: string, source: string) => {
+    const current = readRefs();
+    const next = current.filter((r) => !(r.name === name && r.source === source));
+    try {
+      const m = JSON.parse(manifestDraft) as ModuleManifest;
+      m.component_library = next;
+      const draft = JSON.stringify(m, null, 2);
+      setManifestDraft(draft);
+      setAddedRefs(next);
+      await ipc.moduleUpdateManifest(id, draft);
+      notify.success("Reference removed", `${name} removed from the component library.`);
+    } catch (e) {
+      const err = e as AppError;
+      notify.error("Remove failed", err?.message ?? (e instanceof Error ? e.message : String(e)));
+    }
+  };
+
   // Build the canonical ModuleManifest from live detail (read-only authoring
   // view — there is no `ipc.moduleUpdateManifest` binding, so we never persist).
   function buildManifest(d: ModuleDetail | null): ModuleManifest | null {
@@ -591,7 +667,14 @@ export function ModulePage() {
       .then((r) => {
         if (alive) {
           setDetail(r);
-          setManifestDraft(JSON.stringify(buildManifest(r), null, 2));
+          const draft = JSON.stringify(buildManifest(r), null, 2);
+          setManifestDraft(draft);
+          try {
+            const m = JSON.parse(draft) as ModuleManifest;
+            setAddedRefs(m.component_library ?? []);
+          } catch {
+            setAddedRefs([]);
+          }
         }
       })
       .catch(() => {
@@ -897,9 +980,48 @@ export function ModulePage() {
               Read-only inspiration for composing a module manifest — click a
               card to copy its path; source is never imported into master.
             </p>
+            <div className="mb-3">
+              <p className="mb-1.5 text-xs font-medium text-[var(--text)]">
+                Added to this module ({addedRefs.length})
+              </p>
+              {addedRefs.length === 0 ? (
+                <p className="text-xs text-[var(--text-muted)]">
+                  No references yet. Add blueprints below — they're stored as
+                  metadata in the manifest <code className="font-mono">component_library</code>{" "}
+                  (no code copied into Master).
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {addedRefs.map((r) => (
+                    <span
+                      key={`${r.source}/${r.name}`}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text)]"
+                    >
+                      <Check className="h-3 w-3 text-emerald-400" />
+                      {r.name}
+                      <span className="text-[10px] uppercase text-[var(--text-muted)]">{r.source}</span>
+                      <button
+                        type="button"
+                        onClick={() => removeBlueprint(r.name, r.source)}
+                        className="ml-1 text-[var(--text-muted)] hover:text-rose-400"
+                        title="Remove reference"
+                      >
+                        ×
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+            </div>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {COMPONENT_BLUEPRINTS.map((b) => (
-                <BlueprintCard key={`${b.repo}/${b.path}`} blueprint={b} onCopy={copyBlueprintPath} />
+                <BlueprintCard
+                  key={`${b.repo}/${b.path}`}
+                  blueprint={b}
+                  onCopy={copyBlueprintPath}
+                  onAdd={addBlueprint}
+                  added={addedRefs.some((r) => r.name === b.name && r.source === b.repo)}
+                />
               ))}
             </div>
           </Card>
