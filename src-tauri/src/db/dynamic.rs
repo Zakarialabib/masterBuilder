@@ -495,6 +495,23 @@ pub fn add_column(
 pub fn drop_column(conn: &DbConn, table: &str, column: &str) -> Result<(), AppError> {
     validate_identifier(table)?;
     validate_identifier(column)?;
+    // Drop any indexes that reference this column first - SQLite does not cascade
+    // ALTER DROP COLUMN into the index, and a stale index on a missing column
+    // would break every later INSERT/UPDATE on the table.
+    let mut idx = conn.prepare(&format!("PRAGMA index_list(\"{table}\")"))?;
+    let idxs = idx
+        .query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, i32>(2)? != 0)))?
+        .collect::<Result<Vec<_>, _>>()?;
+    for (iname, _is_unique) in idxs {
+        let mut ii = conn.prepare(&format!("PRAGMA index_info(\"{iname}\")"))?;
+        let cols = ii
+            .query_map([], |r| r.get::<_, String>(2))?
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(AppError::from)?;
+        if cols.iter().any(|c| c == column) {
+            conn.execute_batch(&format!("DROP INDEX IF EXISTS \"{iname}\""))?;
+        }
+    }
     // SQLite 3.35+ supports DROP COLUMN.
     conn.execute_batch(&format!("ALTER TABLE \"{table}\" DROP COLUMN \"{column}\""))?;
     Ok(())

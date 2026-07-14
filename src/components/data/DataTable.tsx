@@ -12,7 +12,7 @@ export interface ColumnDef<T> {
   width?: string;
 }
 
-export interface DataTableProps<T extends { id: number | string }> {
+export interface DataTableProps<T extends { id?: number | string }> {
   columns: ColumnDef<T>[];
   rows: T[];
   rowKey?: (row: T) => string;
@@ -31,7 +31,7 @@ export interface DataTableProps<T extends { id: number | string }> {
  * render any record type. Inline edit via column.edit; sorts client-side by
  * clicking a header. Theming via CSS vars so it adapts to the active theme.
  */
-export function DataTable<T extends { id: number | string }>({
+export function DataTable<T extends { id?: number | string }>({
   columns,
   rows,
   rowKey,

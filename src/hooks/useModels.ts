@@ -11,6 +11,15 @@ export function useModels() {
   });
 }
 
+/** Fetch a single model definition by id. */
+export function useModel(id: string) {
+  return useQuery({
+    queryKey: ["models", "get", id],
+    queryFn: () => ipc.modelGet(id),
+    enabled: !!id,
+  });
+}
+
 /** Save a model definition (validate + persist). */
 export function useSaveModel() {
   const qc = useQueryClient();
