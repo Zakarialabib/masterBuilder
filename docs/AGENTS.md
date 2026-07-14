@@ -118,20 +118,15 @@ origin dev` once all chunks in the batch are green.
 
 | Phase | Deliverable | Agent scope | Status |
 |-------|-------------|-------------|--------|
-| V2 | CrudBuilder filters + pagination | `CrudBuilder.tsx` (backend `db_query` supports `limit`/`offset`/`filters`; `useQueryRows` forwards them) | **done (UI + pager)** |
-| V1 | Migrations & file import (`.sql`/`.db`/`.json`) | **`db_import_file` IPC + binding DONE (DECISIONS §37)** → next leaf: new `ImportDropzone.tsx` + `DatabaseStudio.tsx` UI | **backend done; UI next** |
-| V3/V4 | Theming customization + App config surface | `Settings.tsx` + `AppConfigPanel.tsx` (ThemeSwitcher + useConfig wired) | **done** (N3 config_fields blocked on `ModuleInfo` binding change — orchestrator task) |
-| V5 | Setup Wizard stepper (modules contribute steps) | `SetupWizard.tsx` | next |
-| R | Remote catalog + marketplace | backend + UI (larger; serialized) | next |
+| V2 | CrudBuilder filters + pagination | `CrudBuilder.tsx` | **done** |
+| V1 | Migrations & file import (`.sql`/`.db`/`.json`) | `db_import_file` IPC + `ImportDropzone.tsx` + `DatabaseStudio.tsx` | **done** |
+| V3/V4 | Theming + App config surface (+ N3 config_fields) | `Settings.tsx` + `AppConfigPanel.tsx` + `SetupWizard.tsx` | **done** (N3 read-only; value-persist needs `config_set_module` IPC — orchestrator task) |
+| V5 | Setup Wizard stepper (Configure step) | `SetupWizard.tsx` | **done** |
+| R | Remote catalog + marketplace | backend + UI (larger; serialized) | **next — DX capstone** |
 | T / U / CV / EX | RBAC, observability, convergence, excellence | mixed | next |
 
-> Last batch (DECISIONS §37, 2026-07-14): V1 backend IPC landed (unblocks dropzone);
-> V2 pagination UI + V3/V4 theming+config surface shipped. See DECISIONS §37 for the
-> exact owned-file map and the V1-UI / V4-N3 follow-ups.
-
-Cheap wins first: the DX backend is in. **V1 UI** (dropzone) is now unblocked and
-parallelizes with **V5**. **R** is the capstone and should run after the DX track
-(V1–V5) is green.
+> DX track (V1–V5) is fully shipped and verified on `origin/dev` (DECISIONS §37–§40). V4-N3 closed the config_fields blocker (read-only; value persistence deferred).
+> **R** is the capstone: serialized backend (catalog module + marketplace IPC) followed by parallel UI leaves (catalog browser + install/update flow). Run R after reviewing §40.
 
 ---
 
