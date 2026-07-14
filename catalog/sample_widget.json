@@ -1,0 +1,22 @@
+{
+  "id": "sample_widget",
+  "name": "Sample Widget",
+  "description": "A catalog-sample module installable from the local marketplace. Demonstrates the R capstone install flow (copy manifest -> rescan -> activate).",
+  "manifest_version": 1,
+  "version": "0.1.0",
+  "classification": "optional",
+  "feature_flags": [],
+  "tool_types": ["demo"],
+  "dependencies": [
+    { "module": "db", "reason": "Persists widget state", "required": true }
+  ],
+  "tables": [
+    { "name": "widgets", "description": "User widgets", "shared": false }
+  ],
+  "events": [],
+  "config_fields": [
+    { "key": "refresh_interval", "label": "Refresh interval (s)", "type": "number", "required": false, "default": 30 }
+  ],
+  "capabilities": ["db_read", "db_write"],
+  "always_active": false
+}

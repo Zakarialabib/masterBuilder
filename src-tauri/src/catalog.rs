@@ -1,0 +1,131 @@
+//! R capstone (first slice): local module catalog + marketplace install.
+//!
+//! The full marketplace (remote registry over HTTP, versioning, update/rollback)
+//! is a follow-up. This slice is the honest MVP: a **catalog** is a directory of
+//! module manifests (`catalog/`) that act as an installable registry. The UI can
+//! list available modules and install one — which copies the manifest into the
+//! live `module-manifests/` dir, rescans, and activates it via the existing
+//! `ModuleRegistry` machinery. No network; fully testable; reuses `scan` +
+//! `ensure_active` so installed modules behave exactly like bundled ones.
+
+use crate::error::AppError;
+use master_modules::{ModuleClassification, ModuleInfo, ModuleManifest};
+use std::path::PathBuf;
+
+/// A catalog entry: a manifest available to install.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+pub struct CatalogEntry {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub description: String,
+    pub classification: master_modules::ModuleClassification,
+    /// Whether this module is already installed (present in module-manifests/).
+    pub installed: bool,
+}
+
+/// Resolve the catalog directory (a local stand-in for a remote registry).
+/// Mirrors `manifests_dir_probe`: probe a few candidates, fall back to a
+/// workspace-relative path.
+fn catalog_dir_probe() -> PathBuf {
+    let candidates = [
+        PathBuf::from("../../catalog"),
+        PathBuf::from("catalog"),
+        PathBuf::from("../catalog"),
+    ];
+    candidates
+        .into_iter()
+        .find(|p| p.exists())
+        .unwrap_or_else(|| PathBuf::from("../../catalog"))
+}
+
+fn manifest_to_entry(manifest: &ModuleManifest, installed: bool) -> CatalogEntry {
+    CatalogEntry {
+        id: manifest.id.clone(),
+        name: manifest.name.clone(),
+        version: manifest.version.clone(),
+        description: manifest.description.clone(),
+        classification: manifest.classification,
+        installed,
+    }
+}
+
+/// List modules available in the catalog that are NOT yet installed.
+#[tauri::command]
+pub async fn catalog_list(
+    state: tauri::State<'_, crate::app_state::AppState>,
+) -> Result<Vec<CatalogEntry>, AppError> {
+    let dir = catalog_dir_probe();
+    if !dir.exists() {
+        return Ok(vec![]);
+    }
+    let installed_ids: std::collections::HashSet<String> =
+        state.modules.list().iter().map(|m| m.id.clone()).collect();
+    let mut out = vec![];
+    for entry in std::fs::read_dir(&dir)
+        .map_err(|e| AppError::Io(format!("read catalog dir: {e}")))?
+        .flatten()
+    {
+        let path = entry.path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let bytes = std::fs::read(&path)
+            .map_err(|e| AppError::Io(format!("read {}: {e}", path.display())))?;
+        match ModuleManifest::from_json(&bytes) {
+            Ok(manifest) => {
+                let installed = installed_ids.contains(&manifest.id);
+                out.push(manifest_to_entry(&manifest, installed));
+            }
+            Err(_) => continue, // skip malformed catalog entries
+        }
+    }
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
+}
+
+/// Install a catalog module: copy its manifest into `module-manifests/`, rescan,
+/// and activate it via the existing registry machinery.
+#[tauri::command]
+pub async fn catalog_install(
+    id: String,
+    state: tauri::State<'_, crate::app_state::AppState>,
+) -> Result<ModuleInfo, AppError> {
+    let catalog_dir = catalog_dir_probe();
+    // Find the source manifest by id.
+    let src = std::fs::read_dir(&catalog_dir)
+        .map_err(|e| AppError::Io(format!("read catalog dir: {e}")))?
+        .flatten()
+        .find_map(|entry| {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                return None;
+            }
+            let bytes = std::fs::read(&path).ok()?;
+            let manifest = ModuleManifest::from_json(&bytes).ok()?;
+            (manifest.id == id).then_some((path, manifest))
+        })
+        .ok_or_else(|| AppError::NotFound(format!("catalog module '{id}' not found")))?;
+
+    // Copy into the live manifests dir.
+    let manifests_dir = crate::manifests_dir_probe();
+    std::fs::create_dir_all(&manifests_dir)
+        .map_err(|e| AppError::Io(format!("create manifests dir: {e}")))?;
+    let dest = manifests_dir.join(format!("{id}.json"));
+    std::fs::copy(&src.0, &dest)
+        .map_err(|e| AppError::Io(format!("copy {}: {e}", dest.display())))?;
+
+    // Rescan (reuses scan + start_active) then activate the newly added module.
+    state.modules.rescan(&manifests_dir);
+    state
+        .modules
+        .ensure_active(&id)
+        .map_err(|e| AppError::Internal(format!("activate {id}: {e}")))?;
+
+    state
+        .modules
+        .list()
+        .into_iter()
+        .find(|m| m.id == id)
+        .ok_or_else(|| AppError::NotFound(format!("module '{id}' after install")))
+}

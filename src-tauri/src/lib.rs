@@ -7,6 +7,7 @@
 pub mod app_state;
 pub mod auth;
 pub mod automation;
+pub mod catalog;
 pub mod config;
 pub mod db;
 pub mod error;
@@ -188,6 +189,9 @@ pub fn run() {
             ipc::module_stop,
             ipc::module_restart,
             ipc::module_rescan,
+            // R capstone (first slice): local catalog + marketplace install
+            catalog::catalog_list,
+            catalog::catalog_install,
             // phase P: dynamic models
             ipc::model_list,
             ipc::model_get,

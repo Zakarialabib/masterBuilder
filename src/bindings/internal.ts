@@ -116,6 +116,16 @@ export interface ConfigField {
   default?: unknown;
 }
 
+/// R capstone (first slice): a module available in the local catalog.
+export interface CatalogEntry {
+  id: string;
+  name: string;
+  version: string;
+  description: string;
+  classification: ModuleClassification;
+  installed: boolean;
+}
+
 export type Capability =
   | "schema_provision"
   | "db_read"
@@ -316,6 +326,30 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
       return Promise.resolve({ db: false, auth: false, modules: 0 } as unknown as T);
     case "modules_list":
       return Promise.resolve([] as unknown as T);
+    case "catalog_list":
+      // Browser mock: no real catalog dir; return a small static sample so the
+      // catalog UI can be exercised without Tauri.
+      return Promise.resolve([
+        {
+          id: "sample_catalog_module",
+          name: "Sample Catalog Module",
+          version: "0.1.0",
+          description: "Browser-mock catalog entry.",
+          classification: "optional",
+          installed: false,
+        },
+      ] as unknown as T);
+    case "catalog_install":
+      return Promise.resolve({
+        id: "sample_catalog_module",
+        name: "Sample Catalog Module",
+        version: "0.1.0",
+        classification: "optional",
+        status: "active",
+        capabilities: [],
+        signed: false,
+        config_fields: [],
+      } as unknown as T);
     case "log_recent":
       return Promise.resolve([] as unknown as T);
     case "auth_session":
@@ -473,6 +507,9 @@ export const ipc = {
   queueCompleted: (queue: string) =>
     invoke<Job[]>("queue_completed", { queue }),
   modulesList: () => invoke<ModuleInfo[]>("modules_list"),
+  // R capstone (first slice): local catalog + marketplace install
+  catalogList: () => invoke<CatalogEntry[]>("catalog_list"),
+  catalogInstall: (id: string) => invoke<ModuleInfo>("catalog_install", { id }),
   moduleStatus: (id: string) => invoke<ModuleStatus | null>("module_status", { id }),
   moduleEnsureActive: (id: string) => invoke<void>("module_ensure_active", { id }),
   moduleStart: (id: string) => invoke<void>("module_start", { id }),
