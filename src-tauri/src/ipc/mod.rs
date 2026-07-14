@@ -234,6 +234,15 @@ pub async fn module_manifest(
 }
 
 #[tauri::command]
+pub async fn module_update_manifest(
+    id: String,
+    json: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<master_modules::ModuleManifest, AppError> {
+    state.modules.update_manifest(&id, &json)
+}
+
+#[tauri::command]
 pub async fn module_status(
     id: String,
     state: tauri::State<'_, AppState>,

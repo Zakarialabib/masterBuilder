@@ -198,6 +198,16 @@ export interface ModuleManifest {
   signature?: ManifestSignature | null;
   /** UI-only dependency graph for boot-order display; Rust topo_order is authoritative. */
   depends_on?: string[];
+  /** Read-only reference blueprints (from sibling repos) composed into this module. Phase §52-B. */
+  component_library?: ComponentRef[];
+}
+
+/** A reference-only component blueprint (no code copied into Master). */
+export interface ComponentRef {
+  name: string;
+  source: string; // e.g. "Simple-Signage" | "smeMaster"
+  path?: string; // originating file path in the reference repo
+  kind?: string; // e.g. "panel" | "grid" | "dashboard" | "form"
 }
 
 export type FieldType =
@@ -576,6 +586,13 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
       return Promise.resolve(true as unknown as T);
     case "module_rescan":
       return Promise.resolve(0 as unknown as T);
+    case "module_update_manifest":
+      return Promise.resolve({
+        id: (args as { id?: string }).id ?? "sample_module",
+        name: "Sample Module",
+        classification: "internal",
+        capabilities: ["db_read", "db_write", "emit"],
+      } as unknown as T);
     case "docs_list":
       return Promise.resolve(["PLAN.md", "DECISIONS.md"] as unknown as T);
     case "docs_read":
@@ -633,6 +650,8 @@ export const ipc = {
     invoke<ManifestSignature>("module_sign", { manifest }),
   moduleVerify: (manifest: ModuleManifest, signature: ManifestSignature) =>
     invoke<boolean>("module_verify", { manifest, signature }),
+  moduleUpdateManifest: (id: string, json: string) =>
+    invoke<ModuleManifest>("module_update_manifest", { id, json }),
   docsList: () => invoke<string[]>("docs_list"),
   docsRead: (name: string) => invoke<string>("docs_read", { name }),
   modelList: () => invoke<ModelDef[]>("model_list"),

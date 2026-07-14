@@ -215,6 +215,7 @@ pub fn run() {
             ipc::module_stop,
             ipc::module_restart,
             ipc::module_rescan,
+            ipc::module_update_manifest,
             // R capstone (first slice): local catalog + marketplace install
             catalog::catalog_list,
             catalog::catalog_install,

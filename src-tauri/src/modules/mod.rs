@@ -20,7 +20,7 @@ use master_modules::module::SidecarTransport;
 use master_modules::{ModuleClassification, ModuleInfo, ModuleManifest, ModuleMode, ModuleStatus};
 use rusqlite::OptionalExtension;
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 const INIT_SQL: &str = "
@@ -178,6 +178,7 @@ pub struct ModuleRegistry {
     bus: EventBus,
     host: Arc<dyn ModuleTransport>,
     ring: KeyRing,
+    dir: parking_lot::RwLock<Option<PathBuf>>,
 }
 
 impl ModuleRegistry {
@@ -216,11 +217,13 @@ impl ModuleRegistry {
             bus,
             host,
             ring,
+            dir: parking_lot::RwLock::new(None),
         }
     }
 
     /// Scan manifests and register each as an embedded module.
     pub fn scan(&self, dir: &Path) {
+        *self.dir.write() = Some(dir.to_path_buf());
         if !dir.exists() {
             return;
         }
@@ -462,6 +465,34 @@ impl ModuleRegistry {
     /// manifests can be rendered without a hand-written page.
     pub fn manifest(&self, id: &str) -> Option<Arc<ModuleManifest>> {
         self.entries.read().get(id).map(|en| en.manifest.clone())
+    }
+
+    /// Persist an updated manifest back to `dir/<id>.json` and re-scan so the
+    /// in-memory entry (capabilities, tables, signature) reflects the edit.
+    /// Returns the re-loaded manifest on success. Used by the builder's
+    /// writable manifest editor (frontier §52-A).
+    pub fn update_manifest(&self, id: &str, json: &str) -> Result<ModuleManifest, AppError> {
+        // Validate it parses + id matches before touching disk.
+        let parsed: ModuleManifest = serde_json::from_str(json)
+            .map_err(|e| AppError::InvalidInput(format!("invalid manifest JSON: {e}")))?;
+        if parsed.id != id {
+            return Err(AppError::InvalidInput(format!(
+                "manifest id '{}' does not match path '{}'",
+                parsed.id, id
+            )));
+        }
+        let dir = self
+            .dir
+            .read()
+            .clone()
+            .ok_or_else(|| AppError::Internal("manifest dir unknown (scan not run)".into()))?;
+        let path = dir.join(format!("{id}.json"));
+        std::fs::write(&path, json)
+            .map_err(|e| AppError::Internal(format!("write {}: {e}", path.display())))?;
+        self.scan(&dir);
+        self.manifest(id)
+            .map(|a| (*a).clone())
+            .ok_or_else(|| AppError::Internal(format!("manifest '{id}' missing after rescan")))
     }
 
     /// Start a module: drive the state machine and invoke the trait `start`.

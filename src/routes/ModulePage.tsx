@@ -20,6 +20,8 @@ import {
   Library,
   Rocket,
   FileCode2,
+  Save,
+  RotateCcw,
 } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import type {
@@ -454,6 +456,9 @@ export function ModulePage() {
 
   // --- Manifest authoring + scaffold state ---
   const [manifestOpen, setManifestOpen] = useState(false);
+  const [manifestDraft, setManifestDraft] = useState<string>("");
+  const [savingManifest, setSavingManifest] = useState(false);
+  const [manifestSaved, setManifestSaved] = useState(false);
   const [scaffolding, setScaffolding] = useState(false);
   const [scaffolded, setScaffolded] = useState(false);
 
@@ -534,6 +539,34 @@ export function ModulePage() {
     notify.info("Manifest copied", "Module manifest JSON on clipboard.");
   };
 
+  const saveManifest = async () => {
+    if (!canControl) {
+      notify.error("RBAC: module:control required", "Saving the manifest needs the module:control feature.");
+      return;
+    }
+    if (savingManifest) return;
+    setSavingManifest(true);
+    setManifestSaved(false);
+    try {
+      const parsed = JSON.parse(manifestDraft) as ModuleManifest;
+      await ipc.moduleUpdateManifest(id, manifestDraft);
+      setManifestSaved(true);
+      notify.success("Manifest saved", `Persisted ${parsed.id}.json and rescanned.`);
+      // Refresh the live detail so derived views stay in sync.
+      try {
+        const r = await ipc.moduleManifest(id);
+        setDetail(r);
+      } catch {
+        /* detail refresh is best-effort */
+      }
+    } catch (e) {
+      const err = e as AppError;
+      notify.error("Save failed", err?.message ?? (e instanceof Error ? e.message : String(e)));
+    } finally {
+      setSavingManifest(false);
+    }
+  };
+
   // Build the canonical ModuleManifest from live detail (read-only authoring
   // view — there is no `ipc.moduleUpdateManifest` binding, so we never persist).
   function buildManifest(d: ModuleDetail | null): ModuleManifest | null {
@@ -552,10 +585,14 @@ export function ModulePage() {
   useEffect(() => {
     let alive = true;
     setDetail(null);
+    setManifestDraft("");
     ipc
       .moduleManifest(id)
       .then((r) => {
-        if (alive) setDetail(r);
+        if (alive) {
+          setDetail(r);
+          setManifestDraft(JSON.stringify(buildManifest(r), null, 2));
+        }
       })
       .catch(() => {
         if (alive) notify.error("Module not found", `No manifest for "${id}".`);
@@ -795,21 +832,47 @@ export function ModulePage() {
               <div className="mt-3">
                 <div className="mb-2 flex items-center justify-between gap-2">
                   <p className="text-xs text-[var(--text-muted)]">
-                    Canonical <code className="font-mono">ModuleManifest</code>{" "}
-                    for this module — derived from the live detail. There is no
-                    persist binding, so this view is reference-only.
+                    Editable <code className="font-mono">ModuleManifest</code> JSON.
+                    Save persists <code className="font-mono">{id}.json</code> and
+                    rescans the registry.
                   </p>
-                  <button
-                    type="button"
-                    onClick={copyManifest}
-                    className="flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--text)] transition hover:border-[var(--ring)]"
-                  >
-                    <Copy className="h-3.5 w-3.5" /> Copy JSON
-                  </button>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => setManifestDraft(JSON.stringify(buildManifest(detail), null, 2))}
+                      className="flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--text)] transition hover:border-[var(--ring)]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" /> Reset
+                    </button>
+                    <button
+                      type="button"
+                      onClick={copyManifest}
+                      className="flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs font-medium text-[var(--text)] transition hover:border-[var(--ring)]"
+                    >
+                      <Copy className="h-3.5 w-3.5" /> Copy
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!canControl || savingManifest}
+                      onClick={saveManifest}
+                      className="flex items-center gap-1.5 rounded-md border border-[var(--accent)] bg-[var(--accent)] px-2.5 py-1 text-xs font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <Save className="h-3.5 w-3.5" /> {savingManifest ? "Saving…" : "Save"}
+                    </button>
+                  </div>
                 </div>
-                <pre className="max-h-72 overflow-auto rounded-md border border-[var(--border)] bg-[var(--surface-2)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text)]">
-                  {JSON.stringify(buildManifest(detail), null, 2)}
-                </pre>
+                {manifestSaved && (
+                  <p className="mb-2 text-xs font-medium text-emerald-400">✓ Manifest saved & rescanned.</p>
+                )}
+                <textarea
+                  value={manifestDraft}
+                  onChange={(e) => {
+                    setManifestDraft(e.target.value);
+                    setManifestSaved(false);
+                  }}
+                  spellCheck={false}
+                  className="h-72 w-full resize-y rounded-md border border-[var(--border)] bg-[var(--surface-2)] p-3 font-mono text-[11px] leading-relaxed text-[var(--text)] outline-none focus:border-[var(--ring)]"
+                />
               </div>
             )}
           </Card>
