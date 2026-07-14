@@ -52,6 +52,8 @@
 
 ## 🔲 Next — Prioritized
 
+> The canonical architecture for everything below is [`MASTER-CORE.md`](./MASTER-CORE.md) — the manifest-driven runtime + the reusable elements (DataTable, CrudBuilder, ModelBuilder, Automation, ModulePage). Read it before scoping a leaf.
+
 | # | Phase | Deliverable | Spec | Why now | Owner |
 |---|-------|-------------|------|---------|-------|
 | 1 | **T (cont.)** | RBAC boundary enforcement (gate module/IPC by role) + user-directory/workspaces | — | Turn `rbac_check` into real access control | serialized (Rust + binding) |

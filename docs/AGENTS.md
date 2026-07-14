@@ -123,7 +123,8 @@ origin dev` once all chunks in the batch are green.
 | T | RBAC (slice 1: roles + actor_roles + rbac_check) | `rbac/mod.rs` + `Roles.tsx` | **done** (§42); boundary enforcement deferred |
 | Sidebar / Settings | Clean grouped sidebar (Workspace/Data/Build/Modules/System) + cohesive Settings (theme, app config, license) | `AppShell.tsx`, `Settings.tsx` | **done** (§44) |
 | Module-DB discoverability | `module_manifest` IPC + `ModulePage` detail (tables → Crud Builder deep-link); CrudBuilder `?table=` deep-link | `ipc/mod.rs`, `ModulePage.tsx`, `CrudBuilder.tsx` | **done** (§44) |
-| T-cont / R-cont / Module-page core | RBAC boundary enforcement, remote registry, generic manifest→page | mixed | next |
+| Master core + elements | Canonical plan [`MASTER-CORE.md`](./MASTER-CORE.md); unify rows on `DataTable`; ModelBuilder discoverability; Automation↔module events | `DataTable.tsx`, `CrudBuilder.tsx`, `ModelBuilder.tsx`, `Automation.tsx` | **done** (§46) |
+| T-cont / R-cont | RBAC boundary enforcement, remote catalog registry, `config_fields` persist | mixed | next |
 
 > DX track (V1–V5) is fully shipped and verified on `origin/dev` (DECISIONS §37–§40). R (§41) and T (§42) shipped as first slices. The orchestration loop now maintains the **dashboard/sidebar/settings** surface and the **module → DB → CRUD** discoverability bridge so any imported module's tables are editable in CrudBuilder.
 
