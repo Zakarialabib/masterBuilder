@@ -316,6 +316,7 @@ pub fn info(manifest: &ModuleManifest, status: ModuleStatus) -> ModuleInfo {
         status,
         capabilities: manifest.capabilities.clone(),
         signed: manifest.signature.is_some(),
+        config_fields: manifest.config_fields.clone(),
     }
 }
 

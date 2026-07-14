@@ -204,6 +204,11 @@ pub struct ModuleInfo {
     /// Phase Q: whether the manifest carried a verifiable signature.
     #[serde(default)]
     pub signed: bool,
+    /// Per-module configuration schema declared by the manifest. Surfaced to
+    /// the UI so it can render module settings (read-only until a per-module
+    /// config-value store + setter IPC lands).
+    #[serde(default)]
+    pub config_fields: Vec<ConfigField>,
 }
 
 /// Errors produced by this SDK.

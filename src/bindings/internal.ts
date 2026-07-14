@@ -99,6 +99,21 @@ export interface ModuleInfo {
   status: ModuleStatus;
   capabilities: Capability[];
   signed: boolean;
+  /** Per-module config schema from the manifest (read-only until a per-module
+   * config-value store + setter IPC lands). Mirrors `ConfigField` in the SDK. */
+  config_fields?: ConfigField[];
+}
+
+/// Module manifest `config_fields[]` shape (SDK `ConfigField`).
+export interface ConfigField {
+  key: string;
+  label: string;
+  /** "string" | "number" | "boolean" | "select" | "secret" (wire key `type`). */
+  type: "string" | "number" | "boolean" | "select" | "secret";
+  required?: boolean;
+  secret?: boolean;
+  hint?: string;
+  default?: unknown;
 }
 
 export type Capability =
