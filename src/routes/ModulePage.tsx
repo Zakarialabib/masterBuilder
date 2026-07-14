@@ -858,6 +858,12 @@ export function ModulePage() {
               <span className="text-xs text-[var(--text-muted)]">
                 v{detail.version}
               </span>
+              <span
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs font-medium capitalize text-[var(--text-muted)]"
+                title="Transport mode (embedded = in-process, sidecar = separate binary)"
+              >
+                {detail.mode ?? "embedded"}
+              </span>
               {/* Coverage stat chips — clickable where a deep link exists. */}
               <span className="mx-1 hidden h-4 w-px bg-[var(--border)] sm:inline-block" />
               <StatChip

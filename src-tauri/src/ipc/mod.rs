@@ -313,6 +313,8 @@ pub struct ModuleDetail {
     pub tables: Vec<String>,
     pub events: Vec<String>,
     pub config_fields: Vec<master_modules::ConfigField>,
+    /// How the module runs (embedded | sidecar | standalone).
+    pub mode: master_modules::ModuleMode,
 }
 
 #[tauri::command]
@@ -336,6 +338,7 @@ pub async fn module_manifest(
         tables: manifest.tables.iter().map(|t| t.name.clone()).collect(),
         events: manifest.events.iter().map(|e| e.name.clone()).collect(),
         config_fields: manifest.config_fields.clone(),
+        mode: manifest.mode,
     })
 }
 

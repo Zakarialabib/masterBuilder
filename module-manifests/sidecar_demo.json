@@ -1,0 +1,17 @@
+{
+  "id": "sidecar_demo",
+  "name": "Sidecar Demo",
+  "description": "Reference sidecar module (Phase F). Runs as a separate binary (master-module-sidecar_demo) speaking the JSON-lines ModuleRequest/ModuleResponse protocol. Declares only log_emit + config_read, so DB/config-write requests are refused at the protocol boundary.",
+  "manifest_version": 1,
+  "version": "0.1.0",
+  "classification": "optional",
+  "mode": "sidecar",
+  "dependencies": [],
+  "tables": [],
+  "events": [
+    { "name": "sidecar_demo:ping", "description": "Demo event emitted by the sidecar", "direction": "publishes" }
+  ],
+  "config_fields": [],
+  "always_active": false,
+  "capabilities": ["log_emit", "config_read"]
+}

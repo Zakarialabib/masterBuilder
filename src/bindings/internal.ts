@@ -148,6 +148,7 @@ export interface ModuleDetail {
   tables: string[];
   events: string[];
   config_fields: ConfigField[];
+  mode?: "embedded" | "sidecar" | "standalone";
 }
 
   /// R capstone (first slice): a module available in the local catalog.
