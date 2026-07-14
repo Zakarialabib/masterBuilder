@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/PageTransition";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
+import { Glass } from "@/components/ui/Glass";
 import {
   useTheme,
   ACCENTS,
@@ -50,6 +51,7 @@ interface ThemePreset {
   surface: SurfaceStyle;
   density: UiDensity;
   radius: number;
+  glassIntensity?: number;
 }
 
 /**
@@ -107,6 +109,28 @@ const PRESETS: ThemePreset[] = [
     surface: "glass",
     density: "normal",
     radius: 20,
+  },
+  {
+    id: "liquid",
+    name: "Liquid",
+    description: "Full-strength liquid glass, violet depth, huge radius.",
+    mode: "dark",
+    accentHex: "#a78bfa",
+    surface: "glass",
+    density: "normal",
+    radius: 22,
+    glassIntensity: 1,
+  },
+  {
+    id: "aurora-glass",
+    name: "Aurora Glass",
+    description: "Frosted glass with emerald glow, refined refraction.",
+    mode: "dark",
+    accentHex: "#34d399",
+    surface: "glass",
+    density: "normal",
+    radius: 18,
+    glassIntensity: 0.7,
   },
 ];
 
@@ -179,12 +203,14 @@ export function Theming() {
     surface,
     density,
     radius,
+    glassIntensity,
     setMode,
     setAccent,
     setCustomAccent,
     setSurface,
     setDensity,
     setRadius,
+    setGlassIntensity,
   } = useTheme();
 
   const applyPreset = (p: ThemePreset) => {
@@ -193,6 +219,7 @@ export function Theming() {
     setSurface(p.surface);
     setDensity(p.density);
     setRadius(p.radius);
+    if (p.glassIntensity !== undefined) setGlassIntensity(p.glassIntensity);
   };
 
   const activePresetId = PRESETS.find(
@@ -201,7 +228,8 @@ export function Theming() {
       mode === p.mode &&
       surface === p.surface &&
       density === p.density &&
-      radius === p.radius
+      radius === p.radius &&
+      (p.glassIntensity === undefined || glassIntensity === p.glassIntensity)
   )?.id;
 
   const accentValue = customAccent ?? ACCENT_HEX[accent];
@@ -398,6 +426,34 @@ export function Theming() {
               </div>
             </div>
 
+            {/* glass intensity */}
+            <div>
+              <div className="mb-1.5 flex items-center justify-between">
+                <span className="text-sm font-medium text-[var(--text)]">
+                  Glass intensity
+                </span>
+                <span className="font-mono text-xs text-[var(--text-muted)]">
+                  {Math.round(glassIntensity * 100)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0.2}
+                max={1}
+                step={0.05}
+                value={glassIntensity}
+                onChange={(e) => setGlassIntensity(Number(e.target.value))}
+                className="w-full accent-[var(--accent)]"
+                aria-label="Glass intensity"
+                disabled={surface !== "glass"}
+              />
+              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                {surface === "glass"
+                  ? "Dials blur, saturation, and refraction depth."
+                  : "Enable the Glass surface above to use."}
+              </p>
+            </div>
+
             {/* density */}
             <div className="flex items-center justify-between">
               <span className="text-sm font-medium text-[var(--text)]">
@@ -502,6 +558,34 @@ export function Theming() {
                 className="flex-1 border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-sm text-[var(--text)] placeholder:text-[var(--text-muted)]"
               />
             </div>
+
+            {surface === "glass" ? (
+              <div className="mt-4">
+                <p className="mb-2 text-xs text-[var(--text-muted)]">
+                  Live liquid-glass surface (intensity {Math.round(glassIntensity * 100)}%):
+                </p>
+                <Glass
+                  noise
+                  className="relative flex items-center gap-3 p-4"
+                  style={{ borderRadius: "var(--radius)" }}
+                >
+                  <span
+                    style={{ borderRadius: "var(--radius)" }}
+                    className="flex h-9 w-9 items-center justify-center bg-[var(--accent)] text-sm font-bold text-white"
+                  >
+                    G
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-[var(--text)]">
+                      Glass primitive
+                    </p>
+                    <p className="text-xs text-[var(--text-muted)]">
+                      Blur, saturation and sheen scale with the slider above.
+                    </p>
+                  </div>
+                </Glass>
+              </div>
+            ) : null}
 
             <div
               style={{ borderRadius: "var(--radius)" }}

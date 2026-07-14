@@ -25,6 +25,8 @@ export interface ThemeState {
   density: UiDensity;
   reduceMotion: boolean;
   radius: number; // px
+  /** Liquid-glass strength 0..1 (drives --glass-intensity). */
+  glassIntensity: number;
 }
 
 export const ACCENTS: AccentName[] = [
@@ -48,6 +50,7 @@ const defaults: ThemeState = {
   density: "normal",
   reduceMotion: false,
   radius: 14,
+  glassIntensity: 0.6,
 };
 
 function load(): ThemeState {
@@ -68,7 +71,11 @@ interface Ctx extends ThemeState {
   setDensity: (d: UiDensity) => void;
   setReduceMotion: (r: boolean) => void;
   setRadius: (px: number) => void;
+  setGlassIntensity: (n: number) => void;
 }
+
+/** Clamp glass intensity to 0..1. */
+const clampGlass = (n: number) => Math.min(1, Math.max(0, n));
 
 const ThemeContext = createContext<Ctx | null>(null);
 
@@ -94,9 +101,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.setAttribute("data-accent", state.accent);
     root.setAttribute("data-surface", state.surface);
     root.setAttribute("data-density", state.density);
+    root.setAttribute("data-glass", String(clampGlass(state.glassIntensity)));
     root.classList.toggle("dark", resolvedMode === "dark");
     root.style.setProperty("--accent", state.customAccent ?? "");
     root.style.setProperty("--radius", `${state.radius}px`);
+    root.style.setProperty("--glass-intensity", String(clampGlass(state.glassIntensity)));
     root.style.setProperty("--reduce-motion", state.reduceMotion ? "1" : "0");
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
@@ -115,6 +124,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setDensity: (density) => setState((s) => ({ ...s, density })),
       setReduceMotion: (reduceMotion) => setState((s) => ({ ...s, reduceMotion })),
       setRadius: (radius) => setState((s) => ({ ...s, radius })),
+      setGlassIntensity: (glassIntensity) =>
+        setState((s) => ({ ...s, glassIntensity: clampGlass(glassIntensity) })),
     }),
     [state],
   );
