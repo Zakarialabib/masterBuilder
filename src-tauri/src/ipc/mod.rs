@@ -327,6 +327,55 @@ pub async fn module_verify(
     Ok(master_modules::manifest::dev_keyring().verify(&json, &signature))
 }
 
+/// Self-learning surface: expose the project's own knowledge base (docs/)
+/// so the UI can read decisions/plans at runtime. Sandboxed to the docs dir
+/// (resolved dev + bundled). No path traversal — only basename is accepted.
+#[tauri::command]
+pub async fn docs_list() -> Result<Vec<String>, AppError> {
+    let dir = docs_dir();
+    let mut out = Vec::new();
+    if let Ok(entries) = std::fs::read_dir(&dir) {
+        for e in entries.flatten() {
+            if let Some(name) = e.file_name().to_str() {
+                if name.ends_with(".md") {
+                    out.push(name.to_string());
+                }
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn docs_read(name: String) -> Result<String, AppError> {
+    // basename only — block traversal
+    let base = std::path::Path::new(&name)
+        .file_name()
+        .and_then(|s| s.to_str())
+        .ok_or_else(|| AppError::InvalidInput("invalid doc name".into()))?;
+    if !base.ends_with(".md") {
+        return Err(AppError::InvalidInput("only .md docs".into()));
+    }
+    let path = docs_dir().join(base);
+    std::fs::read_to_string(&path).map_err(|e| AppError::NotFound(format!("doc {}: {e}", base)))
+}
+
+/// Resolve the docs directory: bundled resource (release) else repo docs/ (dev).
+fn docs_dir() -> std::path::PathBuf {
+    let candidates = [
+        std::path::PathBuf::from("../../docs"),
+        std::path::PathBuf::from("docs"),
+        std::path::PathBuf::from("../docs"),
+    ];
+    for c in candidates {
+        if c.is_dir() {
+            return c;
+        }
+    }
+    std::path::PathBuf::from("docs")
+}
+
 #[tauri::command]
 pub async fn module_ensure_active(
     id: String,

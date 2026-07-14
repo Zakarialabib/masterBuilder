@@ -402,6 +402,10 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
       return Promise.resolve(true as unknown as T);
     case "module_rescan":
       return Promise.resolve(0 as unknown as T);
+    case "docs_list":
+      return Promise.resolve(["PLAN.md", "DECISIONS.md"] as unknown as T);
+    case "docs_read":
+      return Promise.resolve("# Docs\n\nSelf-learning knowledge base (mock)." as unknown as T);
     case "event_publish":
       return Promise.resolve(undefined as unknown as T);
     default:
@@ -445,6 +449,8 @@ export const ipc = {
     invoke<ManifestSignature>("module_sign", { manifest }),
   moduleVerify: (manifest: ModuleManifest, signature: ManifestSignature) =>
     invoke<boolean>("module_verify", { manifest, signature }),
+  docsList: () => invoke<string[]>("docs_list"),
+  docsRead: (name: string) => invoke<string>("docs_read", { name }),
   modelList: () => invoke<ModelDef[]>("model_list"),
   modelGet: (id: string) => invoke<ModelDef>("model_get", { id }),
   modelSave: (def: ModelDef) => invoke<void>("model_save", { def }),

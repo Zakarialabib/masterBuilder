@@ -14,13 +14,16 @@ import {
   Sun,
   Moon,
   Menu,
+  BookOpen,
 } from "lucide-react";
 import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
 import { CommandPalette } from "./CommandPalette";
 import { SetupWizard } from "@/components/modules/SetupWizard";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
+import { KnowledgeDrawer } from "@/components/docs/KnowledgeDrawer";
 import { ipc } from "@/bindings/internal";
+import { useState, useEffect } from "react";
 
 const nav = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -40,6 +43,18 @@ export function AppShell() {
   const health = useHealth();
   const { data: modules, refetch } = useModules();
   const navigate = useNavigate();
+  const [knowledge, setKnowledge] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "?") {
+        e.preventDefault();
+        setKnowledge((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   return (
     <div className="flex h-full">
@@ -101,6 +116,13 @@ export function AppShell() {
             </span>
             <ThemeSwitcher />
             <button
+              onClick={() => setKnowledge(true)}
+              className="rounded-md bg-neutral-800 px-2 py-1 text-neutral-300 hover:bg-neutral-700"
+              title="Knowledge (⌘?)"
+            >
+              <BookOpen className="h-4 w-4" />
+            </button>
+            <button
               onClick={() => navigate("/settings")}
               className="rounded-md bg-neutral-800 px-3 py-1 hover:bg-neutral-700"
             >
@@ -123,6 +145,8 @@ export function AppShell() {
           }}
         />
       )}
+
+      <KnowledgeDrawer open={knowledge} onClose={() => setKnowledge(false)} />
     </div>
   );
 }
