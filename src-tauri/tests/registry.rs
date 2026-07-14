@@ -8,7 +8,11 @@ use master_modules::{Capability, ModuleClassification, ModuleManifest, ModuleSta
 use std::sync::Arc;
 
 fn temp_db() -> master::db::DbPool {
-    let dir = std::env::temp_dir().join(format!("master_test_db_{}", std::process::id()));
+    let unique = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let dir = std::env::temp_dir().join(format!("master_test_db_{}_{}", std::process::id(), unique));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("test.db");
