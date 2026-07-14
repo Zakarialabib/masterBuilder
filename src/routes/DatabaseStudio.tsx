@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { notify, useNotify } from "@/stores/notifications";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
+import { ImportDropzone } from "@/components/modules/ImportDropzone";
 
 const TYPES = ["TEXT", "INTEGER", "REAL", "BOOLEAN", "BLOB"] as const;
 
@@ -27,6 +28,8 @@ export function DatabaseStudio() {
   const navigate = useNavigate();
 
   const info = useTable(selected);
+
+  const qc = useQueryClient();
 
   const createTable = useCreateTable();
   const dropTable = useDropTable();
@@ -99,6 +102,15 @@ export function DatabaseStudio() {
           </button>
         }
       />
+
+      <Card
+        title="Import"
+        subtitle="Bring in an .sql, .db/.sqlite or .json file. Preview what will happen, then apply."
+      >
+        <ImportDropzone
+          onImported={(res) => qc.invalidateQueries({ queryKey: ["db", "tables"] })}
+        />
+      </Card>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
         {/* Sidebar: tables */}
