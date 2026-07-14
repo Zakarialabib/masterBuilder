@@ -88,7 +88,7 @@ export function CommandPalette() {
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-[480px] overflow-hidden rounded-lg border border-neutral-700 bg-neutral-900 p-2 shadow-xl"
+            className={`w-[480px] overflow-hidden rounded-lg border border-[var(--border)] bg-[var(--surface)] glass-surface p-2 shadow-xl`}
             onClick={(e) => e.stopPropagation()}
           >
             <input
@@ -96,8 +96,8 @@ export function CommandPalette() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               onKeyDown={onInputKey}
-              placeholder="Type a command…"
-              className="w-full rounded-md bg-neutral-800 px-3 py-2 text-sm outline-none"
+              placeholder={"Type a command…"}
+              className="w-full rounded-md bg-[var(--surface-2)] px-3 py-2 text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
             />
             <ul className="mt-2 space-y-1">
               {filtered.map((c, i) => (
@@ -105,8 +105,10 @@ export function CommandPalette() {
                   <button
                     onMouseEnter={() => setActive(i)}
                     onClick={() => run(c.to)}
-                    className={`w-full rounded-md px-3 py-2 text-left text-sm ${
-                      i === clampedActive ? "bg-violet-600/80 text-white" : "hover:bg-neutral-800"
+                    className={`w-full rounded-md px-3 py-2 text-left text-sm transition-colors ${
+                      i === clampedActive
+                        ? "bg-[var(--accent)] text-[var(--accent-contrast)]"
+                        : "text-[var(--text)] hover:bg-[var(--surface-2)]"
                     }`}
                   >
                     {c.label}
@@ -114,7 +116,7 @@ export function CommandPalette() {
                 </li>
               ))}
               {filtered.length === 0 && (
-                <li className="px-3 py-2 text-sm text-neutral-500">No matching command</li>
+                <li className="px-3 py-2 text-sm text-[var(--text-muted)]">No matching commands</li>
               )}
             </ul>
           </div>

@@ -13,6 +13,7 @@ import {
   Sun,
   Moon,
   Menu,
+  X,
   BookOpen,
   CircleUser,
   Store,
@@ -27,32 +28,34 @@ import {
 } from "lucide-react";
 import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
+import { useTheme } from "@/components/theme/ThemeProvider";
 import { CommandPalette } from "./CommandPalette";
 import { SetupWizard } from "@/components/modules/SetupWizard";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { KnowledgeDrawer } from "@/components/docs/KnowledgeDrawer";
 import { ipc } from "@/bindings/internal";
 import { useState, useEffect } from "react";
+import { useTranslation } from "react-i18next";
 
 const nav: { to: string; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; end?: boolean; section: string }[] = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, section: "Workspace" },
-  { to: "/modules", label: "Modules", icon: Boxes, section: "Workspace" },
-  { to: "/catalog", label: "Catalog", icon: Store, section: "Workspace" },
-  { to: "/roles", label: "Roles", icon: ShieldCheck, section: "Workspace" },
-  { to: "/database", label: "Database", icon: Database, section: "Data" },
-  { to: "/crud", label: "Crud Builder", icon: Table2, section: "Data" },
-  { to: "/config", label: "Configuration", icon: SlidersHorizontal, section: "Data" },
-  { to: "/models", label: "Model Builder", icon: Layers, section: "Data" },
-  { to: "/automation", label: "Automation", icon: Zap, section: "Build" },
-  { to: "/blocks", label: "Block Editor", icon: Blocks, section: "Build" },
-  { to: "/contacts", label: "Contacts", icon: Users, section: "Modules" },
-  { to: "/tasks", label: "Tasks", icon: CheckSquare, section: "Modules" },
-  { to: "/displays", label: "Displays", icon: Monitor, section: "Modules" },
-  { to: "/playlists", label: "Playlists", icon: ListMusic, section: "Modules" },
-  { to: "/invoices", label: "Invoices", icon: Receipt, section: "Modules" },
-  { to: "/logs", label: "Logs", icon: ScrollText, section: "System" },
-  { to: "/settings", label: "Settings", icon: Cog, section: "System" },
-  { to: "/theming", label: "Theming", icon: Palette, section: "System" },
+  { to: "/", label: "nav.dashboard", icon: LayoutDashboard, end: true, section: "nav.section.workspace" },
+  { to: "/modules", label: "nav.modules", icon: Boxes, section: "nav.section.workspace" },
+  { to: "/catalog", label: "nav.catalog", icon: Store, section: "nav.section.workspace" },
+  { to: "/roles", label: "nav.roles", icon: ShieldCheck, section: "nav.section.workspace" },
+  { to: "/database", label: "nav.database", icon: Database, section: "nav.section.data" },
+  { to: "/crud", label: "nav.crud", icon: Table2, section: "nav.section.data" },
+  { to: "/config", label: "nav.config", icon: SlidersHorizontal, section: "nav.section.data" },
+  { to: "/models", label: "nav.models", icon: Layers, section: "nav.section.data" },
+  { to: "/automation", label: "nav.automation", icon: Zap, section: "nav.section.build" },
+  { to: "/blocks", label: "nav.blocks", icon: Blocks, section: "nav.section.build" },
+  { to: "/contacts", label: "nav.contacts", icon: Users, section: "nav.section.modules" },
+  { to: "/tasks", label: "nav.tasks", icon: CheckSquare, section: "nav.section.modules" },
+  { to: "/displays", label: "nav.displays", icon: Monitor, section: "nav.section.modules" },
+  { to: "/playlists", label: "nav.playlists", icon: ListMusic, section: "nav.section.modules" },
+  { to: "/invoices", label: "nav.invoices", icon: Receipt, section: "nav.section.modules" },
+  { to: "/logs", label: "nav.logs", icon: ScrollText, section: "nav.section.system" },
+  { to: "/settings", label: "nav.settings", icon: Cog, section: "nav.section.system" },
+  { to: "/theming", label: "nav.theming", icon: Palette, section: "nav.section.system" },
 ];
 
 export function AppShell() {
@@ -62,8 +65,20 @@ export function AppShell() {
   const { data: modules, refetch } = useModules();
   const navigate = useNavigate();
   const location = useLocation();
+  const { surface } = useTheme();
+  // Liquid-glass is opt-in: only apply the glass paint when data-surface="glass"
+  // (the --glass-* tokens live inside that selector; under flat this stays inert).
+  const glassCls = surface === "glass" ? " glass-surface" : "";
   const [knowledge, setKnowledge] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
+  const { t } = useTranslation();
+  // Mobile (<md) off-canvas drawer state.
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Close the mobile drawer whenever the route changes.
+  useEffect(() => {
+    setMobileOpen(false);
+  }, [location.pathname]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -82,18 +97,35 @@ export function AppShell() {
 
   return (
     <div className="flex h-full">
+      <a href="#main" className="skip-link">
+        {t("a11y.skipToMain")}
+      </a>
+
+      {/* Mobile backdrop */}
+      {mobileOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 md:hidden"
+          onClick={() => setMobileOpen(false)}
+          aria-hidden="true"
+        />
+      )}
+
       <aside
+        aria-label="Primary"
         className={`${
-          sidebarCollapsed ? "w-16" : "w-60"
-        } shrink-0 border-r border-[var(--border)] bg-[var(--surface)] flex flex-col`}
+          sidebarCollapsed ? "md:w-16" : "md:w-60"
+        } fixed inset-y-0 left-0 z-50 w-60 transform border-r border-[var(--border)] bg-[var(--surface)]${glassCls} transition-transform duration-200 md:static md:translate-x-0 ${
+          mobileOpen ? "translate-x-0" : "-translate-x-full"
+        } flex flex-col`}
       >
         <div className="flex items-center gap-2 p-4 font-semibold text-[var(--text)]">
+          {/* Desktop: collapse toggle. Mobile: close drawer. */}
           <button
-            onClick={toggleSidebar}
+            onClick={() => (mobileOpen ? setMobileOpen(false) : toggleSidebar())}
             className="text-[var(--text-muted)] hover:text-[var(--text)]"
-            title={sidebarCollapsed ? "Expand" : "Collapse"}
+            aria-label={mobileOpen ? t("action.closeMenu") : sidebarCollapsed ? t("action.expandSidebar") : t("action.collapseSidebar")}
           >
-            <Menu size={18} />
+            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
           </button>
           {!sidebarCollapsed && (
             <div className="flex items-center gap-2">
@@ -101,11 +133,11 @@ export function AppShell() {
                 className="inline-block h-2.5 w-2.5 rounded-full"
                 style={{ background: "var(--accent)" }}
               />
-              <span>Master</span>
+              <span>{t("brand.name")}</span>
             </div>
           )}
         </div>
-        <nav className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
+        <nav aria-label="Primary" className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
           {nav.map((n, i) => {
             const prev = nav[i - 1];
             const showHeader = !prev || prev.section !== n.section;
@@ -113,7 +145,7 @@ export function AppShell() {
               <div key={n.to}>
                 {showHeader && !sidebarCollapsed && (
                   <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
-                    {n.section}
+                    {t(n.section)}
                   </div>
                 )}
                 <NavLink
@@ -128,7 +160,7 @@ export function AppShell() {
                   }
                 >
                   <n.icon size={18} />
-                  {!sidebarCollapsed && <span className="truncate">{n.label}</span>}
+                  {!sidebarCollapsed && <span className="truncate">{t(n.label)}</span>}
                 </NavLink>
               </div>
             );
@@ -138,24 +170,34 @@ export function AppShell() {
           <button
             onClick={toggleDark}
             className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-            title={dark ? "Switch to light" : "Switch to dark"}
+            aria-label={dark ? t("action.lightMode") : t("action.darkMode")}
           >
             {dark ? <Sun size={18} /> : <Moon size={18} />}
-            {!sidebarCollapsed && <span>{dark ? "Light mode" : "Dark mode"}</span>}
+            {!sidebarCollapsed && <span>{dark ? t("action.lightMode") : t("action.darkMode")}</span>}
           </button>
           <button
             onClick={() => logout.mutate()}
             className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+            aria-label={t("action.logout")}
           >
             <LogOut size={18} />
-            {!sidebarCollapsed && <span>Logout</span>}
+            {!sidebarCollapsed && <span>{t("action.logout")}</span>}
           </button>
         </div>
       </aside>
 
-      <main className="flex-1 flex flex-col min-w-0">
+      <main id="main" tabIndex={-1} aria-label="Main content" className="flex-1 flex flex-col min-w-0 outline-none">
         {/* Top bar: cleanly grouped into [search | breadcrumb | actions] */}
-        <header className="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+        <header aria-label="Top bar" className={`flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)]${glassCls} px-4 py-2.5`}>
+          {/* Mobile: hamburger to open the drawer */}
+          <button
+            onClick={() => setMobileOpen(true)}
+            className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)] md:hidden"
+            aria-label={t("action.openMenu")}
+          >
+            <Menu size={18} />
+          </button>
+
           {/* Left: command palette */}
           <div className="flex items-center gap-2">
             <CommandPalette />
@@ -175,11 +217,11 @@ export function AppShell() {
           <div className="ml-auto flex items-center divide-x divide-[var(--border)]">
             {/* System status group */}
             <div className="flex items-center gap-3 pr-3 text-xs">
-              <HealthDot ok={health.data?.db} label="DB" />
-              <HealthDot ok={health.data?.auth} label="Auth" />
+              <HealthDot ok={health.data?.db} label={t("health.db")} />
+              <HealthDot ok={health.data?.auth} label={t("health.auth")} />
               <span className="text-[var(--text-muted)]">
                 <span className="font-medium text-[var(--text)]">{modules?.length ?? 0}</span>{" "}
-                modules
+                {t("health.modules")}
               </span>
             </div>
 
@@ -188,7 +230,8 @@ export function AppShell() {
               <button
                 onClick={() => setThemeOpen((o) => !o)}
                 className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-                title="Theme"
+                aria-label={t("action.theme")}
+                aria-expanded={themeOpen}
               >
                 <Sun size={16} />
               </button>
@@ -197,8 +240,9 @@ export function AppShell() {
                   <div
                     className="fixed inset-0 z-40"
                     onClick={() => setThemeOpen(false)}
+                    aria-hidden="true"
                   />
-                  <div className="absolute right-0 top-full z-50 mt-2 w-[420px] rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-2xl">
+                  <div className={`absolute right-0 top-full z-50 mt-2 w-[420px] rounded-xl border border-[var(--border)] bg-[var(--surface)]${glassCls} p-3 shadow-2xl`}>
                     <ThemeSwitcher />
                   </div>
                 </>
@@ -210,14 +254,14 @@ export function AppShell() {
               <button
                 onClick={() => setKnowledge(true)}
                 className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-                title="Knowledge (⌘?)"
+                aria-label={t("action.knowledge")}
               >
                 <BookOpen size={16} />
               </button>
               <button
                 onClick={() => navigate("/settings")}
                 className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-                title="Account"
+                aria-label={t("action.account")}
               >
                 <CircleUser size={16} />
               </button>
@@ -255,6 +299,7 @@ function HealthDot({ ok, label }: { ok?: boolean; label: string }) {
         className={`h-2 w-2 rounded-full ${
           ok ? "bg-emerald-500" : "bg-neutral-500"
         }`}
+        aria-hidden="true"
       />
       <span className="text-[var(--text-muted)]">{label}</span>
     </span>
