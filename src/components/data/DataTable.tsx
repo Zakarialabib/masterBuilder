@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronUp, ChevronDown, Trash2, Plus } from "lucide-react";
+import { ChevronUp, ChevronDown, Trash2, Plus, Pencil } from "lucide-react";
 import { EditableCell } from "./EditableCell";
 
 export interface ColumnDef<T> {
@@ -20,6 +20,8 @@ export interface DataTableProps<T extends { id?: number | string }> {
   loading?: boolean;
   onRowDelete?: (row: T) => void;
   onRowAdd?: () => void;
+  /** Open a per-row edit affordance (e.g. a modal form). */
+  onRowEdit?: (row: T) => void;
   onCellCommit?: (row: T, key: keyof T & string, value: unknown) => void;
   /** Show built-in edit/delete affordances per row. */
   actions?: boolean;
@@ -39,6 +41,7 @@ export function DataTable<T extends { id?: number | string }>({
   loading,
   onRowDelete,
   onRowAdd,
+  onRowEdit,
   onCellCommit,
   actions = true,
   emptyMessage = "No rows yet.",
@@ -140,6 +143,15 @@ export function DataTable<T extends { id?: number | string }>({
                             title="Add row"
                           >
                             <Plus className="h-4 w-4" />
+                          </button>
+                        )}
+                        {onRowEdit && (
+                          <button
+                            onClick={() => onRowEdit(row)}
+                            className="rounded p-1 text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                            title="Edit row"
+                          >
+                            <Pencil className="h-4 w-4" />
                           </button>
                         )}
                         {onRowDelete && (

@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Plus, Pencil, Trash2, Table2, Save, X, Filter, ArrowUpDown, Table2 as TableIcon, Sparkles } from "lucide-react";
+import { Plus, Table2, Save, X, Filter, ArrowUpDown, Table2 as TableIcon, Sparkles } from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   useTables,
@@ -11,6 +11,7 @@ import {
 } from "@/hooks/useDatabase";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
+import { DataTable, type ColumnDef } from "@/components/data/DataTable";
 /** Coerce a raw form string into the column's declared JSON type. */
 function coerce(raw: string, type: string): unknown {
   if (type === "INTEGER" || type === "REAL") return raw === "" ? (type === "REAL" ? 0 : 0) : Number(raw);
@@ -132,9 +133,20 @@ export function CrudBuilder() {
     offset,
   });
   const del = useDeleteRow();
+  const update = useUpdateRow();
 
-  const columns = useMemo(
+  const columnSpecs = useMemo(
     () => (info.data?.columns ?? []).map((c) => ({ name: c.name, type: c.type, pk: c.pk })) ?? [],
+    [info.data]
+  );
+
+  const dataColumns = useMemo<ColumnDef<Record<string, unknown>>[]>(
+    () =>
+      (info.data?.columns ?? []).map((c) => ({
+        key: c.name,
+        header: c.name,
+        editable: !c.pk,
+      })) as ColumnDef<Record<string, unknown>>[],
     [info.data]
   );
 
@@ -222,7 +234,7 @@ export function CrudBuilder() {
                 className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
               >
                 <option value="">— filter column —</option>
-                {columns.map((c) => (
+                {columnSpecs.map((c) => (
                   <option key={c.name} value={c.name}>{c.name}</option>
                 ))}
               </select>
@@ -245,7 +257,7 @@ export function CrudBuilder() {
                 className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
               >
                 <option value="">— order by —</option>
-                {columns.map((c) => (
+                {columnSpecs.map((c) => (
                   <option key={c.name} value={c.name}>{c.name}</option>
                 ))}
               </select>
@@ -264,7 +276,7 @@ export function CrudBuilder() {
             {adding && info.data && (
               <CellForm
                 table={selected}
-                columns={columns}
+                columns={columnSpecs}
                 initial={null}
                 onDone={() => setAdding(false)}
               />
@@ -272,60 +284,32 @@ export function CrudBuilder() {
             {editing && info.data && (
               <CellForm
                 table={selected}
-                columns={columns}
+                columns={columnSpecs}
                 initial={editing}
                 onDone={() => setEditing(null)}
               />
             )}
 
             <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase opacity-60">
-                    {columns.map((c) => (
-                      <th key={c.name} className="border-b border-neutral-800 px-2 py-1">
-                        {c.name}
-                      </th>
-                    ))}
-                    <th className="border-b border-neutral-800 px-2 py-1" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.data?.rows.map((row: Record<string, unknown>, i) => (
-                    <tr key={i} className="hover:bg-neutral-800/40">
-                      {columns.map((c) => (
-                        <td key={c.name} className="border-b border-neutral-900 px-2 py-1">
-                          {String(row[c.name] ?? "")}
-                        </td>
-                      ))}
-                      <td className="space-x-1 border-b border-neutral-900 px-2 py-1 text-right">
-                        <button
-                          onClick={() => {
-                            setEditing(row);
-                            setAdding(false);
-                          }}
-                          className="text-sky-400"
-                        >
-                          <Pencil className="inline h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          onClick={() => del.mutateAsync({ table: selected, id: Number(row.id) })}
-                          className="text-rose-400"
-                        >
-                          <Trash2 className="inline h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {rows.data?.rows.length === 0 && (
-                    <tr>
-                      <td colSpan={99} className="px-2 py-6 text-center text-xs opacity-50">
-                        No rows — add one above.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+              <DataTable<Record<string, unknown> & { id?: string | number }>
+                columns={dataColumns}
+                rows={rows.data?.rows as (Record<string, unknown> & { id?: string | number })[] ?? []}
+                loading={rows.isLoading}
+                actions
+                emptyMessage="No rows — add one above."
+                onCellCommit={(row, key, value) =>
+                  update.mutateAsync({ table: selected, id: Number(row.id), values: { [key]: value } })
+                }
+                onRowEdit={(row) => {
+                  setEditing(row);
+                  setAdding(false);
+                }}
+                onRowDelete={(row) => del.mutateAsync({ table: selected, id: Number(row.id) })}
+                onRowAdd={() => {
+                  setAdding(true);
+                  setEditing(null);
+                }}
+              />
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs">

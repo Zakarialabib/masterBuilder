@@ -1,10 +1,13 @@
-import { Plus, Trash2, Webhook as WebhookIcon, Zap, ScrollText, Send, Sparkles, Inbox } from "lucide-react";
+import { Plus, Trash2, Webhook as WebhookIcon, Zap, ScrollText, Send, Sparkles, Inbox, Boxes } from "lucide-react";
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import type {
   AutomationAction,
   AutomationRule,
+  ModuleDetail,
   WebhookEndpoint,
 } from "@/bindings/internal";
+import { ipc } from "@/bindings/internal";
 import { notify } from "@/stores/notifications";
 import {
   useAutomationRules,
@@ -16,6 +19,7 @@ import {
   useEventLog,
   usePublishEvent,
 } from "@/hooks/useAutomation";
+import { useModules } from "@/hooks";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 
@@ -53,6 +57,24 @@ export function Automation() {
   const [wh, setWh] = useState<WebhookEndpoint>(emptyWebhook());
   const [testName, setTestName] = useState("demo.event");
   const [testPayload, setTestPayload] = useState('{ "hello": "world" }');
+
+  // Surface module-declared events (from manifests) as selectable rule triggers.
+  const modules = useModules();
+  const moduleEvents = useQuery({
+    queryKey: ["module-event-triggers"],
+    enabled: !!modules.data && modules.data.length > 0,
+    queryFn: async (): Promise<{ module: string; name: string; events: string[] }[]> => {
+      const list = modules.data ?? [];
+      const details = await Promise.all(
+        list.map((m) => ipc.moduleManifest(m.id).catch(() => null)),
+      );
+      return details
+        .filter((d): d is ModuleDetail => !!d && Array.isArray(d.events) && d.events.length > 0)
+        .map((d) => ({ module: d.id, name: d.name, events: d.events }));
+    },
+  });
+
+  const setTrigger = (event: string) => setRule({ ...rule, trigger_event: event });
 
   const addAction = () =>
     setRule((r) => ({
@@ -114,6 +136,53 @@ export function Automation() {
                 onChange={(e) => setRule({ ...rule, trigger_event: e.target.value })}
                 className="rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs"
               />
+            </div>
+
+            {/* Module-declared events as trigger sources */}
+            <div className="space-y-2 rounded border border-[var(--border)] bg-[var(--surface)] p-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-[var(--text)]">
+                <Boxes className="h-3.5 w-3.5 text-[var(--accent)]" /> Module events
+                <span className="text-[var(--text-muted)]">
+                  ({moduleEvents.data?.reduce((n, m) => n + m.events.length, 0) ?? 0})
+                </span>
+                <span className="ml-auto text-[var(--text-muted)]">
+                  click to set as trigger
+                </span>
+              </div>
+              {moduleEvents.isLoading ? (
+                <p className="text-xs text-[var(--text-muted)]">Loading module events…</p>
+              ) : moduleEvents.data && moduleEvents.data.length > 0 ? (
+                <div className="space-y-2">
+                  {moduleEvents.data.map((m) => (
+                    <div key={m.module} className="space-y-1">
+                      <div className="text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                        {m.name}
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {m.events.map((ev) => (
+                          <button
+                            key={ev}
+                            type="button"
+                            title={`${m.name}: ${ev}`}
+                            onClick={() => setTrigger(ev)}
+                            className={`rounded-md border px-2 py-0.5 text-xs transition-colors ${
+                              rule.trigger_event === ev
+                                ? "border-[var(--accent)] bg-[var(--accent)]/15 text-[var(--text)]"
+                                : "border-[var(--border)] bg-[var(--surface-2)] text-[var(--text-muted)] hover:text-[var(--text)]"
+                            }`}
+                          >
+                            {ev}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-[var(--text-muted)]">
+                  No module-declared events. Install a module that emits events to use it as a trigger.
+                </p>
+              )}
             </div>
 
             {rule.actions.map((a, i) => (
