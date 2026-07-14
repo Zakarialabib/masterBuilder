@@ -1,8 +1,60 @@
 @import "tailwindcss";
 
+/*
+  Design tokens as CSS variables. Theming = swapping these vars on <html>
+  via data-theme / data-accent attributes (see ThemeProvider). Tailwind 4
+  @theme taps a few of these so utilities like bg-surface still work, but the
+  app primarily references var(--...) directly so themes stay portable across
+  sibling apps (smeMaster / Simple-Signage) without rebuilding Tailwind.
+*/
+
 :root {
+  /* surface scale (dark default) */
+  --bg: #0a0a0b;
+  --surface: #141417;
+  --surface-2: #1c1c20;
+  --border: #2a2a30;
+  --text: #f4f4f5;
+  --text-muted: #a1a1aa;
+  --ring: #3f3f46;
+
+  /* brand accent (overridden by [data-accent]) */
+  --accent: #8b5cf6;
+  --accent-contrast: #ffffff;
+  --accent-soft: rgba(139, 92, 246, 0.15);
+
+  /* semantic */
+  --success: #22c55e;
+  --warning: #f59e0b;
+  --danger: #ef4444;
+
+  /* radius + motion */
+  --radius: 14px;
+  --radius-sm: 9px;
+  --speed: 0.28s;
+
   color-scheme: dark;
 }
+
+/* light surface scale */
+html[data-theme="light"] {
+  --bg: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f0f0f2;
+  --border: #e3e3e8;
+  --text: #18181b;
+  --text-muted: #6b7280;
+  --ring: #d4d4d8;
+  --accent-soft: rgba(139, 92, 246, 0.12);
+  color-scheme: light;
+}
+
+/* accent presets */
+html[data-accent="violet"] { --accent: #8b5cf6; --accent-contrast: #fff; }
+html[data-accent="blue"]   { --accent: #3b82f6; --accent-contrast: #fff; }
+html[data-accent="emerald"]{ --accent: #10b981; --accent-contrast: #06281d; }
+html[data-accent="rose"]   { --accent: #f43f5e; --accent-contrast: #fff; }
+html[data-accent="amber"]  { --accent: #f59e0b; --accent-contrast: #3a2600; }
 
 html,
 body,
@@ -12,11 +64,9 @@ body,
 }
 
 body {
-  @apply bg-neutral-950 text-neutral-100 antialiased;
+  background: var(--bg);
+  color: var(--text);
   font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-}
-
-/* Light theme overrides when html:not(.dark) */
-html:not(.dark) body {
-  @apply bg-neutral-50 text-neutral-900;
+  -webkit-font-smoothing: antialiased;
+  transition: background var(--speed) ease, color var(--speed) ease;
 }

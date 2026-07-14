@@ -19,6 +19,7 @@ import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
 import { CommandPalette } from "./CommandPalette";
 import { SetupWizard } from "@/components/modules/SetupWizard";
+import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
 import { ipc } from "@/bindings/internal";
 
 const nav = [
@@ -98,6 +99,7 @@ export function AppShell() {
             <span className="text-neutral-400">
               {modules?.length ?? 0} modules
             </span>
+            <ThemeSwitcher />
             <button
               onClick={() => navigate("/settings")}
               className="rounded-md bg-neutral-800 px-3 py-1 hover:bg-neutral-700"
