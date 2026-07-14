@@ -302,7 +302,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <div className="flex-1 overflow-auto p-5">
+        <div className="flex-1 overflow-auto p-5 pb-20 md:pb-5">
           <Outlet />
         </div>
       </main>
@@ -321,6 +321,38 @@ export function AppShell() {
       )}
 
       <KnowledgeDrawer open={knowledge} onClose={() => setKnowledge(false)} />
+
+      {/* Mobile bottom tab bar (Phase G): primary destinations on small screens. */}
+      <nav
+        aria-label="Primary mobile"
+        className="fixed inset-x-0 bottom-0 z-40 flex border-t border-[var(--border)] bg-[var(--surface)]/95 backdrop-blur md:hidden"
+      >
+        {visibleNav
+          .filter((n) =>
+            ["/", "/modules", "/catalog", "/database", "/settings"].includes(n.to),
+          )
+          .map((n) => {
+            const isActive = n.end
+              ? location.pathname === n.to
+              : location.pathname.startsWith(n.to);
+            const Icon = n.icon;
+            return (
+              <NavLink
+                key={n.to}
+                to={n.to}
+                end={n.end}
+                className={`flex flex-1 flex-col items-center gap-0.5 py-2 text-[10px] font-medium transition ${
+                  isActive
+                    ? "text-[var(--accent)]"
+                    : "text-[var(--text-muted)] hover:text-[var(--text)]"
+                }`}
+              >
+                <Icon size={20} />
+                <span>{n.label}</span>
+              </NavLink>
+            );
+          })}
+      </nav>
     </div>
   );
 }

@@ -1,0 +1,19 @@
+{
+  "name": "Master — Modular Builder",
+  "short_name": "Master",
+  "description": "Manifest-driven modular platform: author, install, and run modules with a built-in builder, catalog, and RBAC.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0b0e14",
+  "theme_color": "#0b0e14",
+  "orientation": "any",
+  "icons": [
+    {
+      "src": "/icon.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
