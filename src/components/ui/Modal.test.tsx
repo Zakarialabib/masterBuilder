@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { screen, fireEvent } from "@testing-library/react";
 import { Modal } from "@/components/ui/Modal";
+import { renderWithProviders as render } from "@/test/render";
 
 describe("Modal", () => {
   it("renders content when open is true", () => {
