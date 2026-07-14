@@ -400,6 +400,8 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
       } as unknown as T);
     case "module_verify":
       return Promise.resolve(true as unknown as T);
+    case "module_rescan":
+      return Promise.resolve(0 as unknown as T);
     case "event_publish":
       return Promise.resolve(undefined as unknown as T);
     default:
@@ -438,6 +440,7 @@ export const ipc = {
   moduleStart: (id: string) => invoke<void>("module_start", { id }),
   moduleStop: (id: string) => invoke<void>("module_stop", { id }),
   moduleRestart: (id: string) => invoke<void>("module_restart", { id }),
+  moduleRescan: () => invoke<number>("module_rescan"),
   moduleSign: (manifest: ModuleManifest) =>
     invoke<ManifestSignature>("module_sign", { manifest }),
   moduleVerify: (manifest: ModuleManifest, signature: ManifestSignature) =>

@@ -1,0 +1,129 @@
+import { motion } from "framer-motion";
+import { ShieldCheck, ShieldAlert, Lock } from "lucide-react";
+import type { Capability, ModuleClassification, ModuleInfo } from "@/bindings/internal";
+
+const statusColor: Record<string, string> = {
+  active: "bg-emerald-500",
+  registered: "bg-neutral-500",
+  starting: "bg-amber-500",
+  stopping: "bg-amber-500",
+  stopped: "bg-neutral-700",
+  failed: "bg-red-500",
+};
+
+const classificationLabel: Record<ModuleClassification, string> = {
+  infrastructure: "Infrastructure",
+  optional: "Optional",
+  app: "App",
+};
+
+export interface ModuleCardProps {
+  module: ModuleInfo;
+  /** required tier for the module, if gated. */
+  tier?: "pro" | "enterprise";
+  onChoose: () => void;
+  onRestart: () => void;
+  onStop: () => void;
+}
+
+/**
+ * Presentational module card. Glassmorphism surface, capability + signature
+ * badges, and a status pill. Pure (no data fetching) so it is unit-testable.
+ */
+export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop }: ModuleCardProps) {
+  const isActive = m.status === "active";
+  const isFailed = m.status === "failed";
+  return (
+    <motion.div
+      layout
+      initial={{ opacity: 0, y: 18, scale: 0.98 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      exit={{ opacity: 0, scale: 0.96 }}
+      transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+      whileHover={{ y: -4 }}
+      className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 shadow-xl shadow-black/30 backdrop-blur-xl"
+    >
+      {/* sheen */}
+      <div className="pointer-events-none absolute -inset-px rounded-2xl bg-gradient-to-br from-white/10 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100" />
+
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2 font-semibold text-neutral-50">
+            {m.name}
+            {tier && (
+              <span className="flex items-center gap-0.5 rounded bg-amber-500/20 px-1 text-[10px] uppercase text-amber-300">
+                <Lock className="h-3 w-3" /> {tier}
+              </span>
+            )}
+          </div>
+          <div className="mt-0.5 text-xs text-neutral-500">
+            {m.id} · v{m.version}
+          </div>
+        </div>
+        <span
+          className={`h-2.5 w-2.5 shrink-0 rounded-full ${statusColor[m.status] ?? "bg-neutral-500"}`}
+          title={m.status}
+        />
+      </div>
+
+      {/* signature + capabilities */}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5 text-[10px]">
+        <span
+          className={`flex items-center gap-1 rounded px-1.5 py-0.5 ${
+            m.signed
+              ? "bg-emerald-500/15 text-emerald-300"
+              : "bg-neutral-700/70 text-neutral-400"
+          }`}
+          title="Ed25519 manifest signature"
+        >
+          {m.signed ? <ShieldCheck className="h-3 w-3" /> : <ShieldAlert className="h-3 w-3" />}
+          {m.signed ? "signed" : "unsigned"}
+        </span>
+        {m.capabilities.map((c: Capability) => (
+          <span
+            key={c}
+            className="rounded bg-sky-500/15 px-1.5 py-0.5 text-sky-300"
+            title={`capability: ${c}`}
+          >
+            {c}
+          </span>
+        ))}
+      </div>
+
+      <div className="mt-4 flex items-center justify-between">
+        <span className="rounded bg-neutral-800/80 px-2 py-0.5 text-xs uppercase tracking-wide text-neutral-400">
+          {classificationLabel[m.classification] ?? m.classification}
+        </span>
+        <div className="flex items-center gap-2">
+          {isFailed && (
+            <span className="text-xs text-red-400">quarantined</span>
+          )}
+          {isActive ? (
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onRestart}
+                className="rounded-md bg-amber-600/90 px-2 py-1 text-xs font-medium text-white transition hover:bg-amber-500"
+              >
+                Restart
+              </button>
+              <button
+                onClick={onStop}
+                className="rounded-md bg-rose-600/90 px-2 py-1 text-xs font-medium text-white transition hover:bg-rose-500"
+              >
+                Stop
+              </button>
+            </div>
+          ) : (
+            <button
+              onClick={onChoose}
+              disabled={isFailed}
+              className="flex items-center gap-1 rounded-md bg-violet-600 px-2 py-1 text-xs font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Choose
+            </button>
+          )}
+        </div>
+      </div>
+    </motion.div>
+  );
+}
