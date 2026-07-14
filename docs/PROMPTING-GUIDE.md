@@ -38,7 +38,7 @@ Read `module-manifests/<id>.json`. Using its `tables`, `events`, and
 4. For each config_field in manifest.config_fields, renders an input in a
    "Settings" card.
 5. Empty state with "Create your first <entity>" when no rows.
-6. Add a <Route> in App.tsx + a nav entry in AppShell.
+6. Add a `<Route>` in `src/components/ui/AnimatedRoutes.tsx` + a nav entry in `AppShell.tsx`.
 
 Follow the page shape: PageHeader → Card → content → EmptyState.
 Use design tokens: bg-[var(--surface)], text-[var(--text)].
@@ -151,7 +151,7 @@ PageHeader actions that clears everything after confirmation.
 ```
 ROLE: leaf agent
 SCOPE: Build the <Module> page
-OWNED FILES: src/routes/<Name>.tsx (new), src/App.tsx (add Route only)
+OWNED FILES: src/routes/<Name>.tsx (new), src/components/ui/AnimatedRoutes.tsx (add Route only)
 READ-ONLY: src/hooks/*, src/bindings/internal.ts, src/components/ui/*
 TASK:
 1. Read module-manifests/<id>.json for the module's tables, events, config_fields.
@@ -161,8 +161,8 @@ TASK:
    - For events: pills section
    - For config_fields: Settings card with inputs
    - Empty state when no data
-3. Add a <Route path="/<name>" element={<Name/>}> in App.tsx
-4. Add a nav entry in AppShell (icon from lucide-react)
+3. Add a `<Route path="/<name>" element={<Name/>}>` in `src/components/ui/AnimatedRoutes.tsx`
+4. Add a nav entry in `AppShell.tsx` (icon from lucide-react)
 VERIFICATION: npx tsc --noEmit 0; npx vite build ok
 CONSTRAINTS: no commit/push; use ipc.* not invoke(); use var(--*) tokens
 RETURN: summary of changes

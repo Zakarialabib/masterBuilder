@@ -20,8 +20,8 @@ import {
   Users,
   CheckSquare,
   Monitor,
-  ListVideo,
-  FileText,
+  ListMusic,
+  Receipt,
 } from "lucide-react";
 import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
@@ -37,6 +37,11 @@ const nav = [
   { to: "/modules", label: "Modules", icon: Boxes },
   { to: "/catalog", label: "Catalog", icon: Store },
   { to: "/roles", label: "Roles", icon: ShieldCheck },
+  { to: "/contacts", label: "Contacts", icon: Users },
+  { to: "/tasks", label: "Tasks", icon: CheckSquare },
+  { to: "/displays", label: "Displays", icon: Monitor },
+  { to: "/playlists", label: "Playlists", icon: ListMusic },
+  { to: "/invoices", label: "Invoices", icon: Receipt },
   { to: "/database", label: "Database", icon: Database },
   { to: "/crud", label: "Crud Builder", icon: Table2 },
   { to: "/models", label: "Model Builder", icon: Layers },
@@ -46,8 +51,8 @@ const nav = [
   { to: "/contacts", label: "Contacts", icon: Users },
   { to: "/tasks", label: "Tasks", icon: CheckSquare },
   { to: "/displays", label: "Displays", icon: Monitor },
-  { to: "/playlists", label: "Playlists", icon: ListVideo },
-  { to: "/invoices", label: "Invoices", icon: FileText },
+  { to: "/playlists", label: "Playlists", icon: ListMusic },
+  { to: "/invoices", label: "Invoices", icon: Receipt },
   { to: "/settings", label: "Settings", icon: Cog },
 ];
 

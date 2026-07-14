@@ -43,6 +43,10 @@
 | V3 | Theming customization | [09](./specs/09-theming-app-config.md) | §37 |
 | V4 | App configuration surface | [09](./specs/09-theming-app-config.md) | §37 |
 | V5 | Setup Wizard (stepper with module-contributed steps) | [08](./specs/08-setup-wizard.md) | §38 |
+| Q | Capability enforcement + Ed25519 manifest signing | [07](./specs/07-licensing-entitlements.md) | §30 (shipped before the DX track label; `crm.json` is a live signed module + `CapabilityGate`) |
+| V4 N3 | Render module `config_fields` in Settings + Wizard | [09](./specs/09-theming-app-config.md) | §39 (read-only; value-persist deferred) |
+| R | Local catalog + marketplace (slice 1) | — | §41 |
+| T | RBAC (slice 1: roles + actor_roles + rbac_check) | — | §42 |
 
 ---
 
@@ -50,13 +54,12 @@
 
 | # | Phase | Deliverable | Spec | Why now | Owner |
 |---|-------|-------------|------|---------|-------|
-| 1 | **Q** | Capability enforcement + Ed25519 manifest signing | [07](./specs/07-licensing-entitlements.md) | Security foundation — gates all module trust | serialized (Rust + SDK + binding) |
-| 2 | **V4 N3** | Render module `config_fields` in Settings + Wizard | [09](./specs/09-theming-app-config.md) | `ModuleInfo` binding needs `config_fields` field — unblocks full V4 | serialized (Rust + SDK + binding) |
-| 3 | **R** | Remote catalog + marketplace | — | Capstone feature — makes modules installable at runtime | serialized (backend + UI) |
-| 4 | **T** | RBAC / workspaces / module migrations / i18n | — | Multi-tenant foundation | mixed |
-| 5 | **U** | Observability + mobile parity | — | Production readiness | mixed |
-| 6 | **CV1–CV5** | Convergence: shared-kernel → pilot CRM → pilot Signage → suite gating → full port | [MODULAR-COMPARISON](./MODULAR-COMPARISON-AND-ROADMAP.md) | The thesis: unite smeMaster + Simple-Signage into Master | mixed |
-| 7 | **EX1–EX6** | Excellence: docs site, i18n adoption, tests/CI, security, a11y, governance | — | Polish track | mixed |
+| 1 | **T (cont.)** | RBAC boundary enforcement (gate module/IPC by role) + user-directory/workspaces | — | Turn `rbac_check` into real access control | serialized (Rust + binding) |
+| 2 | **R (cont.)** | Remote catalog registry (HTTP fetch), versioning, update/rollback | — | Promote local `catalog/` stand-in to a real registry | serialized (backend + UI) |
+| 3 | **Module-page core** | Generic manifest-driven `ModulePage` (`/modules/:id`) rendering any manifest's tables/events/config — converts all 59 manifests into pages | — | Robust core: one surface, every module | mixed |
+| 4 | **U** | Observability + mobile parity | — | Production readiness | mixed |
+| 5 | **CV1–CV5** | Convergence: shared-kernel → pilot CRM → pilot Signage → suite gating → full port | [MODULAR-COMPARISON](./MODULAR-COMPARISON-AND-ROADMAP.md) | The thesis: unite smeMaster + Simple-Signage into Master | mixed |
+| 6 | **EX1–EX6** | Excellence: docs site, i18n adoption, tests/CI, security, a11y, governance | — | Polish track | mixed |
 
 ---
 
