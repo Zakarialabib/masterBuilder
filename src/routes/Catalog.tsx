@@ -19,6 +19,45 @@ const classificationStyle: Record<ModuleClassification, string> = {
   app: "bg-emerald-500/15 text-emerald-300",
 };
 
+const providesGroups = (entry: CatalogEntry) =>
+  [
+    { label: "Tables", items: entry.tables },
+    { label: "Events", items: entry.events },
+    { label: "Capabilities", items: entry.capabilities },
+    { label: "Config", items: entry.config_keys },
+  ].filter((g) => g.items.length > 0);
+
+function ProvidesSection({ entry }: { entry: CatalogEntry }) {
+  const groups = providesGroups(entry);
+  if (groups.length === 0) return null;
+  return (
+    <div className="mt-3 space-y-2 border-t border-[var(--border)] pt-3">
+      <div className="text-[10px] font-medium uppercase tracking-wide text-[var(--text-muted)]">
+        Provides
+      </div>
+      <div className="space-y-1.5">
+        {groups.map((g) => (
+          <div key={g.label} className="flex flex-wrap items-center gap-1.5">
+            <span className="w-20 shrink-0 text-xs text-[var(--text-muted)]">
+              {g.label}
+            </span>
+            <div className="flex flex-wrap gap-1">
+              {g.items.map((item) => (
+                <span
+                  key={item}
+                  className="rounded-md bg-white/[0.04] px-1.5 py-0.5 text-xs text-[var(--text-muted)]"
+                >
+                  {item}
+                </span>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Catalog() {
   const [entries, setEntries] = useState<CatalogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -176,9 +215,12 @@ export function Catalog() {
                     </span>
                   </div>
 
-                  <p className="mt-3 line-clamp-3 flex-1 text-sm text-[var(--text-muted)]">
-                    {e.description}
-                  </p>
+                  <div className="mt-3 flex-1">
+                    <p className="line-clamp-3 text-sm text-[var(--text-muted)]">
+                      {e.description}
+                    </p>
+                    <ProvidesSection entry={e} />
+                  </div>
 
                   <div className="mt-4 flex items-center justify-between gap-2">
                     {e.installed ? (
