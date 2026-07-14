@@ -26,7 +26,6 @@ use automation::AutomationEngine;
 use logging::LogRingBuffer;
 use models::ModelRegistry;
 use modules::ModuleRegistry;
-use rbac::RbacEngine;
 use std::sync::Arc;
 use tauri::Manager;
 use tracing_subscriber::prelude::*;
@@ -187,6 +186,7 @@ pub fn run() {
             ipc::queue_completed,
             // modules
             ipc::modules_list,
+            ipc::module_manifest,
             ipc::module_status,
             ipc::module_ensure_active,
             ipc::module_start,

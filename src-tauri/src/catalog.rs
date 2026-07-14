@@ -9,7 +9,7 @@
 //! `ensure_active` so installed modules behave exactly like bundled ones.
 
 use crate::error::AppError;
-use master_modules::{ModuleClassification, ModuleInfo, ModuleManifest};
+use master_modules::{ModuleInfo, ModuleManifest};
 use std::path::PathBuf;
 
 /// A catalog entry: a manifest available to install.

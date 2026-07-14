@@ -5,10 +5,11 @@
 
 use crate::error::AppError;
 use crate::db::{DbConn, DbPool};
+use base64::Engine;
 use rusqlite::types::Value as SqlValue;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use master_modules::query::{Filter, QueryRequest, QueryResult};
+use master_modules::query::{QueryRequest, QueryResult};
 
 /// Column definition used when creating a table at runtime.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -581,7 +582,8 @@ pub fn import_file(
             })
         }
         crate::ipc::DbImportKind::Db => {
-            let bytes = base64::decode(req.content.trim())
+            let bytes = base64::engine::general_purpose::STANDARD
+                .decode(req.content.trim())
                 .map_err(|e| AppError::InvalidInput(format!("invalid .db base64: {e}")))?;
             import_sqlite_binary(conn, &bytes)
         }
@@ -637,7 +639,7 @@ fn import_sqlite_binary(conn: &mut DbConn, bytes: &[u8]) -> Result<crate::ipc::D
             )?;
             conn.execute_batch(&ddl)?;
             let cols: Vec<String> = {
-                let mut s = conn.prepare(&format!("SELECT * FROM imported.\"{t}\" LIMIT 0"))?;
+                let s = conn.prepare(&format!("SELECT * FROM imported.\"{t}\" LIMIT 0"))?;
                 s.column_names().iter().map(|c| c.to_string()).collect()
             };
             let mut rows = conn.prepare(&format!("SELECT * FROM imported.\"{t}\""))?;

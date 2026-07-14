@@ -369,7 +369,7 @@ impl ModuleTransport for SidecarTransport {
         }
 
         // Read the response (separate mutable borrow of stdout).
-        let mut stdout = child
+        let stdout = child
             .stdout
             .as_mut()
             .ok_or_else(|| "sidecar stdout unavailable".to_string())?;

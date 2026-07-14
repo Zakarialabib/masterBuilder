@@ -2,7 +2,6 @@
 //! `tauri-specta` generates a typed discriminated union on the TS side.
 
 use crate::app_state::AppState;
-use crate::auth::AuthProvider;
 use crate::error::AppError;
 use master_modules::model::ModelDef;
 use master_modules::{ModuleInfo, ModuleStatus};
@@ -185,6 +184,48 @@ pub async fn queue_completed(
 #[tauri::command]
 pub async fn modules_list(state: tauri::State<'_, AppState>) -> Result<Vec<ModuleInfo>, AppError> {
     Ok(state.modules.list())
+}
+
+/// Slim detail DTO for the generic module page: surfaces the manifest's
+/// `tables` / `events` / `capabilities` / `config_fields` (the `ModuleInfo`
+/// from `modules_list` omits them) so any of the 59 manifests renders
+/// without a hand-written page.
+#[derive(Debug, Clone, serde::Serialize)]
+pub struct ModuleDetail {
+    pub id: String,
+    pub name: String,
+    pub version: String,
+    pub description: String,
+    pub classification: master_modules::ModuleClassification,
+    pub status: master_modules::ModuleStatus,
+    pub capabilities: Vec<String>,
+    pub tables: Vec<String>,
+    pub events: Vec<String>,
+    pub config_fields: Vec<master_modules::ConfigField>,
+}
+
+#[tauri::command]
+pub async fn module_manifest(
+    id: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<ModuleDetail, AppError> {
+    let manifest = state
+        .modules
+        .manifest(&id)
+        .ok_or_else(|| AppError::NotFound(format!("module '{id}'")))?;
+    let status = state.modules.status(&id).unwrap_or(master_modules::ModuleStatus::Registered);
+    Ok(ModuleDetail {
+        id: manifest.id.clone(),
+        name: manifest.name.clone(),
+        version: manifest.version.clone(),
+        description: manifest.description.clone(),
+        classification: manifest.classification,
+        status,
+        capabilities: manifest.capabilities.iter().map(|c| format!("{c:?}").to_lowercase()).collect(),
+        tables: manifest.tables.iter().map(|t| t.name.clone()).collect(),
+        events: manifest.events.iter().map(|e| e.name.clone()).collect(),
+        config_fields: manifest.config_fields.clone(),
+    })
 }
 
 #[tauri::command]

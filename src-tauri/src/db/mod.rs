@@ -11,7 +11,6 @@ pub use master_modules::query::{Filter, QueryRequest, QueryResult};
 
 use crate::error::AppError;
 use parking_lot::Mutex;
-use serde::{Deserialize, Serialize};
 use rusqlite::OptionalExtension;
 use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
@@ -124,6 +123,7 @@ pub fn kv_set(conn: &DbConn, key: &str, value: &str) -> Result<(), AppError> {
 }
 
 /// Module table registration lock (single-process migration guard).
+#[allow(dead_code)]
 pub struct MigrationLock {
     inner: Mutex<()>,
 }

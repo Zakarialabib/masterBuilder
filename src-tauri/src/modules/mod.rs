@@ -11,12 +11,12 @@ use crate::config::ConfigService;
 use crate::db::DbPool;
 use crate::error::AppError;
 use crate::licensing::EntitlementEngine;
-use master_modules::manifest::{KeyRing, ManifestSignature};
+use master_modules::manifest::KeyRing;
 use master_modules::module::{
     info, next_state, Capability, CapabilitySet, EventBus, Module, ModuleContext,
     ModuleRequest, ModuleResponse, ModuleTransport, Transition,
 };
-use master_modules::module::{SidecarTransport, EventHandler};
+use master_modules::module::SidecarTransport;
 use master_modules::{ModuleClassification, ModuleInfo, ModuleManifest, ModuleMode, ModuleStatus};
 use rusqlite::OptionalExtension;
 use std::collections::HashMap;
@@ -403,6 +403,13 @@ impl ModuleRegistry {
 
     pub fn status(&self, id: &str) -> Option<ModuleStatus> {
         self.status.read().get(id).copied()
+    }
+
+    /// Return the parsed manifest for a module (tables/events/capabilities/
+    /// config). Used by the generic module detail page so any of the 59
+    /// manifests can be rendered without a hand-written page.
+    pub fn manifest(&self, id: &str) -> Option<Arc<ModuleManifest>> {
+        self.entries.read().get(id).map(|en| en.manifest.clone())
     }
 
     /// Start a module: drive the state machine and invoke the trait `start`.

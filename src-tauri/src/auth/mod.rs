@@ -86,7 +86,7 @@ impl LocalProvider {
         if count > 0 {
             return Ok(false);
         }
-        let id = uuid::Uuid::new_v4().to_string();
+        let _id = uuid::Uuid::new_v4().to_string();
         let now = chrono::Utc::now().to_rfc3339();
         let hash = Self::hash("admin123")?; // documented default; force change on first login
         conn.execute(

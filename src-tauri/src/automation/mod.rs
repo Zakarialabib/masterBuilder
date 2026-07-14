@@ -16,7 +16,7 @@
 use crate::db::DbPool;
 use crate::error::AppError;
 use crate::network::NetworkService;
-use master_modules::module::{EventHandler, EventBus, ModuleRequest, ModuleResponse, ModuleTransport};
+use master_modules::module::{EventHandler, EventBus, ModuleRequest, ModuleTransport};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
