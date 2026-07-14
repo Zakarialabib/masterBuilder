@@ -24,6 +24,32 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { PageTransition, StaggerGroup, StaggerItem } from "@/components/ui/PageTransition";
 
+/**
+ * Reactive glass-mode flag. `.glass-surface` only renders correctly under
+ * `html[data-surface="glass"]` (its `--glass-*` tokens live there); outside
+ * glass mode it would flatten a card's border to transparent. Gate the class
+ * on this so non-glass themes keep their solid surfaces untouched.
+ */
+function useIsGlass(): boolean {
+  const [isGlass, setIsGlass] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      document.documentElement.getAttribute("data-surface") === "glass",
+  );
+  useEffect(() => {
+    const el = document.documentElement;
+    const update = () => setIsGlass(el.getAttribute("data-surface") === "glass");
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(el, {
+      attributes: true,
+      attributeFilter: ["data-surface"],
+    });
+    return () => observer.disconnect();
+  }, []);
+  return isGlass;
+}
+
 const STATUS_STYLE: Record<string, string> = {
   active: "bg-emerald-500/15 text-emerald-300",
   registered: "bg-neutral-500/15 text-neutral-300",
@@ -258,6 +284,7 @@ type TabValue = (typeof TABS)[number]["value"];
 export function ModulePage() {
   const { id = "" } = useParams();
   const reduce = useReducedMotion();
+  const isGlass = useIsGlass();
   const { data: modules } = useModules();
   const [detail, setDetail] = useState<ModuleDetail | null>(null);
   const [tab, setTab] = useState<TabValue>("tables");
@@ -453,7 +480,7 @@ export function ModulePage() {
         </PageHeader>
 
         {!detail ? (
-          <Card padding="md">
+          <Card padding="md" className={isGlass ? " glass-surface" : ""}>
             <EmptyState
               icon={<Boxes className="h-8 w-8" />}
               title="Loading module…"
@@ -484,7 +511,7 @@ export function ModulePage() {
                       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
                         {tables.map((t) => (
                           <StaggerItem key={t} layout className="h-full" whileHover={{ y: reduce ? 0 : -4 }}>
-                            <Card padding="md" className="flex h-full flex-col">
+                            <Card padding="md" className={`flex h-full flex-col${isGlass ? " glass-surface" : ""}`}>
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex min-w-0 items-center gap-2">
                                   <Table2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />
@@ -620,7 +647,7 @@ export function ModulePage() {
                         </Link>
                       </div>
                       <StaggerGroup>
-                        <dl className="divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)]">
+                        <dl className={`divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)]${isGlass ? " glass-surface" : ""}`}>
                           {config.map((f) => (
                             <StaggerItem key={f.key} layout>
                               <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">

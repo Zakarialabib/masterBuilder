@@ -46,10 +46,37 @@ function defaultToString(field: ConfigField): string {
   return String(field.default);
 }
 
+/**
+ * Reactive glass-mode flag. `.glass-surface` only renders correctly under
+ * `html[data-surface="glass"]` (its `--glass-*` tokens live there); outside
+ * glass mode it would flatten a card's border to transparent. Gate the class
+ * on this so non-glass themes keep their solid surfaces untouched.
+ */
+function useIsGlass(): boolean {
+  const [isGlass, setIsGlass] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      document.documentElement.getAttribute("data-surface") === "glass",
+  );
+  useEffect(() => {
+    const el = document.documentElement;
+    const update = () => setIsGlass(el.getAttribute("data-surface") === "glass");
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(el, {
+      attributes: true,
+      attributeFilter: ["data-surface"],
+    });
+    return () => observer.disconnect();
+  }, []);
+  return isGlass;
+}
+
 export function Config() {
   const navigate = useNavigate();
   const { query, setFlag } = useConfig();
   const { data: modules, isLoading } = useModules();
+  const isGlass = useIsGlass();
 
   // Per-module table lists (for the Crud deep-link). ModuleInfo from
   // `modules_list` does not carry tables; resolve them from each manifest.
@@ -96,7 +123,7 @@ export function Config() {
       />
 
       {/* ---- App-level config ---- */}
-      <Card padding="md" className="mb-5">
+      <Card padding="md" className={`mb-5${isGlass ? " glass-surface" : ""}`}>
         <div className="mb-3 flex items-center gap-2">
           <Flag className="h-4 w-4 text-sky-400" />
           <h2 className="text-sm font-semibold text-[var(--text)]">
@@ -165,7 +192,7 @@ export function Config() {
           Loading modules…
         </div>
       ) : !modules || modules.length === 0 ? (
-        <Card padding="md">
+        <Card padding="md" className={isGlass ? " glass-surface" : ""}>
           <EmptyState
             icon={<Boxes className="h-8 w-8" />}
             title="No modules installed"
@@ -204,6 +231,7 @@ function ModuleConfigCard({
   tables: string[];
 }) {
   const reduce = useReducedMotion();
+  const isGlass = useIsGlass();
   const fields = module.config_fields ?? [];
 
   // Loaded persisted values (string bag) + per-field save status.
@@ -260,6 +288,7 @@ function ModuleConfigCard({
       padding="md"
       title={module.name}
       subtitle={`${module.id} · v${module.version}`}
+      className={isGlass ? " glass-surface" : ""}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           {crudTable && (

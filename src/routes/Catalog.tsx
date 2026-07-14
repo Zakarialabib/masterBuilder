@@ -8,6 +8,32 @@ import { notify, useNotify } from "@/stores/notifications";
 import { StaggerGroup, StaggerItem } from "@/components/ui/PageTransition";
 import { PageHeader } from "@/components/ui/PageHeader";
 
+/**
+ * Reactive glass-mode flag. `.glass-surface` only renders correctly under
+ * `html[data-surface="glass"]` (its `--glass-*` tokens live there); outside
+ * glass mode it would flatten a card's border to transparent. Gate the class
+ * on this so non-glass themes keep their solid surfaces untouched.
+ */
+function useIsGlass(): boolean {
+  const [isGlass, setIsGlass] = useState(
+    () =>
+      typeof document !== "undefined" &&
+      document.documentElement.getAttribute("data-surface") === "glass",
+  );
+  useEffect(() => {
+    const el = document.documentElement;
+    const update = () => setIsGlass(el.getAttribute("data-surface") === "glass");
+    update();
+    const observer = new MutationObserver(update);
+    observer.observe(el, {
+      attributes: true,
+      attributeFilter: ["data-surface"],
+    });
+    return () => observer.disconnect();
+  }, []);
+  return isGlass;
+}
+
 const classificationLabel: Record<ModuleClassification, string> = {
   infrastructure: "Infrastructure",
   optional: "Optional",
@@ -61,6 +87,7 @@ function ProvidesSection({ entry }: { entry: CatalogEntry }) {
 
 export function Catalog() {
   const navigate = useNavigate();
+  const isGlass = useIsGlass();
   const [entries, setEntries] = useState<CatalogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -241,7 +268,7 @@ export function Catalog() {
               )}
 
               {preview && (
-                <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+                <div className={`mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4${isGlass ? " glass-surface" : ""}`}>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-[var(--text)]">
@@ -351,7 +378,7 @@ export function Catalog() {
                   exit={{ opacity: 0, scale: 0.96 }}
                   transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
                   whileHover={{ y: -4 }}
-                  className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl shadow-black/20"
+                  className={`group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl shadow-black/20${isGlass ? " glass-surface" : ""}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
