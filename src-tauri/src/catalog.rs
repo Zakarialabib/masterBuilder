@@ -9,6 +9,7 @@
 //! `ensure_active` so installed modules behave exactly like bundled ones.
 
 use crate::error::AppError;
+use crate::ipc::{current_actor, require_feature};
 use master_modules::{ModuleInfo, ModuleManifest};
 use std::path::PathBuf;
 
@@ -109,6 +110,7 @@ pub async fn catalog_install(
     id: String,
     state: tauri::State<'_, crate::app_state::AppState>,
 ) -> Result<ModuleInfo, AppError> {
+    require_feature(&state, &current_actor(&state), "catalog:install")?;
     let catalog_dir = catalog_dir_probe();
     // Find the source manifest by id.
     let src = std::fs::read_dir(&catalog_dir)
@@ -158,8 +160,9 @@ pub async fn catalog_install(
 #[tauri::command]
 pub async fn catalog_fetch(
     url: String,
-    _state: tauri::State<'_, crate::app_state::AppState>,
+    state: tauri::State<'_, crate::app_state::AppState>,
 ) -> Result<CatalogEntry, AppError> {
+    require_feature(&state, &current_actor(&state), "catalog:fetch")?;
     let client = reqwest::Client::builder()
         .timeout(std::time::Duration::from_secs(30))
         .build()

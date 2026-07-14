@@ -239,6 +239,7 @@ pub async fn module_update_manifest(
     json: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<master_modules::ModuleManifest, AppError> {
+    require_feature(&state, &current_actor(&state), "module:control")?;
     state.modules.update_manifest(&id, &json)
 }
 
@@ -488,6 +489,7 @@ pub async fn config_set_module(
     value: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "config:write")?;
     state.modules.set_module_config(&module_id, &key, &value)
 }
 
@@ -516,7 +518,7 @@ const DEFAULT_ADMIN_ACTOR: &str = "admin";
 /// Resolve the actor for a lifecycle IPC. If a session is active we use the
 /// logged-in user's id so RBAC is genuinely enforced; pre-login / boot flows
 /// have no session and fall back to the superuser admin actor.
-fn current_actor(state: &AppState) -> String {
+pub(crate) fn current_actor(state: &AppState) -> String {
     state
         .auth
         .current
@@ -530,7 +532,7 @@ fn current_actor(state: &AppState) -> String {
 /// `AppError::Forbidden`. The hardcoded default admin actor and the seeded
 /// default admin user are short-circuited to allowed (superuser), so boot and
 /// the initial operator work; every other actor is checked against RBAC.
-fn require_feature(
+pub(crate) fn require_feature(
     state: &AppState,
     actor_id: &str,
     feature: &str,
@@ -612,6 +614,7 @@ pub async fn db_create_table(
     req: crate::db::CreateTableRequest,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "data:schema")?;
     let mut conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::create_table(&mut conn, &req)
 }
@@ -621,6 +624,7 @@ pub async fn db_drop_table(
     table: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "data:schema")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::drop_table(&conn, &table)
 }
@@ -632,6 +636,7 @@ pub async fn db_select(
     offset: Option<u32>,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::db::QueryResult, AppError> {
+    require_feature(&state, &current_actor(&state), "data:read")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::select_rows(&conn, &table, limit.unwrap_or(50), offset.unwrap_or(0))
 }
@@ -641,6 +646,7 @@ pub async fn db_query(
     req: crate::db::QueryRequest,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::db::QueryResult, AppError> {
+    require_feature(&state, &current_actor(&state), "data:read")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::query(&conn, &req)
 }
@@ -651,6 +657,7 @@ pub async fn db_insert(
     values: std::collections::HashMap<String, serde_json::Value>,
     state: tauri::State<'_, AppState>,
 ) -> Result<u64, AppError> {
+    require_feature(&state, &current_actor(&state), "data:write")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::insert_row(&conn, &table, &values)
 }
@@ -662,6 +669,7 @@ pub async fn db_update(
     values: std::collections::HashMap<String, serde_json::Value>,
     state: tauri::State<'_, AppState>,
 ) -> Result<u64, AppError> {
+    require_feature(&state, &current_actor(&state), "data:write")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::update_row(&conn, &table, id, &values)
 }
@@ -672,6 +680,7 @@ pub async fn db_delete(
     id: i64,
     state: tauri::State<'_, AppState>,
 ) -> Result<u64, AppError> {
+    require_feature(&state, &current_actor(&state), "data:write")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::delete_row(&conn, &table, id)
 }
@@ -681,6 +690,7 @@ pub async fn db_import_file(
     req: DbImportRequest,
     state: tauri::State<'_, AppState>,
 ) -> Result<DbImportResult, AppError> {
+    require_feature(&state, &current_actor(&state), "data:write")?;
     let mut conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::import_file(&mut conn, &req)
 }
@@ -795,6 +805,7 @@ pub async fn rbac_create_role(
     name: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::rbac::Role, AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
     state.rbac.create_role(&id, &name)
 }
 
@@ -804,6 +815,7 @@ pub async fn rbac_grant_entitlement(
     feature: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::rbac::Role, AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
     state.rbac.grant_entitlement(&role_id, &feature)
 }
 
@@ -813,6 +825,7 @@ pub async fn rbac_revoke_entitlement(
     feature: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::rbac::Role, AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
     state.rbac.revoke_entitlement(&role_id, &feature)
 }
 
@@ -822,6 +835,7 @@ pub async fn rbac_assign_role(
     role_id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
     state.rbac.assign_role(&actor_id, &role_id)
 }
 
