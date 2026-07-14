@@ -308,8 +308,9 @@ pub async fn module_sign(
     manifest: master_modules::ModuleManifest,
 ) -> Result<master_modules::ManifestSignature, AppError> {
     // Phase Q (dev): sign with the embedded dev key. Production must sign with
-    // a real key ceremony key, never the dev key.
-    let json = serde_json::to_vec(&manifest).map_err(|e| AppError::Internal(e.to_string()))?;
+    // a real key ceremony key, never the dev key. Sign the canonical bytes
+    // (signature field omitted) so verification against canonical_json matches.
+    let json = manifest.canonical_json();
     Ok(master_modules::manifest::sign_manifest(
         &json,
         &master_modules::manifest::dev_signing_key(),
@@ -322,7 +323,7 @@ pub async fn module_verify(
     manifest: master_modules::ModuleManifest,
     signature: master_modules::ManifestSignature,
 ) -> Result<bool, AppError> {
-    let json = serde_json::to_vec(&manifest).map_err(|e| AppError::Internal(e.to_string()))?;
+    let json = manifest.canonical_json();
     Ok(master_modules::manifest::dev_keyring().verify(&json, &signature))
 }
 
@@ -356,6 +357,16 @@ pub async fn module_restart(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     state.modules.restart(&id)
+}
+
+#[tauri::command]
+pub async fn module_rescan(state: tauri::State<'_, AppState>) -> Result<usize, AppError> {
+    // Re-derive the manifests dir the same way boot does, then rescan + restart
+    // always-active modules. Returns the number of manifests now registered.
+    let dir = crate::manifests_dir_probe();
+    state.modules.rescan(&dir);
+    state.modules.start_active();
+    Ok(state.modules.list().len())
 }
 
 // ---- Windows ----

@@ -240,7 +240,7 @@ impl ModuleRegistry {
                     if !self.ring.is_empty() {
                         let sig = manifest.signature.as_ref();
                         let ok = sig
-                            .map(|s| self.ring.verify(&bytes, s))
+                            .map(|s| self.ring.verify(&manifest.canonical_json(), s))
                             .unwrap_or(false);
                         if !ok {
                             tracing::warn!(
@@ -308,6 +308,43 @@ impl ModuleRegistry {
             }
         }
         tracing::info!("scanned {} module manifests", entries.len());
+    }
+
+    /// Re-scan manifests from `dir`, replacing the current registry contents.
+    /// Clears prior entries + persisted status so removed manifests stop
+    /// lingering in the UI, then runs a fresh `scan`.
+    pub fn rescan(&self, dir: &Path) {
+        self.entries.write().clear();
+        self.status.write().clear();
+        self.scan(dir);
+    }
+
+    /// Start every module declared `always_active` (or already persisted as
+    /// `Active`). The state machine makes repeated calls idempotent, so this is
+    /// safe to invoke at boot and again after a rescan. Failed starts are logged
+    /// (quarantined/failed modules keep their status) rather than aborting boot.
+    pub fn start_active(&self) {
+        let ids: Vec<String> = {
+            let e = self.entries.read();
+            let s = self.status.read();
+            e.keys()
+                .filter(|id| {
+                    let always = e
+                        .get(*id)
+                        .map(|en| en.manifest.always_active)
+                        .unwrap_or(false);
+                    let active = *s.get(*id).unwrap_or(&ModuleStatus::Registered)
+                        == ModuleStatus::Active;
+                    always || active
+                })
+                .cloned()
+                .collect()
+        };
+        for id in ids {
+            if let Err(e) = self.start(&id) {
+                tracing::warn!("auto-start {} failed: {}", id, e);
+            }
+        }
     }
 
     fn load_status(&self, id: &str) -> Option<ModuleStatus> {

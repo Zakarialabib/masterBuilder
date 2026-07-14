@@ -32,6 +32,14 @@ use tracing_subscriber::prelude::*;
 /// `tauri.conf.json` `bundle.resources`; for `tauri dev` the CWD-probe
 /// chain (workspace-root then repo-root) resolves them.
 fn manifests_dir(_app: &tauri::AppHandle) -> std::path::PathBuf {
+    manifests_dir_probe()
+}
+
+/// Resolve the module-manifests directory. In release builds they are bundled
+/// via `tauri.conf.json` `bundle.resources`; for `tauri dev` the CWD-probe
+/// chain (workspace-root then repo-root) resolves them. No `AppHandle` needed
+/// so it can be reused by IPC commands that only hold `State`.
+fn manifests_dir_probe() -> std::path::PathBuf {
     let candidates = [
         std::path::PathBuf::from("../../module-manifests"),
         std::path::PathBuf::from("module-manifests"),
@@ -99,6 +107,9 @@ pub fn run() {
             // licensing for the host capability transport.
             let modules = Arc::new(ModuleRegistry::new(db.clone(), config.clone(), licensing.clone()));
             modules.scan(&manifests_dir(&handle));
+            // Bring always-active / previously-active modules online so the
+            // module system is live at boot (not just discovered).
+            modules.start_active();
 
             // Phase P: Dynamic Model registry (persists ModelDefs + builds tables).
             let models = Arc::new(ModelRegistry::new(db.clone()));
@@ -172,6 +183,7 @@ pub fn run() {
             ipc::module_start,
             ipc::module_stop,
             ipc::module_restart,
+            ipc::module_rescan,
             // phase P: dynamic models
             ipc::model_list,
             ipc::model_get,
