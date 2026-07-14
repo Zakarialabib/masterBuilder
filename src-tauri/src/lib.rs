@@ -224,7 +224,9 @@ pub fn run() {
             // R capstone (first slice): local catalog + marketplace install
             catalog::catalog_list,
             catalog::catalog_install,
+            catalog::catalog_install_remote,
             catalog::catalog_fetch,
+            catalog::catalog_registry_fetch,
             // phase P: dynamic models
             ipc::model_list,
             ipc::model_get,

@@ -163,6 +163,8 @@ export interface ModuleDetail {
     events: string[];
     capabilities: string[];
     config_keys: string[];
+    /** Remote manifest URL (registry entries). */
+    manifest_url?: string | null;
   }
 
   /// Per-module config: a flat key/value bag persisted on the host.
@@ -444,7 +446,11 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
         events: [],
         capabilities: ["db_read", "db_write"],
         config_keys: ["api_key"],
+        manifest_url: null,
       } as unknown as T);
+    case "catalog_install_remote":
+    case "catalog_registry_fetch":
+      return Promise.resolve([] as unknown as T);
     case "config_set_module":
       return Promise.resolve(undefined as unknown as T);
     case "config_get_module":
@@ -661,7 +667,9 @@ export const ipc = {
   // R capstone (first slice): local catalog + marketplace install
   catalogList: () => invoke<CatalogEntry[]>("catalog_list"),
   catalogInstall: (id: string) => invoke<ModuleInfo>("catalog_install", { id }),
+  catalogInstallRemote: (url: string) => invoke<ModuleInfo>("catalog_install_remote", { url }),
   catalogFetch: (url: string) => invoke<CatalogEntry>("catalog_fetch", { url }),
+  catalogRegistryFetch: (url: string) => invoke<CatalogEntry[]>("catalog_registry_fetch", { url }),
   configSetModule: (moduleId: string, key: string, value: string) =>
     invoke<void>("config_set_module", { module_id: moduleId, key, value }),
   configGetModule: (moduleId: string) =>

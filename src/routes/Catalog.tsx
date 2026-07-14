@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   ShieldAlert,
   ArrowRight,
+  Globe,
 } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import type {
@@ -150,6 +151,12 @@ export function Catalog() {
   const [previewInstalled, setPreviewInstalled] = useState<CatalogEntry | null>(
     null,
   );
+  // Phase E (full remote registry)
+  const [registryOpen, setRegistryOpen] = useState(false);
+  const [registryUrl, setRegistryUrl] = useState("");
+  const [registryEntries, setRegistryEntries] = useState<CatalogEntry[]>([]);
+  const [registryLoading, setRegistryLoading] = useState(false);
+  const [registryError, setRegistryError] = useState<string | null>(null);
 
   const refetch = useCallback(async () => {
     setIsLoading(true);
@@ -264,6 +271,49 @@ export function Catalog() {
     }
   };
 
+  // Phase E: remote registry index fetch + remote install.
+  const fetchRegistry = async () => {
+    const trimmed = registryUrl.trim();
+    if (!trimmed || registryLoading) return;
+    setRegistryLoading(true);
+    setRegistryError(null);
+    try {
+      const list = await ipc.catalogRegistryFetch(trimmed);
+      setRegistryEntries(list);
+      if (list.length === 0) {
+        notify.info("Registry empty", "No entries returned by the index.");
+      }
+    } catch (e) {
+      const message = String(e instanceof Error ? e.message : e);
+      setRegistryError(message);
+      notify.error("Registry fetch failed", message);
+    } finally {
+      setRegistryLoading(false);
+    }
+  };
+
+  const installRemote = async (entry: CatalogEntry) => {
+    if (!entry.manifest_url) {
+      notify.error("No manifest URL", `${entry.name} has no remote manifest URL.`);
+      return;
+    }
+    const toastId = notify.progress(`Installing ${entry.name}`, "Downloading manifest…");
+    const n = useNotify.getState();
+    setInstalling(entry.id);
+    try {
+      n.update(toastId, { message: "Rescanning & activating…", progress: 60 });
+      await ipc.catalogInstallRemote(entry.manifest_url);
+      n.update(toastId, { progress: 100 });
+      notify.success("Installed", `${entry.name} v${entry.version} installed.`);
+      await refetch();
+    } catch (e) {
+      notify.error("Install failed", String(e instanceof Error ? e.message : e));
+    } finally {
+      setInstalling(null);
+      setTimeout(() => n.dismiss(toastId), 700);
+    }
+  };
+
   const filtered = entries.filter(
     (e) =>
       !query ||
@@ -306,6 +356,13 @@ export function Catalog() {
           >
             <Plus className="h-4 w-4" />
             Add from URL
+          </button>
+          <button
+            onClick={() => setRegistryOpen((v) => !v)}
+            className="flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--ring)]"
+          >
+            <Globe className="h-4 w-4" />
+            Remote registry
           </button>
         </div>
       </PageHeader>
@@ -575,6 +632,113 @@ export function Catalog() {
           </AnimatePresence>
         </div>
       </StaggerGroup>
+
+      {/* Phase E: full remote registry */}
+      <AnimatePresence>
+        {registryOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={reduce ? { duration: 0.15 } : { duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl shadow-black/20">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                  <Globe className="h-4 w-4 text-[var(--accent)]" />
+                  Remote module registry
+                </div>
+                <button
+                  onClick={() => setRegistryOpen(false)}
+                  className="rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--ring)] hover:text-[var(--text)]"
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form
+                className="mt-3 flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void fetchRegistry();
+                }}
+              >
+                <div className="flex flex-1 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5">
+                  <Globe className="h-4 w-4 text-[var(--text-muted)]" />
+                  <input
+                    value={registryUrl}
+                    onChange={(e) => setRegistryUrl(e.target.value)}
+                    placeholder="https://registry.example.com/index.json"
+                    className="w-full bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={!registryUrl.trim() || registryLoading}
+                  className="flex shrink-0 items-center gap-1.5 rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Download className="h-4 w-4" />
+                  {registryLoading ? "Fetching…" : "Fetch registry"}
+                </button>
+              </form>
+
+              {registryError && (
+                <p className="mt-3 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                  {registryError}
+                </p>
+              )}
+
+              {registryEntries.length > 0 && (
+                <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {registryEntries.map((e) => (
+                    <div
+                      key={e.id}
+                      className={`flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface-2)] p-4${isGlass ? " glass-surface" : ""}`}
+                    >
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="truncate font-semibold text-[var(--text)]">{e.name}</div>
+                          <div className="mt-0.5 text-xs text-[var(--text-muted)]">
+                            {e.id} · v{e.version}
+                          </div>
+                        </div>
+                        <span
+                          className={`rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide ${
+                            classificationStyle[e.classification]
+                          }`}
+                        >
+                          {classificationLabel[e.classification] ?? e.classification}
+                        </span>
+                      </div>
+                      <p className="mt-2 line-clamp-3 text-sm text-[var(--text-muted)]">
+                        {e.description}
+                      </p>
+                      <div className="mt-4 flex items-center justify-between gap-2">
+                        {e.installed ? (
+                          <span className="flex items-center gap-1.5 rounded-md bg-emerald-600/15 px-2.5 py-1.5 text-xs font-medium text-emerald-300">
+                            <CheckCircle2 className="h-4 w-4" /> Installed
+                          </span>
+                        ) : (
+                          <button
+                            onClick={() => void installRemote(e)}
+                            disabled={installing === e.id || !e.manifest_url}
+                            className="flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Download className="h-4 w-4" />
+                            {installing === e.id ? "Installing…" : "Install"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

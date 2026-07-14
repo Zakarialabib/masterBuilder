@@ -29,6 +29,9 @@ pub struct CatalogEntry {
     pub events: Vec<String>,
     pub capabilities: Vec<String>,
     pub config_keys: Vec<String>,
+    /// Remote manifest URL (for entries coming from a registry index). `None`
+    /// for local catalog entries.
+    pub manifest_url: Option<String>,
 }
 
 fn cap_id(c: &master_modules::module::Capability) -> String {
@@ -66,6 +69,7 @@ fn manifest_to_entry(manifest: &ModuleManifest, installed: bool) -> CatalogEntry
         events: manifest.events.iter().map(|e| e.name.clone()).collect(),
         capabilities: manifest.capabilities.iter().map(cap_id).collect(),
         config_keys: manifest.config_fields.iter().map(|c| c.key.clone()).collect(),
+        manifest_url: None,
     }
 }
 
@@ -103,37 +107,21 @@ pub async fn catalog_list(
     Ok(out)
 }
 
-/// Install a catalog module: copy its manifest into `module-manifests/`, rescan,
-/// and activate it via the existing registry machinery.
-#[tauri::command]
-pub async fn catalog_install(
-    id: String,
-    state: tauri::State<'_, crate::app_state::AppState>,
+/// Shared install path: write a manifest into the live `module-manifests/`
+/// dir, rescan, and activate via the existing registry machinery.
+fn install_manifest(
+    bytes: &[u8],
+    state: &tauri::State<'_, crate::app_state::AppState>,
 ) -> Result<ModuleInfo, AppError> {
-    require_feature(&state, &current_actor(&state), "catalog:install")?;
-    let catalog_dir = catalog_dir_probe();
-    // Find the source manifest by id.
-    let src = std::fs::read_dir(&catalog_dir)
-        .map_err(|e| AppError::Io(format!("read catalog dir: {e}")))?
-        .flatten()
-        .find_map(|entry| {
-            let path = entry.path();
-            if path.extension().and_then(|e| e.to_str()) != Some("json") {
-                return None;
-            }
-            let bytes = std::fs::read(&path).ok()?;
-            let manifest = ModuleManifest::from_json(&bytes).ok()?;
-            (manifest.id == id).then_some((path, manifest))
-        })
-        .ok_or_else(|| AppError::NotFound(format!("catalog module '{id}' not found")))?;
-
-    // Copy into the live manifests dir.
+    let manifest = ModuleManifest::from_json(bytes)
+        .map_err(|e| AppError::Serialization(format!("invalid manifest: {e}")))?;
+    let id = manifest.id.clone();
     let manifests_dir = crate::manifests_dir_probe();
     std::fs::create_dir_all(&manifests_dir)
         .map_err(|e| AppError::Io(format!("create manifests dir: {e}")))?;
     let dest = manifests_dir.join(format!("{id}.json"));
-    std::fs::copy(&src.0, &dest)
-        .map_err(|e| AppError::Io(format!("copy {}: {e}", dest.display())))?;
+    std::fs::write(&dest, bytes)
+        .map_err(|e| AppError::Io(format!("write {}: {e}", dest.display())))?;
 
     // Rescan (reuses scan + start_active) then activate the newly added module.
     state.modules.rescan(&manifests_dir);
@@ -148,6 +136,55 @@ pub async fn catalog_install(
         .into_iter()
         .find(|m| m.id == id)
         .ok_or_else(|| AppError::NotFound(format!("module '{id}' after install")))
+}
+
+/// Install a catalog module: copy its manifest into `module-manifests/`, rescan,
+/// and activate it via the existing registry machinery.
+#[tauri::command]
+pub async fn catalog_install(
+    id: String,
+    state: tauri::State<'_, crate::app_state::AppState>,
+) -> Result<ModuleInfo, AppError> {
+    require_feature(&state, &current_actor(&state), "catalog:install")?;
+    let catalog_dir = catalog_dir_probe();
+    let src = std::fs::read_dir(&catalog_dir)
+        .map_err(|e| AppError::Io(format!("read catalog dir: {e}")))?
+        .flatten()
+        .find_map(|entry| {
+            let path = entry.path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                return None;
+            }
+            let bytes = std::fs::read(&path).ok()?;
+            let manifest = ModuleManifest::from_json(&bytes).ok()?;
+            (manifest.id == id).then_some(bytes)
+        })
+        .ok_or_else(|| AppError::NotFound(format!("catalog module '{id}' not found")))?;
+    install_manifest(&src, &state)
+}
+
+/// Install a module manifest fetched from a remote URL (registry install).
+#[tauri::command]
+pub async fn catalog_install_remote(
+    url: String,
+    state: tauri::State<'_, crate::app_state::AppState>,
+) -> Result<ModuleInfo, AppError> {
+    require_feature(&state, &current_actor(&state), "catalog:install")?;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| AppError::Network(e.to_string()))?;
+    let bytes = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| AppError::Network(e.to_string()))?
+        .error_for_status()
+        .map_err(|e| AppError::Network(e.to_string()))?
+        .bytes()
+        .await
+        .map_err(|e| AppError::Network(e.to_string()))?;
+    install_manifest(&bytes, &state)
 }
 
 /// Fetch a module manifest from a remote URL and return it as a catalog entry.
@@ -180,4 +217,75 @@ pub async fn catalog_fetch(
     let manifest = master_modules::ModuleManifest::from_json(&bytes)
         .map_err(|e| AppError::Serialization(format!("invalid manifest from {url}: {e}")))?;
     Ok(manifest_to_entry(&manifest, false))
+}
+
+/// Fetch a remote registry index (a JSON document listing available modules
+/// with versions) and return normalized catalog entries. The index schema:
+/// `{ "registry": string, "entries": [ { id, name, version, description,
+/// classification, manifest_url, tables?, events?, capabilities?, config_keys? } ] }`.
+#[derive(serde::Deserialize)]
+struct RegistryIndexEntry {
+    id: String,
+    name: String,
+    version: String,
+    description: Option<String>,
+    classification: Option<master_modules::ModuleClassification>,
+    manifest_url: Option<String>,
+    tables: Option<Vec<String>>,
+    events: Option<Vec<String>>,
+    capabilities: Option<Vec<String>>,
+    config_keys: Option<Vec<String>>,
+}
+
+#[derive(serde::Deserialize)]
+struct RegistryIndex {
+    #[serde(default)]
+    entries: Vec<RegistryIndexEntry>,
+}
+
+#[tauri::command]
+pub async fn catalog_registry_fetch(
+    url: String,
+    state: tauri::State<'_, crate::app_state::AppState>,
+) -> Result<Vec<CatalogEntry>, AppError> {
+    require_feature(&state, &current_actor(&state), "catalog:fetch")?;
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| AppError::Network(e.to_string()))?;
+    let bytes = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| AppError::Network(e.to_string()))?
+        .error_for_status()
+        .map_err(|e| AppError::Network(e.to_string()))?
+        .bytes()
+        .await
+        .map_err(|e| AppError::Network(e.to_string()))?;
+    let index: RegistryIndex = serde_json::from_slice(&bytes)
+        .map_err(|e| AppError::Serialization(format!("invalid registry index from {url}: {e}")))?;
+    let installed_ids: std::collections::HashSet<String> =
+        state.modules.list().iter().map(|m| m.id.clone()).collect();
+    let mut out = index
+        .entries
+        .into_iter()
+        .map(|e| CatalogEntry {
+            id: e.id.clone(),
+            name: e.name,
+            version: e.version,
+            description: e.description.unwrap_or_default(),
+            classification: e
+                .classification
+                .unwrap_or(master_modules::ModuleClassification::Optional),
+            installed: installed_ids.contains(&e.id),
+            tables: e.tables.unwrap_or_default(),
+            events: e.events.unwrap_or_default(),
+            capabilities: e.capabilities.unwrap_or_default(),
+            config_keys: e.config_keys.unwrap_or_default(),
+            manifest_url: e.manifest_url,
+        })
+        .collect::<Vec<_>>();
+    out.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(out)
 }
