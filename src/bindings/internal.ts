@@ -265,6 +265,18 @@ export interface WindowInfo {
   url: string;
 }
 
+/// V1 (migrations & file import) — import request shape mirrored from Rust.
+export type DbImportKind = "Sql" | "Db" | "Bundle";
+export interface DbImportRequest {
+  kind: DbImportKind;
+  /// File content: raw SQL text, base64 `.db`/`.sqlite`, or JSON bundle text.
+  content: string;
+}
+export interface DbImportResult {
+  statements: number;
+  tables: string[];
+}
+
 // ---- environment detection ----
 const hasTauri =
   typeof window !== "undefined" &&
@@ -300,6 +312,13 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
         active_suite: "signage",
         feature_flags: {},
         theme: "dark",
+      } as unknown as T);
+    case "db_import_file":
+      // Browser mock: no real DB engine; report a no-op result so the UI flow
+      // (preview→apply) can be exercised without Tauri.
+      return Promise.resolve({
+        statements: 0,
+        tables: [],
       } as unknown as T);
     case "window_list":
       return Promise.resolve([] as unknown as T);
@@ -504,6 +523,8 @@ export const ipc = {
     invoke<void>("db_drop_column", { table, column }),
   dbAddForeignKey: (table: string, column: string, refTable: string, refColumn: string) =>
     invoke<void>("db_add_foreign_key", { table, column, ref_table: refTable, ref_column: refColumn }),
+  dbImportFile: (req: DbImportRequest) =>
+    invoke<DbImportResult>("db_import_file", { req }),
   entitlementCheck: (feature: string) => invoke<boolean>("entitlement_check", { feature }),
   // licensing
   licenseStatus: () => invoke<LicenseStatus>("license_status"),

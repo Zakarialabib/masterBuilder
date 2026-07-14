@@ -228,6 +228,7 @@ pub fn run() {
             ipc::db_add_column,
             ipc::db_drop_column,
             ipc::db_add_foreign_key,
+            ipc::db_import_file,
             // licensing / entitlements
             ipc::license_status,
             ipc::license_activate,

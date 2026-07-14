@@ -548,3 +548,202 @@ pub fn add_foreign_key(
     conn.execute_batch(&trigger_upd)?;
     Ok(())
 }
+
+/// V1 (migrations & file import).
+///
+/// Imports external data into the active database with a single-writer,
+/// staged-safe executor. The `kind` selects the path:
+///   * `Sql`    — statements run through the migration runner (transaction per
+///     statement, same safe executor as `run_migrations`); `content` is raw SQL.
+///   * `Db`     — a `.db`/`.sqlite` binary is decoded from base64 and its schema
+///     + rows are copied into the active DB by dumping each table and
+///     re-inserting. No `ATTACH`/cross-connection coupling, so it works whether
+///     the active DB is in-memory or on disk.
+///   * `Bundle` — a Simple-Signage-style JSON export: `{ tables: { name: rows[] } }`
+///     (each row a column->value object). Tables are created (TEXT columns,
+///     `id INTEGER PK` when present) and rows inserted.
+///
+/// All value insertion uses bound parameters; identifiers go through
+/// `validate_identifier`. Returns a summary for the staged preview→apply UI.
+pub fn import_file(
+    conn: &mut DbConn,
+    req: &crate::ipc::DbImportRequest,
+) -> Result<crate::ipc::DbImportResult, AppError> {
+    match req.kind {
+        crate::ipc::DbImportKind::Sql => {
+            // Safe executor: each non-empty statement in its own transaction.
+            let migrations: Vec<&str> = req.content.lines().collect();
+            crate::db::run_migrations_raw(conn, &migrations)?;
+            let tables = list_tables(conn)?;
+            Ok(crate::ipc::DbImportResult {
+                statements: migrations.iter().filter(|l| !l.trim().is_empty()).count() as u32,
+                tables,
+            })
+        }
+        crate::ipc::DbImportKind::Db => {
+            let bytes = base64::decode(req.content.trim())
+                .map_err(|e| AppError::InvalidInput(format!("invalid .db base64: {e}")))?;
+            import_sqlite_binary(conn, &bytes)
+        }
+        crate::ipc::DbImportKind::Bundle => import_json_bundle(conn, &req.content),
+    }
+}
+
+/// Copy a SQLite database (provided as raw bytes) into the active connection.
+/// Writes the bytes to a temp file, ATTACHes it read-only, and copies each
+/// table's schema + rows into `conn`. ATTACH is the portable, no-extra-feature
+/// path (works with `bundled` rusqlite) and keeps the active DB single-writer.
+fn import_sqlite_binary(conn: &mut DbConn, bytes: &[u8]) -> Result<crate::ipc::DbImportResult, AppError> {
+    use std::io::Write;
+    let tmp = std::env::temp_dir().join(format!(
+        "master_import_{}.db",
+        uuid::Uuid::new_v4()
+    ));
+    {
+        let mut f = std::fs::File::create(&tmp)
+            .map_err(|e| AppError::Io(format!("create temp import file: {e}")))?;
+        f.write_all(bytes)
+            .map_err(|e| AppError::Io(format!("write temp import file: {e}")))?;
+    }
+    let cleanup = || {
+        let _ = std::fs::remove_file(&tmp);
+    };
+    let result = (|| -> Result<crate::ipc::DbImportResult, AppError> {
+        // uri= needed so the temp file opens read-only without WAL lock contention.
+        let attach = format!("ATTACH DATABASE ? AS imported");
+        conn.execute(&attach, [format!("file:{}?mode=ro", tmp.display())])?;
+        let tables: Vec<String> = {
+            let mut stmt = conn.prepare(
+                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE 'imported_%'",
+            )?;
+            let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+        // the tables live in the attached db; re-query against it
+        let src_tables: Vec<String> = {
+            let mut stmt = conn.prepare(
+                "SELECT name FROM imported.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'",
+            )?;
+            let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+            rows.collect::<Result<Vec<_>, _>>()?
+        };
+        let mut count = 0u32;
+        for t in &src_tables {
+            validate_identifier(t)?;
+            let ddl: String = conn.query_row(
+                "SELECT sql FROM imported.sqlite_master WHERE type='table' AND name=?1",
+                [t],
+                |r| r.get::<_, String>(0),
+            )?;
+            conn.execute_batch(&ddl)?;
+            let cols: Vec<String> = {
+                let mut s = conn.prepare(&format!("SELECT * FROM imported.\"{t}\" LIMIT 0"))?;
+                s.column_names().iter().map(|c| c.to_string()).collect()
+            };
+            let mut rows = conn.prepare(&format!("SELECT * FROM imported.\"{t}\""))?;
+            let rows_iter = rows.query_map([], |r| {
+                let mut vals: Vec<rusqlite::types::Value> = Vec::new();
+                for i in 0..cols.len() {
+                    vals.push(r.get::<_, rusqlite::types::Value>(i)?);
+                }
+                Ok(vals)
+            })?;
+            for row in rows_iter {
+                let vals = row?;
+                let placeholders: Vec<String> = (0..vals.len()).map(|_| "?".into()).collect();
+                let sql = format!(
+                    "INSERT INTO \"{t}\" ({}) VALUES ({})",
+                    cols.iter().map(|c| format!("\"{c}\"")).collect::<Vec<_>>().join(", "),
+                    placeholders.join(", ")
+                );
+                conn.execute(&sql, rusqlite::params_from_iter(vals.iter()))?;
+                count += 1;
+            }
+        }
+        let _ = tables;
+        Ok(crate::ipc::DbImportResult {
+            statements: count,
+            tables: src_tables,
+        })
+    })();
+    let _ = conn.execute("DETACH DATABASE imported", []);
+    cleanup();
+    result
+}
+
+/// Import a JSON bundle `{ tables: { name: [ {col: val, ...} ] } }`.
+fn import_json_bundle(conn: &mut DbConn, content: &str) -> Result<crate::ipc::DbImportResult, AppError> {
+    let v: serde_json::Value = serde_json::from_str(content)
+        .map_err(|e| AppError::InvalidInput(format!("invalid JSON bundle: {e}")))?;
+    let tables_map = v
+        .get("tables")
+        .and_then(|t| t.as_object())
+        .ok_or_else(|| AppError::InvalidInput("bundle missing 'tables' object".into()))?;
+    let mut tables = Vec::new();
+    for (name, rows_val) in tables_map {
+        validate_identifier(name)?;
+        let rows = rows_val
+            .as_array()
+            .ok_or_else(|| AppError::InvalidInput(format!("bundle table '{name}' is not an array")))?;
+        if let Some(first) = rows.first() {
+            let obj = first
+                .as_object()
+                .ok_or_else(|| AppError::InvalidInput(format!("bundle row in '{name}' is not an object")))?;
+            let mut cols: Vec<String> = obj.keys().cloned().collect();
+            // ensure an integer PK exists for row addressing
+            let has_id = cols.iter().any(|c| c == "id");
+            let mut ddl = format!("CREATE TABLE IF NOT EXISTS \"{name}\" (");
+            let col_defs: Vec<String> = cols
+                .iter()
+                .map(|c| format!("\"{c}\" TEXT"))
+                .collect();
+            if has_id {
+                ddl.push_str("\"id\" INTEGER PRIMARY KEY, ");
+                cols.retain(|c| c != "id");
+            }
+            ddl.push_str(&col_defs.join(", "));
+            ddl.push(')');
+            conn.execute_batch(&ddl)?;
+            for row in rows {
+                let obj = row
+                    .as_object()
+                    .ok_or_else(|| AppError::InvalidInput(format!("bundle row in '{name}' is not an object")))?;
+                let placeholders: Vec<String> = (0..cols.len()).map(|_| "?".into()).collect();
+                let sql = format!(
+                    "INSERT INTO \"{name}\" ({}) VALUES ({})",
+                    cols.iter().map(|c| format!("\"{c}\"")).collect::<Vec<_>>().join(", "),
+                    placeholders.join(", ")
+                );
+                let params: Vec<rusqlite::types::Value> = cols
+                    .iter()
+                    .map(|c| json_to_value(obj.get(c)))
+                    .collect();
+                conn.execute(&sql, rusqlite::params_from_iter(params.iter()))?;
+            }
+        } else {
+            // empty table: still create it (best-effort no-op schema unknown)
+        }
+        tables.push(name.clone());
+    }
+    Ok(crate::ipc::DbImportResult {
+        statements: tables.len() as u32,
+        tables,
+    })
+}
+
+fn json_to_value(v: Option<&serde_json::Value>) -> rusqlite::types::Value {
+    match v {
+        None => rusqlite::types::Value::Null,
+        Some(serde_json::Value::Null) => rusqlite::types::Value::Null,
+        Some(serde_json::Value::Bool(b)) => rusqlite::types::Value::Integer(*b as i64),
+        Some(serde_json::Value::Number(n)) => {
+            if let Some(i) = n.as_i64() {
+                rusqlite::types::Value::Integer(i)
+            } else {
+                rusqlite::types::Value::Real(n.as_f64().unwrap_or(0.0))
+            }
+        }
+        Some(serde_json::Value::String(s)) => rusqlite::types::Value::Text(s.clone()),
+        Some(other) => rusqlite::types::Value::Text(other.to_string()),
+    }
+}

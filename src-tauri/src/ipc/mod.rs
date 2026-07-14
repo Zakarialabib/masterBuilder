@@ -544,6 +544,39 @@ pub async fn db_delete(
 }
 
 #[tauri::command]
+pub async fn db_import_file(
+    req: DbImportRequest,
+    state: tauri::State<'_, AppState>,
+) -> Result<DbImportResult, AppError> {
+    let mut conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    crate::db::import_file(&mut conn, &req)
+}
+
+/// V1 (migrations & file import) — import request.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DbImportRequest {
+    /// Import kind — drives the executor.
+    pub kind: DbImportKind,
+    /// File content as text (`.sql` statements, `.json` bundle) or base64
+    /// (`.db`/`.sqlite` binary). The UI reads the dropped file and passes it here.
+    pub content: String,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub enum DbImportKind {
+    Sql,
+    Db,
+    Bundle,
+}
+
+/// V1 result summary surfaced to the UI after a staged import.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DbImportResult {
+    pub statements: u32,
+    pub tables: Vec<String>,
+}
+
+#[tauri::command]
 pub async fn db_add_index(
     table: String,
     name: String,

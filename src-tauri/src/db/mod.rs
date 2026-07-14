@@ -4,8 +4,8 @@ pub mod dynamic;
 
 pub use dynamic::{
     ColumnDef, ColumnMeta, CreateTableRequest, TableInfo, add_column, add_foreign_key, add_index,
-    create_table, delete_row, describe_table, drop_column, drop_table, insert_row, list_tables,
-    query, select_rows, update_row, validate_identifier,
+    create_table, delete_row, describe_table, drop_column, drop_table, import_file, insert_row,
+    list_tables, query, select_rows, update_row, validate_identifier,
 };
 pub use master_modules::query::{Filter, QueryRequest, QueryResult};
 
@@ -133,4 +133,20 @@ impl MigrationLock {
             inner: Mutex::new(()),
         }
     }
+}
+
+/// Conn-based safe executor for ad-hoc SQL (used by file import / `.sql`). Each
+/// non-empty statement runs in its own transaction and errors are propagated.
+/// No `schema_migrations` bookkeeping — the input is an unversioned user file.
+pub fn run_migrations_raw(conn: &mut DbConn, statements: &[&str]) -> Result<(), AppError> {
+    for sql in statements {
+        let sql = sql.trim();
+        if sql.is_empty() {
+            continue;
+        }
+        let tx = conn.transaction()?;
+        tx.execute_batch(sql)?;
+        tx.commit()?;
+    }
+    Ok(())
 }
