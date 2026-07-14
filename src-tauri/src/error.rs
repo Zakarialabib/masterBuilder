@@ -19,6 +19,8 @@ pub enum AppError {
     Auth(String),
     #[error("not found: {0}")]
     NotFound(String),
+    #[error("forbidden: {0}")]
+    Forbidden(String),
     #[error("invalid input: {0}")]
     InvalidInput(String),
     #[error("timeout: {0}")]

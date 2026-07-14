@@ -16,6 +16,7 @@ export interface AppError {
     | "Network"
     | "Auth"
     | "NotFound"
+    | "Forbidden"
     | "InvalidInput"
     | "Timeout"
     | "Busy"
@@ -146,6 +147,9 @@ export interface ModuleDetail {
     capabilities: string[];
     config_keys: string[];
   }
+
+  /// Per-module config: a flat key/value bag persisted on the host.
+  export type ModuleConfig = Record<string, string>;
 
 /// RBAC (phase T, first slice): a named set of entitlements.
 export interface Role {
@@ -397,6 +401,29 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
         signed: false,
         config_fields: [],
       } as unknown as T);
+    case "catalog_fetch":
+      // Browser mock: no real network; return a static entry so the remote
+      // catalog flow can be exercised without Tauri.
+      return Promise.resolve({
+        id: "remote_catalog_module",
+        name: "Remote Catalog Module",
+        version: "0.1.0",
+        description: "Browser-mock remote catalog entry.",
+        classification: "optional",
+        installed: false,
+        tables: ["remote_rows"],
+        events: [],
+        capabilities: ["db_read", "db_write"],
+        config_keys: ["api_key"],
+      } as unknown as T);
+    case "config_set_module":
+      return Promise.resolve(undefined as unknown as T);
+    case "config_get_module":
+      // Browser mock: return a small static bag keyed by module.
+      return Promise.resolve({
+        api_key: "mock-key",
+        refresh_interval: "30",
+      } as unknown as T);
     case "log_recent":
       return Promise.resolve([] as unknown as T);
     case "auth_session":
@@ -578,6 +605,11 @@ export const ipc = {
   // R capstone (first slice): local catalog + marketplace install
   catalogList: () => invoke<CatalogEntry[]>("catalog_list"),
   catalogInstall: (id: string) => invoke<ModuleInfo>("catalog_install", { id }),
+  catalogFetch: (url: string) => invoke<CatalogEntry>("catalog_fetch", { url }),
+  configSetModule: (moduleId: string, key: string, value: string) =>
+    invoke<void>("config_set_module", { module_id: moduleId, key, value }),
+  configGetModule: (moduleId: string) =>
+    invoke<ModuleConfig>("config_get_module", { module_id: moduleId }),
   moduleStatus: (id: string) => invoke<ModuleStatus | null>("module_status", { id }),
   moduleEnsureActive: (id: string) => invoke<void>("module_ensure_active", { id }),
   moduleStart: (id: string) => invoke<void>("module_start", { id }),

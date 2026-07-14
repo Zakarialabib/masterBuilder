@@ -430,6 +430,9 @@ pub async fn module_start(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    // Boundary guard demo: only an actor holding `module:control` may start a
+    // module. The hardcoded default admin actor is short-circuited to allowed.
+    require_feature(&state, DEFAULT_ADMIN_ACTOR, "module:control")?;
     state.modules.start(&id)
 }
 
@@ -438,6 +441,7 @@ pub async fn module_stop(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, DEFAULT_ADMIN_ACTOR, "module:control")?;
     state.modules.stop(&id)
 }
 
@@ -457,6 +461,62 @@ pub async fn module_rescan(state: tauri::State<'_, AppState>) -> Result<usize, A
     state.modules.rescan(&dir);
     state.modules.start_active();
     Ok(state.modules.list().len())
+}
+
+// ── Per-module config persistence (key/value store) ─────────────────────────
+
+#[tauri::command]
+pub async fn config_set_module(
+    module_id: String,
+    key: String,
+    value: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    state.modules.set_module_config(&module_id, &key, &value)
+}
+
+#[tauri::command]
+pub async fn config_get_module(
+    module_id: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<std::collections::HashMap<String, String>, AppError> {
+    state.modules.get_module_config(&module_id)
+}
+
+// ── RBAC boundary guard (demonstration) ─────────────────────────────────────
+//
+// Hardcoded default admin actor so existing boot/auto-start flows keep working
+// without a session-token propagation mechanism. NOTE: spreading this guard to
+// every IPC command (gating db_query, catalog_install, etc.) is the next
+// serialized step flagged in DECISIONS §42 — this is the first proof of the
+// boundary, applied to module lifecycle commands.
+
+/// The actor id assumed for non-session flows (boot/auto-start). Treated as the
+/// superuser for the boundary demo so existing flows are unaffected.
+const DEFAULT_ADMIN_ACTOR: &str = "admin";
+
+/// Enforce that `actor_id` holds a role granting `feature`, else return
+/// `AppError::Forbidden`. When the actor is the hardcoded default admin, the
+/// check is short-circuited to allowed (admin is superuser in this first slice).
+fn require_feature(
+    state: &AppState,
+    actor_id: &str,
+    feature: &str,
+) -> Result<(), AppError> {
+    if actor_id == DEFAULT_ADMIN_ACTOR {
+        return Ok(());
+    }
+    let allowed = state
+        .rbac
+        .check(actor_id, feature)
+        .map_err(|e| AppError::Internal(format!("rbac check: {e}")))?;
+    if allowed {
+        Ok(())
+    } else {
+        Err(AppError::Forbidden(format!(
+            "actor '{actor_id}' lacks feature '{feature}'"
+        )))
+    }
 }
 
 // ---- Windows ----

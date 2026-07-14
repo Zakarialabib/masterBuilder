@@ -147,3 +147,34 @@ pub async fn catalog_install(
         .find(|m| m.id == id)
         .ok_or_else(|| AppError::NotFound(format!("module '{id}' after install")))
 }
+
+/// Fetch a module manifest from a remote URL and return it as a catalog entry.
+///
+/// This is the minimal first slice of the remote marketplace: it downloads the
+/// manifest JSON over HTTP (using the `reqwest` dependency already on the crate)
+/// and normalises it to `CatalogEntry`. Versioning / update-rollback is a
+/// follow-up. `installed` is reported `false` because a remote fetch does not
+/// (yet) mutate the local `module-manifests/` dir.
+#[tauri::command]
+pub async fn catalog_fetch(
+    url: String,
+    _state: tauri::State<'_, crate::app_state::AppState>,
+) -> Result<CatalogEntry, AppError> {
+    let client = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(30))
+        .build()
+        .map_err(|e| AppError::Network(e.to_string()))?;
+    let bytes = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| AppError::Network(e.to_string()))?
+        .error_for_status()
+        .map_err(|e| AppError::Network(e.to_string()))?
+        .bytes()
+        .await
+        .map_err(|e| AppError::Network(e.to_string()))?;
+    let manifest = master_modules::ModuleManifest::from_json(&bytes)
+        .map_err(|e| AppError::Serialization(format!("invalid manifest from {url}: {e}")))?;
+    Ok(manifest_to_entry(&manifest, false))
+}

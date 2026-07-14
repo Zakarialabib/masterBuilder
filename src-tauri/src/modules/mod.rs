@@ -29,6 +29,12 @@ CREATE TABLE IF NOT EXISTS module_status (
     status TEXT NOT NULL,
     error TEXT,
     updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS module_config (
+    module_id TEXT NOT NULL,
+    key TEXT NOT NULL,
+    value TEXT NOT NULL,
+    PRIMARY KEY (module_id, key)
 );";
 
 /// Transport that turns a module's capability requests into host service calls.
@@ -475,6 +481,37 @@ impl ModuleRegistry {
     pub fn classifications(&self) -> Vec<ModuleClassification> {
         let e = self.entries.read();
         e.values().map(|en| en.manifest.classification).collect()
+    }
+
+    /// Persist a single per-module config key/value pair.
+    pub fn set_module_config(&self, module_id: &str, key: &str, value: &str) -> Result<(), AppError> {
+        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        conn.execute(
+            "INSERT INTO module_config (module_id, key, value) VALUES (?1, ?2, ?3)
+             ON CONFLICT(module_id, key) DO UPDATE SET value = ?3",
+            rusqlite::params![module_id, key, value],
+        )
+        .map_err(|e| AppError::Database(e.to_string()))?;
+        Ok(())
+    }
+
+    /// Load all per-module config key/value pairs for `module_id`.
+    pub fn get_module_config(&self, module_id: &str) -> Result<HashMap<String, String>, AppError> {
+        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let mut stmt = conn
+            .prepare("SELECT key, value FROM module_config WHERE module_id = ?1")
+            .map_err(|e| AppError::Database(e.to_string()))?;
+        let rows = stmt
+            .query_map(rusqlite::params![module_id], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            })
+            .map_err(|e| AppError::Database(e.to_string()))?;
+        let mut out = HashMap::new();
+        for row in rows {
+            let (k, v) = row.map_err(|e| AppError::Database(e.to_string()))?;
+            out.insert(k, v);
+        }
+        Ok(out)
     }
 }
 

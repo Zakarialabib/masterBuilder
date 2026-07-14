@@ -184,6 +184,9 @@ pub fn run() {
             ipc::queue_enqueue,
             ipc::queue_pending,
             ipc::queue_completed,
+            // per-module config persistence
+            ipc::config_set_module,
+            ipc::config_get_module,
             // modules
             ipc::modules_list,
             ipc::module_manifest,
@@ -196,6 +199,7 @@ pub fn run() {
             // R capstone (first slice): local catalog + marketplace install
             catalog::catalog_list,
             catalog::catalog_install,
+            catalog::catalog_fetch,
             // phase P: dynamic models
             ipc::model_list,
             ipc::model_get,
