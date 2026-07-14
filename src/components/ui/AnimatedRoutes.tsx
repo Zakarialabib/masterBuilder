@@ -7,12 +7,18 @@ import { Login } from "@/routes/Login";
 import { Settings } from "@/routes/Settings";
 import { Modules } from "@/routes/Modules";
 import { Catalog } from "@/routes/Catalog";
+import { Roles } from "@/routes/Roles";
 import { Logs } from "@/routes/Logs";
 import { DatabaseStudio } from "@/routes/DatabaseStudio";
 import { CrudBuilder } from "@/routes/CrudBuilder";
 import { ModelBuilder } from "@/routes/ModelBuilder";
 import { Automation } from "@/routes/Automation";
 import { BlockEditor } from "@/routes/BlockEditor";
+import { Contacts } from "@/routes/Contacts";
+import { Tasks } from "@/routes/Tasks";
+import { Displays } from "@/routes/Displays";
+import { Playlists } from "@/routes/Playlists";
+import { Invoices } from "@/routes/Invoices";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { Toaster } from "@/components/ui/Toaster";
 
@@ -56,6 +62,14 @@ export function AnimatedRoutes() {
               element={
                 <PageTransition>
                   <Catalog />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/roles"
+              element={
+                <PageTransition>
+                  <Roles />
                 </PageTransition>
               }
             />
@@ -104,6 +118,46 @@ export function AnimatedRoutes() {
               element={
                 <PageTransition>
                   <Logs />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/contacts"
+              element={
+                <PageTransition>
+                  <Contacts />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/tasks"
+              element={
+                <PageTransition>
+                  <Tasks />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/displays"
+              element={
+                <PageTransition>
+                  <Displays />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/playlists"
+              element={
+                <PageTransition>
+                  <Playlists />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/invoices"
+              element={
+                <PageTransition>
+                  <Invoices />
                 </PageTransition>
               }
             />

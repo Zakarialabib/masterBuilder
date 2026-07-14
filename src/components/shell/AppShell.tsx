@@ -16,6 +16,12 @@ import {
   BookOpen,
   CircleUser,
   Store,
+  ShieldCheck,
+  Users,
+  CheckSquare,
+  Monitor,
+  ListVideo,
+  FileText,
 } from "lucide-react";
 import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
@@ -30,12 +36,18 @@ const nav = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/modules", label: "Modules", icon: Boxes },
   { to: "/catalog", label: "Catalog", icon: Store },
+  { to: "/roles", label: "Roles", icon: ShieldCheck },
   { to: "/database", label: "Database", icon: Database },
   { to: "/crud", label: "Crud Builder", icon: Table2 },
   { to: "/models", label: "Model Builder", icon: Layers },
   { to: "/automation", label: "Automation", icon: Zap },
   { to: "/blocks", label: "Block Editor", icon: Blocks },
   { to: "/logs", label: "Logs", icon: ScrollText },
+  { to: "/contacts", label: "Contacts", icon: Users },
+  { to: "/tasks", label: "Tasks", icon: CheckSquare },
+  { to: "/displays", label: "Displays", icon: Monitor },
+  { to: "/playlists", label: "Playlists", icon: ListVideo },
+  { to: "/invoices", label: "Invoices", icon: FileText },
   { to: "/settings", label: "Settings", icon: Cog },
 ];
 
