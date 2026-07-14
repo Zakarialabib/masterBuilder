@@ -51,6 +51,14 @@ export function useLogs() {
   });
 }
 
+export function useLogStats() {
+  return useQuery({
+    queryKey: ["log-stats"],
+    queryFn: () => ipc.logStats(),
+    refetchInterval: 5000,
+  });
+}
+
 export function useConfig() {
   const qc = useQueryClient();
   const query = useQuery({

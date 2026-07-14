@@ -60,6 +60,11 @@ pub fn log_clear(state: tauri::State<'_, AppState>) {
 }
 
 #[tauri::command]
+pub fn log_stats(state: tauri::State<'_, AppState>) -> crate::logging::LogStats {
+    state.logs.stats()
+}
+
+#[tauri::command]
 pub fn log_event(
     level: String,
     target: String,

@@ -1,8 +1,9 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { useHealth, useModules, useConfig } from "@/hooks";
-import { ipc } from "@/bindings/internal";
-import { useNavigate } from "react-router-dom";
+import { useHealth, useModules, useConfig, useLogStats } from "@/hooks";
+import { useTranslation } from "react-i18next";
+import { ipc, type ModuleStatus } from "@/bindings/internal";
+import { Link, useNavigate } from "react-router-dom";
 import { Card } from "@/components/ui/Card";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -17,13 +18,12 @@ import {
   Layers,
   Zap,
   Table2,
-  ScrollText,
   CheckCircle2,
-  CircleDashed,
-  CircleDot,
   Rocket,
   Sparkles,
   Settings2,
+  Store,
+  AlertTriangle,
 } from "lucide-react";
 
 const SUITES = [
@@ -63,9 +63,9 @@ const SUITES = [
 
 const QUICK_LINKS = [
   {
-    to: "/database",
-    title: "Database Studio",
-    desc: "Create & modify tables dynamically",
+    to: "/crud",
+    title: "Crud Builder",
+    desc: "Create & edit tables dynamically",
     icon: Database,
   },
   {
@@ -75,16 +75,16 @@ const QUICK_LINKS = [
     icon: Layers,
   },
   {
-    to: "/blocks",
-    title: "Block Editor",
-    desc: "Drag-and-drop page builder",
-    icon: Blocks,
-  },
-  {
     to: "/automation",
     title: "Automation",
     desc: "Event-driven rules & webhooks",
     icon: Zap,
+  },
+  {
+    to: "/catalog",
+    title: "Catalog",
+    desc: "Browse & install modules",
+    icon: Store,
   },
   {
     to: "/modules",
@@ -92,18 +92,14 @@ const QUICK_LINKS = [
     desc: "Inspect core + optional modules",
     icon: Boxes,
   },
-  {
-    to: "/logs",
-    title: "Logs",
-    desc: "Live ring buffer of all activity",
-    icon: ScrollText,
-  },
 ];
 
 export function Dashboard() {
   const health = useHealth();
   const modules = useModules();
   const config = useConfig();
+  const logStats = useLogStats();
+  const { t } = useTranslation();
   const version = useQuery({ queryKey: ["version"], queryFn: () => ipc.version() });
   const navigate = useNavigate();
   const suite = config.query.data?.active_suite ?? "signage";
@@ -173,16 +169,26 @@ export function Dashboard() {
           ok
           icon={<Sparkles className="h-4 w-4" />}
         />
+        <HealthCard
+          title="Recent errors"
+          value={
+            logStats.isLoading
+              ? "…"
+              : `${logStats.data?.errors ?? 0} err · ${logStats.data?.warns ?? 0} warn`
+          }
+          ok={(logStats.data?.errors ?? 0) === 0}
+          icon={<AlertTriangle className="h-4 w-4" />}
+        />
       </div>
 
       {/* Suites overview */}
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-            Suites
+            {t("dashboard.suites")}
           </h2>
           <span className="text-xs text-[var(--text-muted)]">
-            Pick a workspace focus
+            {t("dashboard.pickWorkspace")}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
@@ -206,7 +212,7 @@ export function Dashboard() {
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-            Modules
+            {t("dashboard.modules")}
           </h2>
           <SegmentedControl
             value={filter}
@@ -234,7 +240,7 @@ export function Dashboard() {
                 modules.isLoading
                   ? undefined
                   : (modules.data?.length ?? 0) === 0
-                    ? "Drop JSON files into module-manifests/ and rescan to populate the catalog."
+                    ? "No modules discovered yet. Browse the catalog to install one."
                     : "Try a different filter to see more modules."
               }
               action={
@@ -246,10 +252,10 @@ export function Dashboard() {
                     <Settings2 className="h-4 w-4" /> Rescan
                   </button>
                   <button
-                    onClick={() => navigate("/modules")}
+                    onClick={() => navigate("/catalog")}
                     className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
                   >
-                    Open Modules
+                    Browse Catalog
                   </button>
                 </div>
               }
@@ -258,35 +264,33 @@ export function Dashboard() {
         ) : (
           <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
             {filtered.slice(0, 6).map((m) => (
-              <Card
-                key={m.id}
-                title={m.name}
-                subtitle={`v${m.version} · ${m.status}`}
-                actions={<ModuleStatusIcon status={m.status} />}
-                padding="md"
-                className="hover:border-[var(--ring)]"
-              >
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-[var(--text-muted)]">
-                    {m.capabilities.length} capabilities
-                  </span>
-                  <button
-                    onClick={() => navigate("/modules")}
-                    className="flex items-center gap-0.5 text-[var(--text-muted)] hover:text-[var(--text)]"
-                  >
-                    Manage <ArrowRight className="h-3 w-3" />
-                  </button>
-                </div>
-              </Card>
+              <Link key={m.id} to={`/modules/${m.id}`} className="group block">
+                <Card
+                  title={m.name}
+                  subtitle={`v${m.version}`}
+                  actions={<ModuleStatusPill status={m.status} />}
+                  padding="md"
+                  className="transition group-hover:border-[var(--ring)]"
+                >
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-[var(--text-muted)]">
+                      {m.capabilities.length} capabilities
+                    </span>
+                    <span className="flex items-center gap-0.5 text-[var(--text-muted)] group-hover:text-[var(--text)]">
+                      Open <ArrowRight className="h-3 w-3" />
+                    </span>
+                  </div>
+                </Card>
+              </Link>
             ))}
             {filtered.length > 6 && (
-              <button
-                onClick={() => navigate("/modules")}
+              <Link
+                to="/modules"
                 className="flex items-center justify-center gap-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-5 text-sm text-[var(--text-muted)] hover:border-[var(--ring)] hover:text-[var(--text)]"
               >
                 +{filtered.length - 6} more — see all
                 <ArrowRight className="h-4 w-4" />
-              </button>
+              </Link>
             )}
           </div>
         )}
@@ -296,10 +300,10 @@ export function Dashboard() {
       <section>
         <div className="mb-3 flex items-center justify-between">
           <h2 className="text-sm font-semibold uppercase tracking-wide text-[var(--text-muted)]">
-            Quick actions
+            {t("dashboard.quickActions")}
           </h2>
           <span className="text-xs text-[var(--text-muted)]">
-            Jump to a workspace
+            {t("dashboard.jumpWorkspace")}
           </span>
         </div>
         <div className="grid grid-cols-2 gap-3 md:grid-cols-3">
@@ -358,12 +362,23 @@ function HealthCard({
   );
 }
 
-function ModuleStatusIcon({ status }: { status: string }) {
-  if (status === "active") {
-    return <CircleDot className="h-4 w-4 text-emerald-400" />;
-  }
-  if (status === "failed") {
-    return <CircleDashed className="h-4 w-4 text-rose-400" />;
-  }
-  return <CircleDashed className="h-4 w-4 text-neutral-500" />;
+function ModuleStatusPill({ status }: { status: ModuleStatus }) {
+  const styles: Record<string, string> = {
+    active: "bg-emerald-500/15 text-emerald-400 ring-emerald-500/30",
+    registered: "bg-sky-500/15 text-sky-400 ring-sky-500/30",
+    starting: "bg-amber-500/15 text-amber-400 ring-amber-500/30",
+    stopping: "bg-amber-500/15 text-amber-400 ring-amber-500/30",
+    stopped: "bg-neutral-500/15 text-neutral-400 ring-neutral-500/30",
+    failed: "bg-rose-500/15 text-rose-400 ring-rose-500/30",
+    quarantined: "bg-fuchsia-500/15 text-fuchsia-400 ring-fuchsia-500/30",
+  };
+  const cls =
+    styles[status] ?? "bg-neutral-500/15 text-neutral-400 ring-neutral-500/30";
+  return (
+    <span
+      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ring-1 ring-inset ${cls}`}
+    >
+      {status}
+    </span>
+  );
 }

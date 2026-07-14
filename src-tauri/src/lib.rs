@@ -187,6 +187,7 @@ pub fn run() {
             // logging
             ipc::log_recent,
             ipc::log_clear,
+            ipc::log_stats,
             ipc::log_event,
             // config
             ipc::config_get,

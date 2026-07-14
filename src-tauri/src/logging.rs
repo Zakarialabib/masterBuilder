@@ -14,6 +14,16 @@ pub struct LogEntry {
     pub fields: std::collections::HashMap<String, String>,
 }
 
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct LogStats {
+    /// Total entries currently retained in the ring buffer.
+    pub total: usize,
+    /// Count of ERROR-level entries retained.
+    pub errors: usize,
+    /// Count of WARN-level entries retained.
+    pub warns: usize,
+}
+
 #[derive(Default)]
 pub struct LogRingBuffer {
     inner: Mutex<VecDeque<LogEntry>>,
@@ -47,6 +57,25 @@ impl LogRingBuffer {
 
     pub fn len(&self) -> usize {
         self.inner.lock().len()
+    }
+
+    /// Aggregate level counts for an at-a-glance health signal (recent errors
+    /// / warnings) without shipping the whole buffer to the frontend.
+    pub fn stats(&self) -> LogStats {
+        let g = self.inner.lock();
+        let mut stats = LogStats {
+            total: g.len(),
+            errors: 0,
+            warns: 0,
+        };
+        for e in g.iter() {
+            match e.level.as_str() {
+                "ERROR" => stats.errors += 1,
+                "WARN" => stats.warns += 1,
+                _ => {}
+            }
+        }
+        stats
     }
 }
 
