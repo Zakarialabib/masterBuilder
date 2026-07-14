@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   X,
   ChevronRight,
@@ -16,7 +16,9 @@ import {
   Zap,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useInRouterContext, useNavigate } from "react-router-dom";
 import type { ModuleInfo } from "@/bindings/internal";
+import { useUi } from "@/stores";
 
 interface WizardProps {
   modules: ModuleInfo[];
@@ -95,11 +97,24 @@ const SUITES: SuiteDef[] = [
  */
 export function SetupWizard({ modules, onClose, onActivate }: WizardProps) {
   const [step, setStep] = useState(0);
+  const [finishing, setFinishing] = useState(false);
   const [suite, setSuite] = useState<SuiteKey>("crm");
   const [selected, setSelected] = useState<Set<string>>(() => {
     const preset = SUITES.find((s) => s.id === "crm")?.presetModuleIds ?? [];
     return new Set(preset);
   });
+
+  // devMode is the canonical "builder on" state. Ensure it is on so the user
+  // lands in the builder; toggleDevMode flips it only if somehow off.
+  const devMode = useUi((s) => s.devMode);
+  const dismissFirstRun = useUi((s) => s.dismissFirstRun);
+  const toggleDevMode = useUi((s) => s.toggleDevMode);
+
+  // useNavigate() throws outside a <Router>. The wizard is always rendered
+  // inside AppShell's <BrowserRouter> in the app, but tests mount it directly
+  // without a Router — so resolve the navigator only when one is present.
+  const navigate = useInRouterContext() ? useNavigate() : null;
+  const reduceMotion = useReducedMotion();
 
   const toggle = (id: string) =>
     setSelected((s) => {
@@ -120,8 +135,16 @@ export function SetupWizard({ modules, onClose, onActivate }: WizardProps) {
   const prev = () => setStep((s) => Math.max(s - 1, 0));
 
   const finish = () => {
+    // 1) Activate (start) the scaffolded suite modules via the real start flow.
     selected.forEach((id) => onActivate(id));
-    onClose();
+    // 2) Ensure dev (builder) mode is ON, then dismiss first-run so we land
+    //    in the builder with the scaffolded app.
+    if (!devMode) toggleDevMode();
+    dismissFirstRun();
+    setFinishing(true);
+    // 3) Land the dev in the builder hub (/modules).
+    if (navigate) navigate("/modules");
+    else onClose();
   };
 
   const currentSuite = SUITES.find((s) => s.id === suite)!;
@@ -129,10 +152,10 @@ export function SetupWizard({ modules, onClose, onActivate }: WizardProps) {
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
       <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 16 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96 }}
-        transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+        initial={reduceMotion ? false : { opacity: 0, scale: 0.96, y: 16 }}
+        animate={reduceMotion ? { opacity: 1 } : { opacity: 1, scale: 1, y: 0 }}
+        exit={reduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+        transition={{ duration: reduceMotion ? 0 : 0.3, ease: [0.22, 1, 0.36, 1] }}
         className="relative w-full max-w-3xl overflow-hidden rounded-3xl border border-white/10 bg-neutral-900/95 shadow-2xl shadow-black/50 backdrop-blur-2xl"
       >
         <button
@@ -163,10 +186,10 @@ export function SetupWizard({ modules, onClose, onActivate }: WizardProps) {
           <AnimatePresence mode="wait">
             <motion.div
               key={step}
-              initial={{ opacity: 0, x: 24 }}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, x: 24 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -24 }}
-              transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
+              exit={reduceMotion ? { opacity: 0 } : { opacity: 0, x: -24 }}
+              transition={{ duration: reduceMotion ? 0 : 0.25, ease: [0.22, 1, 0.36, 1] }}
             >
               {step === 0 && <WelcomeStep onNext={next} />}
 
@@ -200,6 +223,7 @@ export function SetupWizard({ modules, onClose, onActivate }: WizardProps) {
                   suite={currentSuite}
                   modules={modules}
                   selected={selected}
+                  reduceMotion={reduceMotion}
                 />
               )}
             </motion.div>
@@ -217,7 +241,8 @@ export function SetupWizard({ modules, onClose, onActivate }: WizardProps) {
           {step === STEPS.length - 1 ? (
             <button
               onClick={finish}
-              className="flex items-center gap-1 rounded-md bg-violet-600 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-violet-500"
+              disabled={finishing}
+              className="flex items-center gap-1 rounded-md bg-violet-600 px-4 py-1.5 text-sm font-medium text-white transition hover:bg-violet-500 disabled:opacity-60"
             >
               <Check className="h-4 w-4" /> Activate {selected.size || 0} module
               {selected.size === 1 ? "" : "s"}
@@ -581,14 +606,16 @@ function ReviewStep({
   suite,
   modules,
   selected,
+  reduceMotion,
 }: {
   suite: SuiteDef;
   modules: ModuleInfo[];
   selected: Set<string>;
+  reduceMotion?: boolean | null;
 }) {
   const selectedModules = modules.filter((m) => selected.has(m.id));
   return (
-    <div>
+    <div data-reduce-motion={reduceMotion ? "1" : "0"}>
       <div className="mb-4">
         <h2 className="text-xl font-semibold text-neutral-50">Review &amp; activate</h2>
         <p className="mt-1 text-sm text-neutral-400">

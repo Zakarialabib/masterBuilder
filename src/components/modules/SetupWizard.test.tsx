@@ -16,6 +16,7 @@ vi.mock("framer-motion", () => ({
   ),
   AnimatePresence: ({ children }: { children: React.ReactNode }) =>
     createElement(Fragment, null, children),
+  useReducedMotion: () => false,
 }));
 
 import { render, screen, fireEvent } from "@testing-library/react";
