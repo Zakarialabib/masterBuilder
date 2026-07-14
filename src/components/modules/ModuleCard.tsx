@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ShieldCheck, ShieldAlert, Lock } from "lucide-react";
+import { ShieldCheck, ShieldAlert, Lock, Wrench } from "lucide-react";
 import type { Capability, ModuleClassification, ModuleInfo } from "@/bindings/internal";
 
 const statusColor: Record<string, string> = {
@@ -26,13 +26,15 @@ export interface ModuleCardProps {
   onStop: () => void;
   /** Open the module detail page (tables / events / config). Optional. */
   onDetails?: () => void;
+  /** Builder-only: provision the module's runtime (DB tables / events). Optional. */
+  onScaffold?: () => void;
 }
 
 /**
  * Presentational module card. Glassmorphism surface, capability + signature
  * badges, and a status pill. Pure (no data fetching) so it is unit-testable.
  */
-export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop, onDetails }: ModuleCardProps) {
+export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop, onDetails, onScaffold }: ModuleCardProps) {
   const isActive = m.status === "active";
   const isFailed = m.status === "failed";
   return (
@@ -103,6 +105,14 @@ export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop, onDet
               className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs font-medium text-neutral-200 transition hover:bg-white/10"
             >
               Details
+            </button>
+          )}
+          {onScaffold && !isActive && (
+            <button
+              onClick={onScaffold}
+              className="flex items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs font-medium text-neutral-200 transition hover:bg-white/10"
+            >
+              <Wrench className="h-3 w-3" /> Scaffold
             </button>
           )}
           {isFailed && (

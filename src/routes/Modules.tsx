@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download, Network, ListOrdered, Play, Lock } from "lucide-react";
+import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download, Network, ListOrdered, Play, Lock, Wrench } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import type { CatalogEntry, ModuleClassification, ModuleInfo } from "@/bindings/internal";
 import { useModules, useEntitlement } from "@/hooks";
@@ -120,6 +120,14 @@ export function Modules() {
 
   const activate = (id: string) => runLifecycle(id, id, "start");
 
+  // Builder-only "Scaffold": provision a module's runtime (DB tables / events)
+  // via start(), then drop the dev into the module's builder page. Reuses the
+  // same start flow + RBAC gating as runLifecycle.
+  const scaffold = async (id: string) => {
+    await runLifecycle(id, id, "start");
+    navigate(`/modules/${id}`);
+  };
+
   // RBAC surfacing (module:control lock). The Rust `module_start`/`module_stop`
   // / `module_restart` commands are guarded by `require_feature(&state, actor,
   // "module:control")`; we reflect that boundary in the UI.
@@ -201,6 +209,14 @@ export function Modules() {
       return;
     }
     runLifecycle(id, name, "start");
+  };
+
+  // Bulk "Scaffold all": provision every module in topological order, then
+  // open the builder hub so the dev sees their scaffolded modules.
+  const scaffoldAll = async () => {
+    if (!canControl || startingAll) return;
+    await startAllOrdered();
+    navigate("/modules");
   };
 
   const importFile = async (file: File) => {
@@ -339,6 +355,7 @@ export function Modules() {
           rbacChecking={rbacChecking}
           startingAll={startingAll}
           onStartAllOrdered={startAllOrdered}
+          onScaffoldAll={scaffoldAll}
         />
       )}
 
@@ -423,6 +440,7 @@ export function Modules() {
                       module={m}
                       tier={MODULE_TIER[m.id]}
                       onChoose={() => install(m.id, m.name)}
+                      onScaffold={() => scaffold(m.id)}
                       onDetails={() => navigate(`/modules/${m.id}`)}
                       onRestart={() => runLifecycle(m.id, m.name, "restart")}
                       onStop={() => runLifecycle(m.id, m.name, "stop")}
@@ -597,6 +615,7 @@ function CatalogList({
     rbacChecking: boolean;
     startingAll: boolean;
     onStartAllOrdered: () => void;
+    onScaffoldAll: () => void;
     }
 
     function BootOrderPanel({
@@ -606,6 +625,7 @@ function CatalogList({
     rbacChecking,
     startingAll,
     onStartAllOrdered,
+    onScaffoldAll,
     }: BootOrderPanelProps) {
     const [open, setOpen] = useState(true);
     return (
@@ -646,6 +666,20 @@ function CatalogList({
           <Play className="h-3.5 w-3.5" /> Start all (ordered)
         </>
       )}
+    </button>
+    <button
+      onClick={onScaffoldAll}
+      disabled={!canControl || rbacChecking || startingAll || orderedIds.length === 0}
+      title={
+        !canControl
+          ? "RBAC: module:control required"
+          : rbacChecking
+            ? "Checking permissions…"
+            : "Scaffold (provision) all modules in topological order, then open the builder"
+      }
+      className="flex items-center gap-1.5 rounded-md bg-violet-600 px-3 py-1.5 text-xs font-medium text-white transition hover:bg-violet-500 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      <Wrench className="h-3.5 w-3.5" /> Scaffold all
     </button>
     </div>
 
