@@ -430,9 +430,10 @@ pub async fn module_start(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
-    // Boundary guard demo: only an actor holding `module:control` may start a
-    // module. The hardcoded default admin actor is short-circuited to allowed.
-    require_feature(&state, DEFAULT_ADMIN_ACTOR, "module:control")?;
+    // RBAC is now *enforced*: the actor is the logged-in user (if any), so a
+    // non-admin session is denied unless it holds `module:control`. Pre-login /
+    // boot flows have no session and fall back to the superuser admin actor.
+    require_feature(&state, &current_actor(&state), "module:control")?;
     state.modules.start(&id)
 }
 
@@ -441,7 +442,7 @@ pub async fn module_stop(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
-    require_feature(&state, DEFAULT_ADMIN_ACTOR, "module:control")?;
+    require_feature(&state, &current_actor(&state), "module:control")?;
     state.modules.stop(&id)
 }
 
@@ -450,6 +451,7 @@ pub async fn module_restart(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "module:control")?;
     state.modules.restart(&id)
 }
 
@@ -483,27 +485,43 @@ pub async fn config_get_module(
     state.modules.get_module_config(&module_id)
 }
 
-// ── RBAC boundary guard (demonstration) ─────────────────────────────────────
+// ── RBAC boundary guard (enforced) ─────────────────────────────────────────
 //
-// Hardcoded default admin actor so existing boot/auto-start flows keep working
-// without a session-token propagation mechanism. NOTE: spreading this guard to
-// every IPC command (gating db_query, catalog_install, etc.) is the next
-// serialized step flagged in DECISIONS §42 — this is the first proof of the
-// boundary, applied to module lifecycle commands.
+// Module lifecycle commands now resolve the **real** session actor and consult
+// RBAC, so a non-admin user is actually denied unless it holds `module:control`.
+// The seeded default admin (and pre-login boot flows, which have no session) are
+// treated as superuser so the initial operator and boot are unaffected. NOTE:
+// spreading this guard to every IPC command (gating db_query, catalog_install,
+// etc.) is the next serialized step flagged in DECISIONS §42 — module lifecycle
+// is the first *enforced* slice of the boundary.
 
 /// The actor id assumed for non-session flows (boot/auto-start). Treated as the
-/// superuser for the boundary demo so existing flows are unaffected.
+/// superuser so existing boot flows are unaffected.
 const DEFAULT_ADMIN_ACTOR: &str = "admin";
 
+/// Resolve the actor for a lifecycle IPC. If a session is active we use the
+/// logged-in user's id so RBAC is genuinely enforced; pre-login / boot flows
+/// have no session and fall back to the superuser admin actor.
+fn current_actor(state: &AppState) -> String {
+    state
+        .auth
+        .current
+        .read()
+        .as_ref()
+        .map(|s| s.user_id.clone())
+        .unwrap_or_else(|| DEFAULT_ADMIN_ACTOR.to_string())
+}
+
 /// Enforce that `actor_id` holds a role granting `feature`, else return
-/// `AppError::Forbidden`. When the actor is the hardcoded default admin, the
-/// check is short-circuited to allowed (admin is superuser in this first slice).
+/// `AppError::Forbidden`. The hardcoded default admin actor and the seeded
+/// default admin user are short-circuited to allowed (superuser), so boot and
+/// the initial operator work; every other actor is checked against RBAC.
 fn require_feature(
     state: &AppState,
     actor_id: &str,
     feature: &str,
 ) -> Result<(), AppError> {
-    if actor_id == DEFAULT_ADMIN_ACTOR {
+    if actor_id == DEFAULT_ADMIN_ACTOR || actor_id == state.admin_user_id {
         return Ok(());
     }
     let allowed = state

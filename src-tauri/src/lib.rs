@@ -106,6 +106,23 @@ pub fn run() {
             let licensing = Arc::new(licensing::EntitlementEngine::new(db.clone()));
             let rbac = Arc::new(rbac::RbacEngine::new(db.clone()));
 
+            // Resolve the seeded default admin's id so the RBAC boundary guard
+            // can treat it as a superuser (keeps the initial operator working
+            // once module-lifecycle commands enforce RBAC against the session
+            // actor). Falls back to the "admin" username if the row is missing.
+            let admin_user_id = db
+                .get()
+                .ok()
+                .and_then(|conn| {
+                    conn.query_row(
+                        "SELECT id FROM users WHERE username = 'admin' LIMIT 1",
+                        [],
+                        |r| r.get::<_, String>(0),
+                    )
+                    .ok()
+                })
+                .unwrap_or_else(|| "admin".to_string());
+
             // Modules (registry + trait-based module scan). Needs config +
             // licensing for the host capability transport.
             let modules = Arc::new(ModuleRegistry::new(db.clone(), config.clone(), licensing.clone()));
@@ -156,6 +173,7 @@ pub fn run() {
                 windows,
                 licensing,
                 rbac,
+                admin_user_id,
             });
 
             tracing::info!("Master core started");

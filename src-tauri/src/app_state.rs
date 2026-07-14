@@ -28,4 +28,8 @@ pub struct AppState {
     pub windows: Arc<WindowManager>,
     pub licensing: Arc<EntitlementEngine>,
     pub rbac: Arc<RbacEngine>,
+    /// Id of the seeded default admin user. Treated as a superuser by the
+    /// RBAC boundary guard so the initial operator is never locked out once
+    /// session-actor enforcement is on (see `ipc::require_feature`).
+    pub admin_user_id: String,
 }
