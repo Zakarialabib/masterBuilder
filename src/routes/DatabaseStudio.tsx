@@ -5,6 +5,8 @@ import { ipc } from "@/bindings/internal";
 import type { ColumnDef } from "@/bindings/internal";
 import { useTables, useTable, useCreateTable, useDropTable, useInsertRow } from "@/hooks/useDatabase";
 import { ModelTable } from "@/components/data/ModelTable";
+import { DataList } from "@/components/ui/DataList";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { notify } from "@/stores/notifications";
 
 const TYPES = ["TEXT", "INTEGER", "REAL", "BOOLEAN", "BLOB"] as const;
@@ -14,6 +16,7 @@ export function DatabaseStudio() {
   const [selected, setSelected] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [tblName, setTblName] = useState("");
+  const [pendingDrop, setPendingDrop] = useState<string | null>(null);
   const [cols, setCols] = useState<ColumnDef[]>([
     { name: "title", type: "TEXT", nullable: false, primary_key: false, unique: false },
   ]);
@@ -149,29 +152,48 @@ export function DatabaseStudio() {
           </div>
         )}
 
-        <div className="space-y-1">
-          {tables.data?.map((t) => (
-            <div
-              key={t}
-              className={`group flex items-center justify-between rounded px-2 py-1 text-sm ${
-                selected === t ? "bg-violet-600/30" : "hover:bg-neutral-800"
-              }`}
-            >
-              <button onClick={() => setSelected(t)} className="flex items-center gap-2">
+        <DataList
+          items={tables.data ?? []}
+          keyOf={(t) => t}
+          selectedId={selected ?? undefined}
+          onSelect={(t) => setSelected(t)}
+          emptyMessage="No tables yet."
+          renderItem={(t) => (
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="flex items-center gap-2 truncate">
                 <Table2 className="h-3.5 w-3.5 opacity-60" />
                 {t}
-              </button>
+              </span>
               <button
-                onClick={() => dropTable.mutateAsync(t)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setPendingDrop(t);
+                }}
                 className="opacity-0 group-hover:opacity-100 text-rose-400"
                 title="drop table"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
             </div>
-          ))}
-          {tables.isLoading && <div className="px-2 py-1 text-xs opacity-50">loading…</div>}
-        </div>
+          )}
+          className="max-h-72 overflow-y-auto"
+        />
+        {tables.isLoading && <div className="px-2 py-1 text-xs opacity-50">loading…</div>}
+
+        <ConfirmDialog
+          open={pendingDrop !== null}
+          title="Drop table?"
+          message={`Permanently drop table "${pendingDrop}" and all its rows?`}
+          confirmLabel="Drop"
+          onConfirm={() => {
+            if (pendingDrop !== null) {
+              dropTable.mutateAsync(pendingDrop).catch(() => {});
+              if (selected === pendingDrop) setSelected(null);
+            }
+            setPendingDrop(null);
+          }}
+          onCancel={() => setPendingDrop(null)}
+        />
       </div>
 
       {/* Main: CRUD grid */}

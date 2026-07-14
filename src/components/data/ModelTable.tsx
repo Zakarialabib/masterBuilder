@@ -3,6 +3,8 @@ import { useTable, useRows, useInsertRow, useUpdateRow, useDeleteRow } from "@/h
 import { useModel } from "@/hooks/useModels";
 import { DataTable, type ColumnDef } from "@/components/data/DataTable";
 import { ModelForm } from "@/components/data/ModelForm";
+import { Modal } from "@/components/ui/Modal";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { Plus } from "lucide-react";
 
 /**
@@ -20,6 +22,7 @@ export function ModelTable({ table }: { table: string }) {
   const { data: model } = useModel(table);
 
   const [adding, setAdding] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<number | null>(null);
 
   const columns: ColumnDef<Record<string, unknown>>[] = (info?.columns ?? []).map((c) => ({
     key: c.name,
@@ -48,30 +51,36 @@ export function ModelTable({ table }: { table: string }) {
           const id = Number(row.id);
           updateRow.mutate({ table, id, values: { [key]: value } });
         }}
-        onRowDelete={(row) => {
-          const id = Number(row.id);
-          deleteRow.mutate({ table, id });
-        }}
+        onRowDelete={(row) => setPendingDelete(Number(row.id))}
       />
 
-      {adding && model && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/50 p-4" onClick={() => setAdding(false)}>
-          <div className="w-full max-w-md rounded-lg border border-[var(--border)] bg-[var(--surface)] p-5" onClick={(e) => e.stopPropagation()}>
-            <h4 className="mb-3 text-sm font-medium text-[var(--text)]">Add row · {table}</h4>
-            <ModelForm
-              model={model}
-              submitLabel="Create"
-              onCancel={() => setAdding(false)}
-              onSubmit={(values) => {
-                insertRow.mutate(
-                  { table, values },
-                  { onSuccess: () => { refetch(); setAdding(false); } },
-                );
-              }}
-            />
-          </div>
-        </div>
-      )}
+      <Modal open={adding} onClose={() => setAdding(false)} title={`Add row · ${table}`}>
+        {model && (
+          <ModelForm
+            model={model}
+            submitLabel="Create"
+            onCancel={() => setAdding(false)}
+            onSubmit={(values) => {
+              insertRow.mutate(
+                { table, values },
+                { onSuccess: () => { refetch(); setAdding(false); } },
+              );
+            }}
+          />
+        )}
+      </Modal>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="Delete row?"
+        message={`Permanently delete row #${pendingDelete} from ${table}?`}
+        confirmLabel="Delete"
+        onConfirm={() => {
+          if (pendingDelete !== null) deleteRow.mutate({ table, id: pendingDelete });
+          setPendingDelete(null);
+        }}
+        onCancel={() => setPendingDelete(null)}
+      />
     </div>
   );
 }
