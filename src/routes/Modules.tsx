@@ -1,4 +1,5 @@
 import { useRef, useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download } from "lucide-react";
 import { ipc } from "@/bindings/internal";
@@ -27,6 +28,7 @@ const manifestSchema = z.object({
 });
 
 export function Modules() {
+  const navigate = useNavigate();
   const { data: modules, isLoading, refetch } = useModules();
   const [wizardOpen, setWizardOpen] = useState(false);
   const [imported, setImported] = useState<string[]>([]);
@@ -308,6 +310,7 @@ export function Modules() {
                     module={m}
                     tier={MODULE_TIER[m.id]}
                     onChoose={() => install(m.id, m.name)}
+                    onDetails={() => navigate(`/modules/${m.id}`)}
                     onRestart={() => runLifecycle(m.id, m.name, "restart")}
                     onStop={() => runLifecycle(m.id, m.name, "stop")}
                   />
@@ -372,7 +375,6 @@ function CatalogList({
       e.name.toLowerCase().includes(query.toLowerCase()) ||
       e.id.toLowerCase().includes(query.toLowerCase()),
   );
-  const installable = filtered.filter((e) => !e.installed);
 
   if (loading) {
     return (

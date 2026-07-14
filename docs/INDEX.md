@@ -67,15 +67,15 @@ platform.
 
 | File | Component | Phase | Status |
 |------|-----------|-------|--------|
-| [01-module-system.md](./specs/01-module-system.md) | Module trait, manifest, discovery, lifecycle, transports | C,G,L | ✅ (Q next) |
+| [01-module-system.md](./specs/01-module-system.md) | Module trait, manifest, discovery, lifecycle, transports | C,G,L | ✅ (Q done — §30) |
 | [02-database-builder.md](./specs/02-database-builder.md) | Dynamic DDL + CRUD + migrations import | D,H | ✅ (V1 done) |
 | [03-crud-builder.md](./specs/03-crud-builder.md) | Auto CRUD UI + filters/pagination | F | ✅ (V2 done) |
 | [04-block-editor.md](./specs/04-block-editor.md) | Drag-drop page builder | E,J | ✅ |
 | [05-dynamic-model.md](./specs/05-dynamic-model.md) | Dynamic Model abstraction | P | ✅ |
 | [06-automation-engine.md](./specs/06-automation-engine.md) | Event surface + automation | S | ✅ |
-| [07-licensing-entitlements.md](./specs/07-licensing-entitlements.md) | Licensing + entitlements + signing | I | ✅ (Q next) |
+| [07-licensing-entitlements.md](./specs/07-licensing-entitlements.md) | Licensing + entitlements + signing | I | ✅ (Q done — §30) |
 | [08-setup-wizard.md](./specs/08-setup-wizard.md) | Setup Wizard stepper | V5 | ✅ |
-| [09-theming-app-config.md](./specs/09-theming-app-config.md) | Theming (V3) + App config (V4) | V3,V4 | ✅ (V4 N3 next) |
+| [09-theming-app-config.md](./specs/09-theming-app-config.md) | Theming (V3) + App config (V4) | V3,V4 | ✅ (V4 N3 done — §44) |
 | [10-sdk-signage-source.md](./specs/10-sdk-signage-source.md) | signage-source-sdk | SDK | ✅ |
 | [_TEMPLATE.md](./specs/_TEMPLATE.md) | Spec format to copy for new components | — | — |
 

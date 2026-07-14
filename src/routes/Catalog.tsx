@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Store, Search, CheckCircle2, Download } from "lucide-react";
 import { ipc } from "@/bindings/internal";
@@ -59,6 +60,7 @@ function ProvidesSection({ entry }: { entry: CatalogEntry }) {
 }
 
 export function Catalog() {
+  const navigate = useNavigate();
   const [entries, setEntries] = useState<CatalogEntry[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [query, setQuery] = useState("");
@@ -237,6 +239,12 @@ export function Catalog() {
                         {installing === e.id ? "Installing…" : "Install"}
                       </button>
                     )}
+                    <button
+                      onClick={() => navigate(`/modules/${e.id}`)}
+                      className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs font-medium text-[var(--text-muted)] transition hover:bg-[var(--ring)] hover:text-[var(--text)]"
+                    >
+                      Details
+                    </button>
                   </div>
                 </motion.div>
               </StaggerItem>

@@ -24,13 +24,15 @@ export interface ModuleCardProps {
   onChoose: () => void;
   onRestart: () => void;
   onStop: () => void;
+  /** Open the module detail page (tables / events / config). Optional. */
+  onDetails?: () => void;
 }
 
 /**
  * Presentational module card. Glassmorphism surface, capability + signature
  * badges, and a status pill. Pure (no data fetching) so it is unit-testable.
  */
-export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop }: ModuleCardProps) {
+export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop, onDetails }: ModuleCardProps) {
   const isActive = m.status === "active";
   const isFailed = m.status === "failed";
   return (
@@ -95,6 +97,14 @@ export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop }: Mod
           {classificationLabel[m.classification] ?? m.classification}
         </span>
         <div className="flex items-center gap-2">
+          {onDetails && (
+            <button
+              onClick={onDetails}
+              className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs font-medium text-neutral-200 transition hover:bg-white/10"
+            >
+              Details
+            </button>
+          )}
           {isFailed && (
             <span className="text-xs text-red-400">quarantined</span>
           )}
