@@ -22,6 +22,8 @@ import {
   Monitor,
   ListMusic,
   Receipt,
+  SlidersHorizontal,
+  Palette,
 } from "lucide-react";
 import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
@@ -39,6 +41,7 @@ const nav: { to: string; label: string; icon: React.ComponentType<{ size?: numbe
   { to: "/roles", label: "Roles", icon: ShieldCheck, section: "Workspace" },
   { to: "/database", label: "Database", icon: Database, section: "Data" },
   { to: "/crud", label: "Crud Builder", icon: Table2, section: "Data" },
+  { to: "/config", label: "Configuration", icon: SlidersHorizontal, section: "Data" },
   { to: "/models", label: "Model Builder", icon: Layers, section: "Data" },
   { to: "/automation", label: "Automation", icon: Zap, section: "Build" },
   { to: "/blocks", label: "Block Editor", icon: Blocks, section: "Build" },
@@ -49,6 +52,7 @@ const nav: { to: string; label: string; icon: React.ComponentType<{ size?: numbe
   { to: "/invoices", label: "Invoices", icon: Receipt, section: "Modules" },
   { to: "/logs", label: "Logs", icon: ScrollText, section: "System" },
   { to: "/settings", label: "Settings", icon: Cog, section: "System" },
+  { to: "/theming", label: "Theming", icon: Palette, section: "System" },
 ];
 
 export function AppShell() {

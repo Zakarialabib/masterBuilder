@@ -61,11 +61,16 @@ export function StaggerItem({ children, ...rest }: { children: ReactNode } & HTM
   );
 }
 
-/** Shimmering skeleton placeholder for loading states (keeps layout calm). */
+/**
+ * Shimmering skeleton placeholder for loading states (keeps layout calm).
+ * Honors OS reduced-motion: drops the pulse animation to a static dim block
+ * so the screen doesn't shimmer for users who opt out of motion.
+ */
 export function Skeleton({ className = "" }: { className?: string }) {
+  const reduce = useReducedMotion();
   return (
     <div
-      className={`animate-pulse rounded-md bg-white/[0.06] ${className}`}
+      className={`rounded-md bg-white/[0.06] ${reduce ? "" : "animate-pulse"} ${className}`}
       aria-busy="true"
       aria-hidden="true"
     />

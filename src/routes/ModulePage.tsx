@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams, Link } from "react-router-dom";
+import { useReducedMotion } from "framer-motion";
 import {
   Boxes,
   Table2,
@@ -9,14 +10,19 @@ import {
   Database,
   Check,
   Loader2,
+  Settings,
+  Workflow,
+  Layers,
 } from "lucide-react";
 import { ipc } from "@/bindings/internal";
-import type { ModuleDetail, ConfigField } from "@/bindings/internal";
+import type { ModuleDetail, ConfigField, ModuleClassification } from "@/bindings/internal";
 import { useModules } from "@/hooks";
 import { notify } from "@/stores/notifications";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { PageTransition, StaggerGroup, StaggerItem } from "@/components/ui/PageTransition";
 
 const STATUS_STYLE: Record<string, string> = {
   active: "bg-emerald-500/15 text-emerald-300",
@@ -25,6 +31,18 @@ const STATUS_STYLE: Record<string, string> = {
   starting: "bg-amber-500/15 text-amber-300",
   stopping: "bg-amber-500/15 text-amber-300",
   stopped: "bg-neutral-500/15 text-neutral-300",
+};
+
+const CLASSIFICATION_STYLE: Record<ModuleClassification, string> = {
+  infrastructure: "bg-violet-500/15 text-violet-300",
+  app: "bg-sky-500/15 text-sky-300",
+  optional: "bg-neutral-500/15 text-neutral-300",
+};
+
+const CLASSIFICATION_LABEL: Record<ModuleClassification, string> = {
+  infrastructure: "Infrastructure",
+  app: "App",
+  optional: "Optional",
 };
 
 /// Normalize a manifest `config_fields[].type` to the canonical lowercase
@@ -191,34 +209,58 @@ function ConfigControl({
   );
 }
 
-/** Titled card used for each manifest facet (tables / events / config / caps). */
-function Section({
+/** A small stat chip used in the hero coverage row. */
+function StatChip({
   icon,
-  title,
-  count,
-  children,
+  value,
+  label,
+  to,
 }: {
   icon: ReactNode;
-  title: string;
-  count: number;
-  children: ReactNode;
+  value: number;
+  label: string;
+  to?: string;
 }) {
-  return (
-    <Card padding="md">
-      <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+  const inner = (
+    <>
+      <span className="text-[var(--text)]">{value}</span>
+      <span className="text-[var(--text-muted)]">{label}</span>
+      {to && <ArrowRight className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />}
+    </>
+  );
+  const base =
+    "group inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 text-xs";
+  if (to) {
+    return (
+      <Link to={to} className={`${base} transition-colors hover:border-[var(--ring)]`}>
         {icon}
-        {title}
-        <span className="text-[var(--text-muted)]">({count})</span>
-      </div>
-      {children}
-    </Card>
+        {inner}
+      </Link>
+    );
+  }
+  return (
+    <span className={base}>
+      {icon}
+      {inner}
+    </span>
   );
 }
 
+const TABS = [
+  { value: "tables", label: "Tables" },
+  { value: "events", label: "Events" },
+  { value: "capabilities", label: "Capabilities" },
+  { value: "config", label: "Config" },
+] as const;
+
+type TabValue = (typeof TABS)[number]["value"];
+
 export function ModulePage() {
   const { id = "" } = useParams();
+  const reduce = useReducedMotion();
   const { data: modules } = useModules();
   const [detail, setDetail] = useState<ModuleDetail | null>(null);
+  const [tab, setTab] = useState<TabValue>("tables");
 
   // Per-field live edit values (strings) + dirty/saving/error state.
   const [values, setValues] = useState<Record<string, string>>({});
@@ -327,237 +369,341 @@ export function ModulePage() {
   const config = detail?.config_fields ?? [];
 
   const hasTables = tables.length > 0;
+  const firstTable = tables[0] ?? "";
 
-  const meta = detail ? (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-[var(--text-muted)]">
-      <span
-        className={`rounded-md px-2 py-1 text-xs font-medium capitalize ${
-          STATUS_STYLE[status] ?? STATUS_STYLE.registered
-        }`}
-      >
-        {status}
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <Table2 className="h-3.5 w-3.5" />
-        {tables.length} table{tables.length === 1 ? "" : "s"}
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <Zap className="h-3.5 w-3.5" />
-        {events.length} event{events.length === 1 ? "" : "s"}
-      </span>
-      <span className="inline-flex items-center gap-1">
-        <KeyRound className="h-3.5 w-3.5" />
-        {config.length} config {config.length === 1 ? "field" : "fields"}
-      </span>
-    </div>
-  ) : (
-    <span
-      className={`rounded-md px-2 py-1 text-xs font-medium capitalize ${
-        STATUS_STYLE[status] ?? STATUS_STYLE.registered
-      }`}
-    >
-      {status}
-    </span>
-  );
+  // Land on a populated tab when the module has no tables.
+  useEffect(() => {
+    if (detail && tab === "tables" && !hasTables) {
+      const next: TabValue = config.length
+        ? "config"
+        : events.length
+          ? "events"
+          : "capabilities";
+      setTab(next);
+    }
+    // Only re-evaluate when the manifest settles (detail is the trigger).
+  }, [detail]);
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title={detail?.name ?? id}
-        description={
-          detail?.description ??
-          "Module detail — tables, events, capabilities and configuration."
-        }
-        icon={<Boxes className="h-4 w-4" />}
-        meta={meta}
-        actions={
-          hasTables ? (
-            <Link
-              to={`/crud?table=${tables[0]}`}
-              className="flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-            >
-              <Database className="h-4 w-4" /> Open in Crud Builder
-            </Link>
-          ) : undefined
-        }
-      />
-
-      {!detail ? (
-        <Card padding="md">
-          <EmptyState
-            icon={<Boxes className="h-8 w-8" />}
-            title="Loading module…"
-            description="Reading the manifest from the registry."
-          />
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          {/* Tables — primary CTA surface: each row deep-links to Crud Builder */}
-          <Section
-            icon={<Table2 className="h-4 w-4" />}
-            title="Tables"
-            count={tables.length}
-          >
-            {!hasTables ? (
-              <SectionEmpty
-                icon={<Table2 className="h-4 w-4" />}
-                text="This module declares no tables."
+    <PageTransition>
+      <div className="space-y-5">
+        <PageHeader
+          title={detail?.name ?? id}
+          description={
+            detail?.description ??
+            "Module detail — tables, events, capabilities and configuration."
+          }
+          icon={<Boxes className="h-4 w-4" />}
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/modules"
+                className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm font-medium text-[var(--text-muted)] transition hover:bg-[var(--ring)] hover:text-[var(--text)]"
+              >
+                All modules
+              </Link>
+              {hasTables && (
+                <Link
+                  to={`/crud?table=${firstTable}`}
+                  className="flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+                >
+                  <Database className="h-4 w-4" /> Open in Crud Builder
+                </Link>
+              )}
+            </div>
+          }
+        >
+          {detail && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span
+                className={`rounded-md px-2 py-1 text-xs font-medium capitalize ${STATUS_STYLE[status] ?? STATUS_STYLE.registered}`}
+              >
+                {status}
+              </span>
+              <span
+                className={`rounded-md px-2 py-1 text-xs font-medium capitalize ${CLASSIFICATION_STYLE[detail.classification] ?? CLASSIFICATION_STYLE.optional}`}
+              >
+                {CLASSIFICATION_LABEL[detail.classification] ?? detail.classification}
+              </span>
+              <span className="text-xs text-[var(--text-muted)]">
+                v{detail.version}
+              </span>
+              {/* Coverage stat chips — clickable where a deep link exists. */}
+              <span className="mx-1 hidden h-4 w-px bg-[var(--border)] sm:inline-block" />
+              <StatChip
+                icon={<Table2 className="h-3.5 w-3.5" />}
+                value={tables.length}
+                label={`table${tables.length === 1 ? "" : "s"}`}
+                to={hasTables ? `/crud?table=${firstTable}` : undefined}
               />
-            ) : (
-              <div className="space-y-1.5">
-                {tables.map((t) => (
-                  <Link
-                    key={t}
-                    to={`/crud?table=${t}`}
-                    className="group flex items-center justify-between gap-3 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-2.5 text-left transition-colors hover:border-[var(--ring)] hover:bg-[var(--surface-2)]"
-                  >
-                    <span className="flex min-w-0 items-center gap-2">
-                      <Table2 className="h-4 w-4 shrink-0 text-[var(--text-muted)]" />
-                      <span className="truncate font-mono text-sm text-[var(--text)]">
-                        {t}
-                      </span>
-                    </span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-xs font-medium text-[var(--accent)]">
-                      Open in Crud Builder
-                      <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </Section>
+              <StatChip
+                icon={<Zap className="h-3.5 w-3.5" />}
+                value={events.length}
+                label={`event${events.length === 1 ? "" : "s"}`}
+                to={events.length ? "/automation" : undefined}
+              />
+              <StatChip
+                icon={<KeyRound className="h-3.5 w-3.5" />}
+                value={config.length}
+                label={`config ${config.length === 1 ? "field" : "fields"}`}
+                to={config.length ? "/config" : undefined}
+              />
+            </div>
+          )}
+        </PageHeader>
 
-          <div className="space-y-4">
-            <Section
-              icon={<Zap className="h-4 w-4" />}
-              title="Capabilities"
-              count={capabilities.length}
-            >
-              {capabilities.length === 0 ? (
-                <SectionEmpty
-                  icon={<Zap className="h-4 w-4" />}
-                  text="No capabilities declared."
-                />
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {capabilities.map((c) => (
-                    <span
-                      key={c}
-                      className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 font-mono text-xs text-[var(--text-muted)]"
-                    >
-                      {c}
-                    </span>
-                  ))}
-                </div>
+        {!detail ? (
+          <Card padding="md">
+            <EmptyState
+              icon={<Boxes className="h-8 w-8" />}
+              title="Loading module…"
+              description="Reading the manifest from the registry."
+            />
+          </Card>
+        ) : (
+          <>
+            <SegmentedControl
+              options={TABS.map((t) => ({
+                value: t.value,
+                label: `${t.label}${detail ? ` (${countFor(t.value)})` : ""}`,
+              }))}
+              value={tab}
+              onChange={(v) => setTab(v as TabValue)}
+            />
+
+            <div className="mt-4">
+              {tab === "tables" && (
+                <section>
+                  {!hasTables ? (
+                    <SectionEmpty
+                      icon={<Table2 className="h-4 w-4" />}
+                      text="This module declares no tables."
+                    />
+                  ) : (
+                    <StaggerGroup>
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+                        {tables.map((t) => (
+                          <StaggerItem key={t} layout className="h-full" whileHover={{ y: reduce ? 0 : -4 }}>
+                            <Card padding="md" className="flex h-full flex-col">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex min-w-0 items-center gap-2">
+                                  <Table2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />
+                                  <span className="truncate font-mono text-sm font-semibold text-[var(--text)]">
+                                    {t}
+                                  </span>
+                                </div>
+                                <Link
+                                  to="/config"
+                                  title="Configure this module"
+                                  className="shrink-0 rounded-md border border-[var(--border)] px-2 py-1 text-[11px] text-[var(--text-muted)] transition hover:border-[var(--ring)] hover:text-[var(--text)]"
+                                >
+                                  <Settings className="h-3 w-3" />
+                                </Link>
+                              </div>
+                              <p className="mt-1 text-xs text-[var(--text-muted)]">
+                                A data surface exposed by this module.
+                              </p>
+                              <div className="mt-auto pt-3">
+                                <Link
+                                  to={`/crud?table=${t}`}
+                                  className="flex items-center justify-between gap-2 rounded-md bg-[var(--surface-2)] px-3 py-2 text-sm font-medium text-[var(--accent)] transition hover:bg-[var(--ring)]"
+                                >
+                                  Open in Crud Builder
+                                  <ArrowRight className="h-3.5 w-3.5" />
+                                </Link>
+                              </div>
+                            </Card>
+                          </StaggerItem>
+                        ))}
+                      </div>
+                    </StaggerGroup>
+                  )}
+                </section>
               )}
-            </Section>
 
-            <Section
-              icon={<Zap className="h-4 w-4" />}
-              title="Events"
-              count={events.length}
-            >
-              {events.length === 0 ? (
-                <SectionEmpty
-                  icon={<Zap className="h-4 w-4" />}
-                  text="No events declared."
-                />
-              ) : (
-                <div className="flex flex-wrap gap-1.5">
-                  {events.map((e) => (
-                    <span
-                      key={e}
-                      className="rounded-md bg-[var(--surface-2)] px-2 py-0.5 font-mono text-xs text-[var(--text-muted)]"
-                    >
-                      {e}
-                    </span>
-                  ))}
-                </div>
-              )}
-            </Section>
-
-            {/* Configuration — editable + persisted per-module values.
-                Loaded via configGetModule; saved via configSetModule on
-                blur/change. Falls back to the manifest default. */}
-            <Section
-              icon={<KeyRound className="h-4 w-4" />}
-              title="Configuration"
-              count={config.length}
-            >
-              {config.length === 0 ? (
-                <SectionEmpty
-                  icon={<KeyRound className="h-4 w-4" />}
-                  text="No config fields."
-                />
-              ) : (
-                <dl className="divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)]">
-                  {config.map((f) => (
-                    <div
-                      key={f.key}
-                      className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <dt className="font-mono text-sm text-[var(--text)]">
-                            {f.key}
-                          </dt>
-                          <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
-                            {formatType(f.type)}
-                          </span>
-                          {f.required && (
-                            <span className="text-[10px] font-medium text-amber-300">
-                              required
-                            </span>
-                          )}
-                          {isSecretType(f.type) && (
-                            <span className="text-[10px] font-medium text-rose-300">
-                              secret
-                            </span>
-                          )}
+              {tab === "events" && (
+                <section>
+                  {events.length === 0 ? (
+                    <SectionEmpty
+                      icon={<Zap className="h-4 w-4" />}
+                      text="No events declared."
+                    />
+                  ) : (
+                    <>
+                      <div className="mb-3 flex items-center gap-2 text-xs text-[var(--text-muted)]">
+                        <Workflow className="h-3.5 w-3.5" />
+                        Emitted by this module — wire them into{" "}
+                        <Link
+                          to="/automation"
+                          className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+                        >
+                          Automation <ArrowRight className="h-3 w-3" />
+                        </Link>
+                        .
+                      </div>
+                      <StaggerGroup>
+                        <div className="flex flex-wrap gap-2">
+                          {events.map((e) => (
+                            <StaggerItem key={e} layout whileHover={{ y: reduce ? 0 : -4 }}>
+                              <Link
+                                to="/automation"
+                                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-mono text-xs text-[var(--text)] transition-colors hover:border-[var(--ring)] hover:bg-[var(--surface-2)]"
+                              >
+                                <Zap className="h-3 w-3 text-amber-300" />
+                                {e}
+                              </Link>
+                            </StaggerItem>
+                          ))}
                         </div>
-                        {f.label && (
-                          <dd className="mt-0.5 text-sm text-[var(--text)]">
-                            {f.label}
-                          </dd>
-                        )}
-                        {f.hint && (
-                          <dd className="mt-0.5 text-xs text-[var(--text-muted)]">
-                            {f.hint}
-                          </dd>
-                        )}
-                        {f.default !== undefined && f.default !== null && (
-                          <dd className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
-                            <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 font-mono">
-                              {isSecretType(f.type)
-                                ? "••••"
-                                : String(f.default)}
-                            </span>
-                            <span className="opacity-70">default</span>
-                          </dd>
-                        )}
-                      </div>
-                      <div className="sm:w-56 sm:shrink-0">
-                        <ConfigControl
-                          field={f}
-                          value={values[f.key] ?? ""}
-                          disabled={!loaded}
-                          saving={savingKey === f.key}
-                          saved={savedKey === f.key}
-                          error={errorKey === f.key}
-                          onChange={(v) => setValue(f.key, v)}
-                          onCommit={() => persist(f)}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </dl>
+                      </StaggerGroup>
+                    </>
+                  )}
+                </section>
               )}
-            </Section>
-          </div>
-        </div>
-      )}
-    </div>
+
+              {tab === "capabilities" && (
+                <section>
+                  {capabilities.length === 0 ? (
+                    <SectionEmpty
+                      icon={<Layers className="h-4 w-4" />}
+                      text="No capabilities declared."
+                    />
+                  ) : (
+                    <StaggerGroup>
+                      <div className="flex flex-wrap gap-2">
+                        {capabilities.map((c) => (
+                          <StaggerItem key={c} layout whileHover={{ y: reduce ? 0 : -4 }}>
+                            <span className="inline-flex items-center gap-1.5 rounded-md bg-[var(--surface-2)] px-2.5 py-1 font-mono text-xs text-[var(--text-muted)]">
+                              <Layers className="h-3 w-3 text-[var(--accent)]" />
+                              {c}
+                            </span>
+                          </StaggerItem>
+                        ))}
+                      </div>
+                    </StaggerGroup>
+                  )}
+                </section>
+              )}
+
+              {tab === "config" && (
+                <section>
+                  {config.length === 0 ? (
+                    <SectionEmpty
+                      icon={<KeyRound className="h-4 w-4" />}
+                      text="No config fields."
+                    />
+                  ) : (
+                    <>
+                      <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+                        <span>
+                          Values are scoped to{" "}
+                          <span className="font-medium text-[var(--text)]">{detail.name}</span>.
+                          {hasTables && (
+                            <>
+                              {" "}Open its tables in{" "}
+                              <Link
+                                to={`/crud?table=${firstTable}`}
+                                className="inline-flex items-center gap-1 font-medium text-[var(--accent)] hover:underline"
+                              >
+                                Crud Builder <ArrowRight className="h-3 w-3" />
+                              </Link>
+                              .
+                            </>
+                          )}
+                        </span>
+                        <Link
+                          to="/config"
+                          className="inline-flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface)] px-2.5 py-1 font-medium text-[var(--accent)] transition hover:border-[var(--ring)] hover:bg-[var(--surface-2)]"
+                        >
+                          <Settings className="h-3.5 w-3.5" /> Manage all config
+                          <ArrowRight className="h-3 w-3" />
+                        </Link>
+                      </div>
+                      <StaggerGroup>
+                        <dl className="divide-y divide-[var(--border)] overflow-hidden rounded-md border border-[var(--border)]">
+                          {config.map((f) => (
+                            <StaggerItem key={f.key} layout>
+                              <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <dt className="font-mono text-sm text-[var(--text)]">
+                                      {f.key}
+                                    </dt>
+                                    <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-[var(--text-muted)]">
+                                      {formatType(f.type)}
+                                    </span>
+                                    {f.required && (
+                                      <span className="text-[10px] font-medium text-amber-300">
+                                        required
+                                      </span>
+                                    )}
+                                    {isSecretType(f.type) && (
+                                      <span className="text-[10px] font-medium text-rose-300">
+                                        secret
+                                      </span>
+                                    )}
+                                  </div>
+                                  {f.label && (
+                                    <dd className="mt-0.5 text-sm text-[var(--text)]">
+                                      {f.label}
+                                    </dd>
+                                  )}
+                                  {f.hint && (
+                                    <dd className="mt-0.5 text-xs text-[var(--text-muted)]">
+                                      {f.hint}
+                                    </dd>
+                                  )}
+                                  {f.default !== undefined && f.default !== null && (
+                                    <dd className="mt-1 inline-flex items-center gap-1 text-xs text-[var(--text-muted)]">
+                                      <span className="rounded bg-[var(--surface-2)] px-1.5 py-0.5 font-mono">
+                                        {isSecretType(f.type)
+                                          ? "••••"
+                                          : String(f.default)}
+                                      </span>
+                                      <span className="opacity-70">default</span>
+                                    </dd>
+                                  )}
+                                </div>
+                                <div className="sm:w-56 sm:shrink-0">
+                                  <ConfigControl
+                                    field={f}
+                                    value={values[f.key] ?? ""}
+                                    disabled={!loaded}
+                                    saving={savingKey === f.key}
+                                    saved={savedKey === f.key}
+                                    error={errorKey === f.key}
+                                    onChange={(v) => setValue(f.key, v)}
+                                    onCommit={() => persist(f)}
+                                  />
+                                </div>
+                              </div>
+                            </StaggerItem>
+                          ))}
+                        </dl>
+                      </StaggerGroup>
+                    </>
+                  )}
+                </section>
+              )}
+            </div>
+          </>
+        )}
+      </div>
+    </PageTransition>
   );
+
+  function countFor(t: TabValue): number {
+    switch (t) {
+      case "tables":
+        return tables.length;
+      case "events":
+        return events.length;
+      case "capabilities":
+        return capabilities.length;
+      case "config":
+        return config.length;
+    }
+  }
 }
 
 export default ModulePage;

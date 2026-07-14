@@ -17,6 +17,8 @@ import { BlockEditor } from "@/routes/BlockEditor";
 import { Contacts } from "@/routes/Contacts";
 import { Invoices } from "@/routes/Invoices";
 import { ModulePage } from "@/routes/ModulePage";
+import { Config } from "@/routes/Config";
+import { Theming } from "@/routes/Theming";
 import { Tasks } from "@/routes/Tasks";
 import { Displays } from "@/routes/Displays";
 import { Playlists } from "@/routes/Playlists";
@@ -215,6 +217,22 @@ export function AnimatedRoutes() {
               element={
                 <PageTransition>
                   <Settings />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/config"
+              element={
+                <PageTransition>
+                  <Config />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/theming"
+              element={
+                <PageTransition>
+                  <Theming />
                 </PageTransition>
               }
             />

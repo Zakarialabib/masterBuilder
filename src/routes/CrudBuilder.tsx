@@ -1,6 +1,23 @@
-import { useMemo, useState } from "react";
-import { Plus, Table2, Save, X, Filter, ArrowUpDown, Table2 as TableIcon, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  Plus,
+  Table2,
+  Save,
+  X,
+  Filter,
+  ArrowUpDown,
+  Table2 as TableIcon,
+  Sparkles,
+  Search,
+  Trash2,
+  CheckSquare,
+  Square,
+  AlertTriangle,
+  Database,
+  Loader2,
+} from "lucide-react";
 import { useNavigate, useSearchParams } from "react-router-dom";
+import { useReducedMotion, AnimatePresence, motion } from "framer-motion";
 import {
   useTables,
   useTable,
@@ -11,10 +28,22 @@ import {
 } from "@/hooks/useDatabase";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { DataTable, type ColumnDef } from "@/components/data/DataTable";
+import {
+  PageTransition,
+  StaggerGroup,
+  StaggerItem,
+  Skeleton,
+} from "@/components/ui/PageTransition";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { notify, useNotify } from "@/stores/notifications";
+
+type RowType = Record<string, unknown> & { id?: string | number };
+
 /** Coerce a raw form string into the column's declared JSON type. */
 function coerce(raw: string, type: string): unknown {
-  if (type === "INTEGER" || type === "REAL") return raw === "" ? (type === "REAL" ? 0 : 0) : Number(raw);
+  if (type === "INTEGER" || type === "REAL") return raw === "" ? 0 : Number(raw);
   if (type === "BOOLEAN") return raw === "true";
   return raw;
 }
@@ -103,6 +132,33 @@ function CellForm({
   );
 }
 
+/** Calm, layout-stable skeleton that mirrors the table grid while data loads. */
+function TableSkeleton({ cols = 4, rows = 8 }: { cols?: number; rows?: number }) {
+  return (
+    <div
+      className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--surface)]"
+      aria-busy="true"
+      aria-hidden="true"
+    >
+      <div className="flex gap-3 border-b border-[var(--border)] px-3 py-3">
+        {Array.from({ length: cols }).map((_, i) => (
+          <Skeleton key={i} className="h-4 flex-1" />
+        ))}
+      </div>
+      {Array.from({ length: rows }).map((_, r) => (
+        <div
+          key={r}
+          className="flex gap-3 border-b border-[var(--border)] px-3 py-3 last:border-0"
+        >
+          {Array.from({ length: cols }).map((_, i) => (
+            <Skeleton key={i} className="h-4 flex-1" />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function CrudBuilder() {
   const tables = useTables();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -117,7 +173,68 @@ export function CrudBuilder() {
   const [pageSize, setPageSize] = useState(50);
   const [page, setPage] = useState(0);
   const navigate = useNavigate();
+  const reduce = useReducedMotion();
 
+  // ---- Selection / bulk actions ----
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const toggleSelect = useCallback((id: string, on: boolean) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
+  const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+
+  // ---- ⌘K / Ctrl+K inline table switcher (supersedes the global palette on this route) ----
+  const [switcherOpen, setSwitcherOpen] = useState(false);
+  const [switcherQuery, setSwitcherQuery] = useState("");
+  const [switcherActive, setSwitcherActive] = useState(0);
+  const switcherInputRef = useRef<HTMLInputElement>(null);
+
+  const allTables = useMemo(() => tables.data ?? [], [tables.data]);
+  const filteredTables = useMemo(() => {
+    const q = switcherQuery.trim().toLowerCase();
+    if (!q) return allTables;
+    return allTables.filter((t) => t.toLowerCase().includes(q));
+  }, [allTables, switcherQuery]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        // Capture phase: take over ⌘K from the global CommandPalette while on this route.
+        e.preventDefault();
+        e.stopPropagation();
+        setSwitcherOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+
+  useEffect(() => {
+    if (switcherOpen) {
+      setSwitcherActive(0);
+      setSwitcherQuery("");
+      requestAnimationFrame(() => switcherInputRef.current?.focus());
+    }
+  }, [switcherOpen]);
+
+  const selectTable = useCallback(
+    (t: string) => {
+      setSelected(t);
+      setEditing(null);
+      setAdding(false);
+      setPage(0);
+      setSelectedIds(new Set());
+      setSwitcherOpen(false);
+      setSearchParams({ table: t }, { replace: true });
+    },
+    [setSearchParams]
+  );
+
+  // ---- Queries ----
   const offset = page * pageSize;
   const limit = pageSize;
 
@@ -135,226 +252,543 @@ export function CrudBuilder() {
   const del = useDeleteRow();
   const update = useUpdateRow();
 
-  const columnSpecs = useMemo(
-    () => (info.data?.columns ?? []).map((c) => ({ name: c.name, type: c.type, pk: c.pk })) ?? [],
-    [info.data]
+  const selectAllLoaded = useCallback(() => {
+    const ids = (rows.data?.rows ?? []).map((r) => String(r.id));
+    setSelectedIds(new Set(ids));
+  }, [rows.data]);
+
+  const onRowDelete = useCallback(
+    (row: RowType) => {
+      const id = String(row.id);
+      setSelectedIds((prev) => {
+        if (!prev.has(id)) return prev;
+        const next = new Set(prev);
+        next.delete(id);
+        return next;
+      });
+      return del.mutateAsync({ table: selected as string, id: Number(row.id) });
+    },
+    [del, selected]
   );
 
-  const dataColumns = useMemo<ColumnDef<Record<string, unknown>>[]>(
+  // ---- Bulk delete ----
+  const [confirmBulk, setConfirmBulk] = useState(false);
+  const [bulkDeleting, setBulkDeleting] = useState(false);
+  const doBulkDelete = useCallback(async () => {
+    if (!selected) return;
+    const ids = [...selectedIds];
+    setBulkDeleting(true);
+    const pid = notify.progress(`Deleting ${ids.length} rows`, selected);
+    try {
+      await Promise.all(
+        ids.map((id) => del.mutateAsync({ table: selected, id: Number(id) }))
+      );
+      notify.success(`Deleted ${ids.length} rows`, selected);
+      setSelectedIds(new Set());
+    } catch (e) {
+      notify.error("Bulk delete failed", String(e));
+    } finally {
+      useNotify.getState().dismiss(pid);
+      setBulkDeleting(false);
+      setConfirmBulk(false);
+    }
+  }, [del, selected, selectedIds]);
+
+  const columnSpecs = useMemo(
     () =>
       (info.data?.columns ?? []).map((c) => ({
-        key: c.name,
-        header: c.name,
-        editable: !c.pk,
-      })) as ColumnDef<Record<string, unknown>>[],
+        name: c.name,
+        type: c.type,
+        pk: c.pk,
+      })) ?? [],
     [info.data]
   );
 
+  const rowKeyOf = (r: RowType) => String(r.id);
+
+  const dataColumns = useMemo<ColumnDef<RowType>[]>(() => {
+    const selectCol = {
+      key: "__select" as unknown as keyof RowType,
+      header: "",
+      width: "40px",
+      render: (row: RowType) => {
+        const id = rowKeyOf(row);
+        const checked = selectedIds.has(id);
+        return (
+          <input
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => toggleSelect(id, e.target.checked)}
+            aria-label={`Select row ${id}`}
+            className="h-4 w-4 cursor-pointer accent-[var(--accent)]"
+          />
+        );
+      },
+    } as ColumnDef<RowType>;
+
+    const cols = (info.data?.columns ?? []).map((c) => ({
+      key: c.name,
+      header: c.name,
+      editable: !c.pk,
+    })) as ColumnDef<RowType>[];
+
+    return [selectCol, ...cols];
+  }, [info.data, selectedIds, toggleSelect]);
+
+  const colCount = Math.max(1, columnSpecs.length + 2); // + select + actions
+
+  // Keep selection in sync if the table changes underneath us.
+  useEffect(() => {
+    setSelectedIds(new Set());
+  }, [selected]);
+
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="Crud Builder"
-        description="Generate a full CRUD UI from any table — filters, ordering, inline edit, all wired through a single typed surface."
-        icon={<TableIcon className="h-4 w-4" />}
-        meta={
-          <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
-            <span className="font-medium text-[var(--text)]">{tables.data?.length ?? 0}</span> tables
-          </span>
-        }
-      />
+    <PageTransition>
+      <div className="space-y-5">
+        <PageHeader
+          title="Crud Builder"
+          description="Generate a full CRUD UI from any table — filters, ordering, inline edit, all wired through a single typed surface."
+          icon={<TableIcon className="h-4 w-4" />}
+          meta={
+            <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+              <span className="font-medium text-[var(--text)]">
+                {tables.data?.length ?? 0}
+              </span>{" "}
+              tables
+            </span>
+          }
+          actions={
+            <button
+              onClick={() => setSwitcherOpen(true)}
+              className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm text-[var(--text-muted)] transition-colors hover:border-[var(--ring)] hover:text-[var(--text)]"
+              title="Switch table (⌘K / Ctrl+K)"
+            >
+              <Search size={14} />
+              <span className="hidden sm:inline">Switch table</span>
+              <kbd className="hidden md:inline-flex items-center rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+                ⌘K
+              </kbd>
+            </button>
+          }
+        />
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_1fr]">
-        <Card padding="md">
-          <div className="mb-2 text-sm font-semibold text-[var(--text)]">Tables</div>
-          <div className="space-y-1">
-            {tables.data?.map((t) => (
-              <button
-                key={t}
-                onClick={() => {
-                  setSelected(t);
-                  setEditing(null);
-                  setAdding(false);
-                  setPage(0);
-                  setSearchParams({ table: t }, { replace: true });
-                }}
-                className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm transition-colors ${
-                  selected === t
-                    ? "bg-[var(--accent-soft)] text-[var(--text)]"
-                    : "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-                }`}
-              >
-                <Table2 className="h-3.5 w-3.5 opacity-60" /> {t}
-              </button>
-            ))}
-            {(tables.data?.length ?? 0) === 0 && (
-              <p className="px-2 py-3 text-xs text-[var(--text-muted)]">
-                No tables yet — create one in the Database Studio.
-              </p>
-            )}
-          </div>
-        </Card>
-
-        <Card padding="md">
-          {!selected ? (
-            <div className="flex min-h-[300px] flex-col items-center justify-center gap-3 py-12 text-center text-[var(--text-muted)]">
-              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
-                <Sparkles className="h-6 w-6" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_1fr]">
+          <Card padding="md">
+            <div className="mb-2 text-sm font-semibold text-[var(--text)]">Tables</div>
+            {tables.isLoading && !tables.data ? (
+              <div className="space-y-1">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Skeleton key={i} className="h-7 w-full" />
+                ))}
               </div>
-              <p className="text-sm">Pick a table to generate its CRUD UI automatically.</p>
-              <button
-                onClick={() => navigate("/database")}
-                className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-              >
-                Open Database Studio
-              </button>
-            </div>
-          ) : (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">{selected}</h2>
-              <button
-                onClick={() => {
-                  setAdding(true);
-                  setEditing(null);
-                }}
-                className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 text-xs hover:bg-emerald-500"
-              >
-                <Plus className="h-3.5 w-3.5" /> New
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs">
-              <Filter className="h-3.5 w-3.5 opacity-50" />
-              <select
-                value={filterCol}
-                onChange={(e) => {
-                  setFilterCol(e.target.value);
-                  setPage(0);
-                }}
-                className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
-              >
-                <option value="">— filter column —</option>
-                {columnSpecs.map((c) => (
-                  <option key={c.name} value={c.name}>{c.name}</option>
-                ))}
-              </select>
-              <input
-                value={filterVal}
-                onChange={(e) => {
-                  setFilterVal(e.target.value);
-                  setPage(0);
-                }}
-                placeholder="contains…"
-                className="w-32 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
-              />
-              <ArrowUpDown className="ml-2 h-3.5 w-3.5 opacity-50" />
-              <select
-                value={orderBy}
-                onChange={(e) => {
-                  setOrderBy(e.target.value);
-                  setPage(0);
-                }}
-                className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
-              >
-                <option value="">— order by —</option>
-                {columnSpecs.map((c) => (
-                  <option key={c.name} value={c.name}>{c.name}</option>
-                ))}
-              </select>
-              <button
-                disabled={!orderBy}
-                onClick={() => {
-                  setDesc((d) => !d);
-                  setPage(0);
-                }}
-                className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:border-neutral-500 disabled:opacity-40"
-              >
-                {desc ? "↓ desc" : "↑ asc"}
-              </button>
-            </div>
-
-            {adding && info.data && (
-              <CellForm
-                table={selected}
-                columns={columnSpecs}
-                initial={null}
-                onDone={() => setAdding(false)}
-              />
-            )}
-            {editing && info.data && (
-              <CellForm
-                table={selected}
-                columns={columnSpecs}
-                initial={editing}
-                onDone={() => setEditing(null)}
-              />
-            )}
-
-            <div className="overflow-x-auto">
-              <DataTable<Record<string, unknown> & { id?: string | number }>
-                columns={dataColumns}
-                rows={rows.data?.rows as (Record<string, unknown> & { id?: string | number })[] ?? []}
-                loading={rows.isLoading}
-                actions
-                emptyMessage="No rows — add one above."
-                onCellCommit={(row, key, value) =>
-                  update.mutateAsync({ table: selected, id: Number(row.id), values: { [key]: value } })
+            ) : (tables.data?.length ?? 0) === 0 ? (
+              <EmptyState
+                icon={<Database className="h-8 w-8" />}
+                title="No tables yet"
+                description="Create a table in the Database Studio to start editing rows here."
+                action={
+                  <button
+                    onClick={() => navigate("/database")}
+                    className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+                  >
+                    Open Database Studio
+                  </button>
                 }
-                onRowEdit={(row) => {
-                  setEditing(row);
-                  setAdding(false);
-                }}
-                onRowDelete={(row) => del.mutateAsync({ table: selected, id: Number(row.id) })}
-                onRowAdd={() => {
-                  setAdding(true);
-                  setEditing(null);
-                }}
               />
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs">
-              <div className="flex items-center gap-2">
-                <button
-                  disabled={page === 0}
-                  onClick={() => setPage((p) => Math.max(0, p - 1))}
-                  className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  ← Prev
-                </button>
-                <button
-                  disabled={(rows.data?.rows.length ?? 0) < pageSize}
-                  onClick={() => setPage((p) => p + 1)}
-                  className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  Next →
-                </button>
-              </div>
-
-              <span className="text-[var(--text-muted)]">
-                Page {page + 1} · showing {rows.data?.rows.length ?? 0} of{" "}
-                {(rows.data?.rows.length ?? 0) >= limit ? "many" : (rows.data?.rows.length ?? 0)}
-              </span>
-
-              <label className="flex items-center gap-1 text-[var(--text-muted)]">
-                rows
-                <select
-                  value={pageSize}
-                  onChange={(e) => {
-                    setPageSize(Number(e.target.value));
-                    setPage(0);
-                  }}
-                  className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
-                >
-                  {[10, 25, 50, 100].map((s) => (
-                    <option key={s} value={s}>{s}</option>
+            ) : (
+              <StaggerGroup>
+                <div className="space-y-1">
+                  {tables.data?.map((t) => (
+                    <StaggerItem key={t}>
+                      <button
+                        onClick={() => selectTable(t)}
+                        className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm transition-colors ${
+                          selected === t
+                            ? "bg-[var(--accent-soft)] text-[var(--text)]"
+                            : "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                        }`}
+                      >
+                        <Table2 className="h-3.5 w-3.5 opacity-60" /> {t}
+                      </button>
+                    </StaggerItem>
                   ))}
-                </select>
-              </label>
-            </div>
-          </div>
-          )}
-        </Card>
+                </div>
+              </StaggerGroup>
+            )}
+          </Card>
+
+          <Card padding="md">
+            {!selected ? (
+              <EmptyState
+                icon={<Sparkles className="h-8 w-8" />}
+                title="Pick a table"
+                description="Choose a table from the left to generate its CRUD UI automatically."
+                action={
+                  <button
+                    onClick={() => setSwitcherOpen(true)}
+                    className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+                  >
+                    Choose a table
+                  </button>
+                }
+              />
+            ) : info.isLoading && !info.data ? (
+              <div className="space-y-3">
+                <Skeleton className="h-7 w-40" />
+                <Skeleton className="h-9 w-full" />
+                <TableSkeleton cols={colCount} rows={6} />
+              </div>
+            ) : info.isError ? (
+              <EmptyState
+                icon={<AlertTriangle className="h-8 w-8 text-red-400" />}
+                title="Couldn't load table"
+                description="This table may have been dropped or is unavailable. Pick another one to continue."
+                action={
+                  <button
+                    onClick={() => setSwitcherOpen(true)}
+                    className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+                  >
+                    Choose a table
+                  </button>
+                }
+              />
+            ) : (
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="truncate text-lg font-semibold">{selected}</h2>
+                  <div className="flex items-center gap-2">
+                    <button
+                      onClick={() => setSwitcherOpen(true)}
+                      className="flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--ring)] hover:text-[var(--text)]"
+                      title="Switch table (⌘K / Ctrl+K)"
+                    >
+                      <Search size={13} /> <span className="hidden sm:inline">Switch</span>
+                    </button>
+                    <button
+                      onClick={() => {
+                        setAdding(true);
+                        setEditing(null);
+                      }}
+                      className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 text-xs hover:bg-emerald-500"
+                    >
+                      <Plus className="h-3.5 w-3.5" /> New
+                    </button>
+                  </div>
+                </div>
+
+                <AnimatePresence>
+                  {selectedIds.size > 0 && (
+                    <motion.div
+                      initial={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                      animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
+                      exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                      transition={{ duration: reduce ? 0.15 : 0.22, ease: [0.22, 1, 0.36, 1] }}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-2"
+                    >
+                      <div className="flex items-center gap-3 text-sm">
+                        <span className="flex items-center gap-1.5 font-medium text-[var(--text)]">
+                          <CheckSquare className="h-4 w-4 text-[var(--accent)]" />
+                          {selectedIds.size} selected
+                        </span>
+                        <button
+                          onClick={selectAllLoaded}
+                          className="text-xs text-[var(--text-muted)] underline-offset-2 hover:text-[var(--text)] hover:underline"
+                        >
+                          Select all on page
+                        </button>
+                        <button
+                          onClick={clearSelection}
+                          className="text-xs text-[var(--text-muted)] underline-offset-2 hover:text-[var(--text)] hover:underline"
+                        >
+                          Clear
+                        </button>
+                      </div>
+                      <button
+                        onClick={() => setConfirmBulk(true)}
+                        disabled={bulkDeleting}
+                        className="flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1 text-xs font-medium text-white hover:bg-red-500 disabled:opacity-50"
+                      >
+                        {bulkDeleting ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Trash2 className="h-3.5 w-3.5" />
+                        )}
+                        Delete selected
+                      </button>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                <div className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs">
+                  <Filter className="h-3.5 w-3.5 opacity-50" />
+                  <select
+                    value={filterCol}
+                    onChange={(e) => {
+                      setFilterCol(e.target.value);
+                      setPage(0);
+                    }}
+                    className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+                  >
+                    <option value="">— filter column —</option>
+                    {columnSpecs.map((c) => (
+                      <option key={c.name} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    value={filterVal}
+                    onChange={(e) => {
+                      setFilterVal(e.target.value);
+                      setPage(0);
+                    }}
+                    placeholder="contains…"
+                    className="w-32 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+                  />
+                  <ArrowUpDown className="ml-2 h-3.5 w-3.5 opacity-50" />
+                  <select
+                    value={orderBy}
+                    onChange={(e) => {
+                      setOrderBy(e.target.value);
+                      setPage(0);
+                    }}
+                    className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+                  >
+                    <option value="">— order by —</option>
+                    {columnSpecs.map((c) => (
+                      <option key={c.name} value={c.name}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    disabled={!orderBy}
+                    onClick={() => {
+                      setDesc((d) => !d);
+                      setPage(0);
+                    }}
+                    className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:border-neutral-500 disabled:opacity-40"
+                  >
+                    {desc ? "↓ desc" : "↑ asc"}
+                  </button>
+                </div>
+
+                {adding && info.data && (
+                  <CellForm
+                    table={selected}
+                    columns={columnSpecs}
+                    initial={null}
+                    onDone={() => setAdding(false)}
+                  />
+                )}
+                {editing && info.data && (
+                  <CellForm
+                    table={selected}
+                    columns={columnSpecs}
+                    initial={editing}
+                    onDone={() => setEditing(null)}
+                  />
+                )}
+
+                {rows.isLoading && !rows.data ? (
+                  <TableSkeleton cols={colCount} rows={6} />
+                ) : rows.isError ? (
+                  <EmptyState
+                    icon={<AlertTriangle className="h-8 w-8 text-red-400" />}
+                    title="Couldn't load rows"
+                    description="The query failed. Try adjusting the filter or order, or pick another table."
+                    action={
+                      <button
+                        onClick={() => setSwitcherOpen(true)}
+                        className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+                      >
+                        Choose a table
+                      </button>
+                    }
+                  />
+                ) : (rows.data?.rows.length ?? 0) === 0 ? (
+                  <EmptyState
+                    icon={<Square className="h-8 w-8" />}
+                    title="No rows yet"
+                    description={`${selected} is empty. Add the first row to get started.`}
+                    action={
+                      <button
+                        onClick={() => {
+                          setAdding(true);
+                          setEditing(null);
+                        }}
+                        className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-500"
+                      >
+                        <Plus className="h-4 w-4" /> Create first row
+                      </button>
+                    }
+                  />
+                ) : (
+                  <div className="overflow-x-auto">
+                    <DataTable<RowType>
+                      columns={dataColumns}
+                      rows={
+                        rows.data?.rows as RowType[] ?? []
+                      }
+                      rowKey={rowKeyOf}
+                      actions
+                      emptyMessage="No rows — add one above."
+                      onCellCommit={(row, key, value) =>
+                        update.mutateAsync({
+                          table: selected,
+                          id: Number(row.id),
+                          values: { [key]: value },
+                        })
+                      }
+                      onRowEdit={(row) => {
+                        setEditing(row);
+                        setAdding(false);
+                      }}
+                      onRowDelete={onRowDelete}
+                      onRowAdd={() => {
+                        setAdding(true);
+                        setEditing(null);
+                      }}
+                    />
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs">
+                  <div className="flex items-center gap-2">
+                    <button
+                      disabled={page === 0}
+                      onClick={() => setPage((p) => Math.max(0, p - 1))}
+                      className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      ← Prev
+                    </button>
+                    <button
+                      disabled={(rows.data?.rows.length ?? 0) < pageSize}
+                      onClick={() => setPage((p) => p + 1)}
+                      className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 hover:border-neutral-500 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Next →
+                    </button>
+                  </div>
+
+                  <span className="text-[var(--text-muted)]">
+                    Page {page + 1} · showing {rows.data?.rows.length ?? 0} of{" "}
+                    {(rows.data?.rows.length ?? 0) >= limit
+                      ? "many"
+                      : (rows.data?.rows.length ?? 0)}
+                  </span>
+
+                  <label className="flex items-center gap-1 text-[var(--text-muted)]">
+                    rows
+                    <select
+                      value={pageSize}
+                      onChange={(e) => {
+                        setPageSize(Number(e.target.value));
+                        setPage(0);
+                      }}
+                      className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+                    >
+                      {[10, 25, 50, 100].map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              </div>
+            )}
+          </Card>
+        </div>
       </div>
-    </div>
+
+      {/* ⌘K / Ctrl+K inline table switcher */}
+      <AnimatePresence>
+        {switcherOpen && (
+          <motion.div
+            initial={reduce ? { opacity: 0 } : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: reduce ? 0.12 : 0.18 }}
+            className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-24"
+            onClick={() => setSwitcherOpen(false)}
+          >
+            <div
+              className="w-[480px] overflow-hidden rounded-lg border border-neutral-700 bg-neutral-900 p-2 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center gap-2 border-b border-neutral-800 px-2 pb-2">
+                <Search size={15} className="text-neutral-400" />
+                <input
+                  ref={switcherInputRef}
+                  value={switcherQuery}
+                  onChange={(e) => {
+                    setSwitcherQuery(e.target.value);
+                    setSwitcherActive(0);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowDown") {
+                      e.preventDefault();
+                      setSwitcherActive((a) => Math.min(a + 1, filteredTables.length - 1));
+                    } else if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      setSwitcherActive((a) => Math.max(a - 1, 0));
+                    } else if (e.key === "Enter") {
+                      e.preventDefault();
+                      const t = filteredTables[switcherActive];
+                      if (t) selectTable(t);
+                    } else if (e.key === "Escape") {
+                      setSwitcherOpen(false);
+                    }
+                  }}
+                  placeholder="Jump to a table…"
+                  className="w-full bg-transparent px-1 py-2 text-sm outline-none placeholder:text-neutral-500"
+                />
+                <kbd className="rounded border border-neutral-700 bg-neutral-800 px-1.5 py-0.5 font-mono text-[10px] text-neutral-400">
+                  esc
+                </kbd>
+              </div>
+              <ul className="mt-2 max-h-72 space-y-1 overflow-y-auto">
+                {filteredTables.map((t, i) => (
+                  <li key={t}>
+                    <button
+                      onMouseEnter={() => setSwitcherActive(i)}
+                      onClick={() => selectTable(t)}
+                      className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm ${
+                        i === switcherActive
+                          ? "bg-violet-600/80 text-white"
+                          : "text-neutral-200 hover:bg-neutral-800"
+                      }`}
+                    >
+                      <Table2 className="h-3.5 w-3.5 opacity-70" />
+                      {t}
+                      {selected === t && (
+                        <span className="ml-auto text-[10px] uppercase tracking-wide opacity-70">
+                          current
+                        </span>
+                      )}
+                    </button>
+                  </li>
+                ))}
+                {filteredTables.length === 0 && (
+                  <li className="px-3 py-2 text-sm text-neutral-500">No matching table</li>
+                )}
+              </ul>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <ConfirmDialog
+        open={confirmBulk}
+        title={`Delete ${selectedIds.size} row${selectedIds.size === 1 ? "" : "s"}?`}
+        message={`This permanently removes the selected row${
+          selectedIds.size === 1 ? "" : "s"
+        } from "${selected}". This action cannot be undone.`}
+        confirmLabel="Delete"
+        onConfirm={doBulkDelete}
+        onCancel={() => setConfirmBulk(false)}
+      />
+    </PageTransition>
   );
 }
