@@ -1,5 +1,4 @@
-import { ReactNode } from "react";
-import { NavLink, useNavigate, useLocation } from "react-router-dom";
+import { NavLink, Outlet, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Boxes,
@@ -198,7 +197,9 @@ export function AppShell() {
           </div>
         </header>
 
-        <div className="flex-1 overflow-auto p-5">{/* routed content */}</div>
+        <div className="flex-1 overflow-auto p-5">
+          <Outlet />
+        </div>
       </main>
 
       {firstRun && (
@@ -230,8 +231,4 @@ function HealthDot({ ok, label }: { ok?: boolean; label: string }) {
       <span className="text-[var(--text-muted)]">{label}</span>
     </span>
   );
-}
-
-export function AppShellContent({ children }: { children: ReactNode }) {
-  return <div className="flex-1 overflow-auto p-5">{children}</div>;
 }
