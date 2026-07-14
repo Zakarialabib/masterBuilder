@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 pub use manifest::{KeyRing, ManifestSignature, dev_keyring, dev_signing_key, sign_manifest};
-pub use module::{Capability, CapabilitySet, EventBus, EventHandler, Module, ModuleContext, ModuleRequest, ModuleResponse, ModuleTransport, SidecarTransport, Transition, next_state};
+pub use module::{Capability, CapabilitySet, EventBus, EventHandler, Module, ModuleContext, ModuleRequest, ModuleResponse, ModuleTransport, SidecarTransport, Transition, next_state, topo_order};
 
 pub mod assets;
 pub mod manifest;

@@ -6,7 +6,7 @@
 //! its state machine. How it actually runs (embedded in-process, or as a sidecar
 //! binary) is decided by `ModuleMode` in the manifest — see `sidecar.rs`.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
@@ -317,6 +317,154 @@ pub fn info(manifest: &ModuleManifest, status: ModuleStatus) -> ModuleInfo {
         capabilities: manifest.capabilities.clone(),
         signed: manifest.signature.is_some(),
         config_fields: manifest.config_fields.clone(),
+    }
+}
+
+/// Kahn topological sort over a set of node ids, ordered by `deps[id]`
+/// (the ids `id` depends on, each also present in the set).
+///
+/// Dependencies are emitted **before** their dependents so a suite boots in
+/// dependency order (e.g. `db` before anything that builds on it). Edges to
+/// ids outside the set, and self-edges, are ignored — they can't be ordered
+/// within this set and the caller starts them independently.
+///
+/// On a dependency cycle the algorithm can't fully order the graph; the
+/// remaining nodes are appended in input order so the caller always makes
+/// forward progress (boot must never deadlock on a bad manifest). Callers
+/// should still log when `order.len() < ids.len()` never happens here — the
+/// append-unordered path guarantees the full set is returned.
+pub fn topo_order(ids: &[String], deps: &HashMap<String, Vec<String>>) -> Vec<String> {
+    let set: HashSet<&String> = ids.iter().collect();
+    let mut indegree: HashMap<String, usize> = HashMap::new();
+    let mut adj: HashMap<String, Vec<String>> = HashMap::new();
+    for id in ids {
+        indegree.entry(id.clone()).or_insert(0);
+        adj.entry(id.clone()).or_default();
+    }
+    for id in ids {
+        for d in deps.get(id).into_iter().flatten() {
+            if d != id && set.contains(d) {
+                *indegree.entry(id.clone()).or_insert(0) += 1;
+                adj.entry(d.clone()).or_default().push(id.clone());
+            }
+        }
+    }
+    // Stable queue: seed with indegree-0 nodes in input order so boot order is
+    // deterministic when several suites have no inter-dependencies.
+    let mut queue: VecDeque<String> = ids
+        .iter()
+        .filter(|i| indegree.get(*i).copied().unwrap_or(0) == 0)
+        .cloned()
+        .collect();
+    let mut order: Vec<String> = Vec::new();
+    let mut seen: HashSet<String> = HashSet::new();
+    while let Some(n) = queue.pop_front() {
+        if !seen.insert(n.clone()) {
+            continue;
+        }
+        order.push(n.clone());
+        if let Some(neighbors) = adj.get(&n) {
+            for m in neighbors {
+                if let Some(d) = indegree.get_mut(m) {
+                    *d -= 1;
+                    if *d == 0 {
+                        queue.push_back(m.clone());
+                    }
+                }
+            }
+        }
+    }
+    // Cycle remainder: append nodes not yet emitted (stable input order).
+    for id in ids {
+        if !seen.contains(id) {
+            order.push(id.clone());
+        }
+    }
+    order
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{ConfigField, ModuleClassification, ModuleMode};
+    use std::collections::HashMap;
+
+    fn manifest_with_config(id: &str, config: Vec<&str>) -> ModuleManifest {
+        ModuleManifest {
+            id: id.into(),
+            name: id.into(),
+            description: String::new(),
+            manifest_version: 1,
+            version: "0.1.0".into(),
+            classification: ModuleClassification::Infrastructure,
+            dependencies: vec![],
+            tables: vec![],
+            events: vec![],
+            config_fields: config
+                .into_iter()
+                .map(|k| ConfigField {
+                    key: k.into(),
+                    label: k.into(),
+                    field_type: "string".into(),
+                    required: false,
+                    secret: false,
+                    hint: None,
+                    default: None,
+                })
+                .collect(),
+            always_active: false,
+            mode: ModuleMode::Embedded,
+            capabilities: vec![],
+            signature: None,
+        }
+    }
+
+    #[test]
+    fn info_carries_config_fields_from_manifest() {
+        let m = manifest_with_config("db", vec!["wal_mode", "pool_max_size"]);
+        let info = info(&m, ModuleStatus::Active);
+        assert_eq!(info.id, "db");
+        assert_eq!(info.config_fields.len(), 2);
+        assert_eq!(info.config_fields[0].key, "wal_mode");
+        assert_eq!(info.config_fields[1].key, "pool_max_size");
+    }
+
+    #[test]
+    fn topo_order_puts_dependencies_first() {
+        // db <- auth <- modules : auth depends on db, modules depends on auth.
+        let mut deps: HashMap<String, Vec<String>> = HashMap::new();
+        deps.insert("db".into(), vec![]);
+        deps.insert("auth".into(), vec!["db".into()]);
+        deps.insert("modules".into(), vec!["auth".into()]);
+        let ids = vec!["modules".into(), "auth".into(), "db".into()];
+        let order = topo_order(&ids, &deps);
+        assert_eq!(order, vec!["db", "auth", "modules"]);
+    }
+
+    #[test]
+    fn topo_order_ignores_out_of_set_and_self_edges() {
+        let mut deps: HashMap<String, Vec<String>> = HashMap::new();
+        deps.insert("a".into(), vec!["missing".into(), "a".into()]);
+        deps.insert("b".into(), vec!["a".into()]);
+        let ids = vec!["b".into(), "a".into()];
+        let order = topo_order(&ids, &deps);
+        // `missing` is out of set and the self-edge is dropped, so a precedes b.
+        assert_eq!(order, vec!["a", "b"]);
+    }
+
+    #[test]
+    fn topo_order_breaks_cycles_without_panic() {
+        // a <-> b cycle: both get emitted (cycle remainder), no deadlock.
+        let mut deps: HashMap<String, Vec<String>> = HashMap::new();
+        deps.insert("a".into(), vec!["b".into()]);
+        deps.insert("b".into(), vec!["a".into()]);
+        deps.insert("c".into(), vec![]);
+        let ids = vec!["a".into(), "b".into(), "c".into()];
+        let order = topo_order(&ids, &deps);
+        assert_eq!(order.len(), 3);
+        assert!(order.contains(&"a".to_string()));
+        assert!(order.contains(&"b".to_string()));
+        assert!(order.contains(&"c".to_string()));
     }
 }
 
