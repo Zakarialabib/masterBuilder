@@ -46,7 +46,7 @@ fn sample_model() -> ModelDef {
 
 #[test]
 fn model_definition_builds_table_and_roundtrips_rows() {
-    let dir = std::env::temp_dir().join(format!("mt_models_{}.db", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
+    let dir = std::env::temp_dir().join(format!("mt_models_{}_{}.db", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
     let _ = std::fs::remove_file(&dir);
     let pool = open(&dir).expect("open temp db");
     run_migrations(&pool, master::db::BUNDLED_MIGRATIONS).expect("migrations");
@@ -99,7 +99,7 @@ fn model_definition_builds_table_and_roundtrips_rows() {
 
 #[test]
 fn schema_evolution_add_drop_column_and_index() {
-    let dir = std::env::temp_dir().join(format!("mt_models2_{}.db", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
+    let dir = std::env::temp_dir().join(format!("mt_models2_{}_{}.db", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
     let _ = std::fs::remove_file(&dir);
     let pool = open(&dir).expect("open temp db");
     run_migrations(&pool, master::db::BUNDLED_MIGRATIONS).expect("migrations");
@@ -129,7 +129,7 @@ fn schema_evolution_add_drop_column_and_index() {
 /// Autonomous bootstrap seeds a demo model + rows once; a second call is a no-op.
 #[test]
 fn seed_demo_is_idempotent() {
-    let dir = std::env::temp_dir().join(format!("mt_seed_{}.db", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
+    let dir = std::env::temp_dir().join(format!("mt_seed_{}_{}.db", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
     let _ = std::fs::remove_file(&dir);
     let pool = open(&dir).expect("open temp db");
     run_migrations(&pool, master::db::BUNDLED_MIGRATIONS).expect("migrations");
@@ -152,7 +152,7 @@ fn seed_demo_is_idempotent() {
 
 #[test]
 fn foreign_key_violation_is_rejected() {
-    let dir = std::env::temp_dir().join(format!("mt_models3_{}.db", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
+    let dir = std::env::temp_dir().join(format!("mt_models3_{}_{}.db", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0)));
     let _ = std::fs::remove_file(&dir);
     let pool = open(&dir).expect("open temp db");
     run_migrations(&pool, master::db::BUNDLED_MIGRATIONS).expect("migrations");

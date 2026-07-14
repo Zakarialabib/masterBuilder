@@ -32,7 +32,7 @@ Defined in `crates/modules/src/lib.rs` and matching the JSON files:
 
 ```rust
 pub struct ModuleManifest {
-    pub id: String,                 // unique, kebab-case
+    pub id: String,                 // unique, snake_case (see docs/NAMING-CONVENTION.md §2)
     pub name: String,
     pub description: Option<String>,
     pub manifest_version: u32,      // = MANIFEST_VERSION (1)
