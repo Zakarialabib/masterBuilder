@@ -96,6 +96,79 @@ impl ModelRegistry {
         Ok(out)
     }
 
+    /// Build (or rebuild) the backing table for EVERY persisted model. Called at
+    /// boot so models defined in a prior session are live without the user
+    /// clicking "ensure table" again. Idempotent: `IF NOT EXISTS` + tolerant of
+    /// errors on any single model (we log and continue, like module start).
+    pub fn ensure_all(&self) -> Result<(), AppError> {
+        for def in self.list()? {
+            if let Err(e) = self.ensure_table(&def.id, false) {
+                tracing::warn!(model = %def.id, error = %e, "failed to ensure model table at boot");
+            }
+        }
+        Ok(())
+    }
+
+    /// One-time autonomous bootstrap: if the registry is empty, create a sample
+    /// `contact` model, build its table, and insert demo rows — so the app opens
+    /// with a live, editable, CRUD-backed table (no manual setup). Idempotent:
+    /// only seeds when zero models exist.
+    pub fn seed_demo(&self) -> Result<(), AppError> {
+        if !self.list()?.is_empty() {
+            return Ok(());
+        }
+        let demo = ModelDef {
+            id: "contact".into(),
+            label: "Contact".into(),
+            description: "Seeded demo model".into(),
+            fields: vec![
+                master_modules::model::ModelField {
+                    name: "full_name".into(),
+                    field_type: master_modules::model::FieldType::Text,
+                    label: "Full name".into(),
+                    nullable: false,
+                    unique: true,
+                    references: None,
+                    placeholder: Some("Jane Doe".into()),
+                },
+                master_modules::model::ModelField {
+                    name: "email".into(),
+                    field_type: master_modules::model::FieldType::Text,
+                    label: "Email".into(),
+                    nullable: true,
+                    unique: false,
+                    references: None,
+                    placeholder: None,
+                },
+                master_modules::model::ModelField {
+                    name: "age".into(),
+                    field_type: master_modules::model::FieldType::Integer,
+                    label: "Age".into(),
+                    nullable: true,
+                    unique: false,
+                    references: None,
+                    placeholder: None,
+                },
+            ],
+            permissions: master_modules::model::ModelPermissions::default(),
+            suite: "business".into(),
+        };
+        self.save(&demo)?;
+        self.ensure_table("contact", false)?;
+        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let mut rows = std::collections::HashMap::new();
+        rows.insert("full_name".into(), serde_json::json!("Ada Lovelace"));
+        rows.insert("email".into(), serde_json::json!("ada@analytical.engine"));
+        rows.insert("age".into(), serde_json::json!(36));
+        crate::db::dynamic::insert_row(&conn, "contact", &rows).ok();
+        let mut rows = std::collections::HashMap::new();
+        rows.insert("full_name".into(), serde_json::json!("Grace Hopper"));
+        rows.insert("email".into(), serde_json::json!("grace@navy.mil"));
+        rows.insert("age".into(), serde_json::json!(40));
+        crate::db::dynamic::insert_row(&conn, "contact", &rows).ok();
+        Ok(())
+    }
+
     pub fn delete(&self, id: &str) -> Result<(), AppError> {
         let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
         conn.execute("DELETE FROM models WHERE id = ?1", [id])

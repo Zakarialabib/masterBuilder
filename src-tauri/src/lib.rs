@@ -113,6 +113,10 @@ pub fn run() {
 
             // Phase P: Dynamic Model registry (persists ModelDefs + builds tables).
             let models = Arc::new(ModelRegistry::new(db.clone()));
+            // Autonomous bootstrap: seed a demo model + rows on first launch, then
+            // build every persisted model's table so dynamic data is live on open.
+            let _ = models.seed_demo();
+            let _ = models.ensure_all();
 
             // Phase S: event surface + automation engine. Attaches to the
             // shared event bus as a cross-cutting EventHandler so every event
@@ -202,6 +206,9 @@ pub fn run() {
             // phase Q: manifest signing
             ipc::module_sign,
             ipc::module_verify,
+            // self-learning: in-app knowledge base (docs/)
+            ipc::docs_list,
+            ipc::docs_read,
             // windows
             ipc::window_create,
             ipc::window_close,
