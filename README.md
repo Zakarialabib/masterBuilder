@@ -31,12 +31,18 @@ npx vite build         # production bundle -> dist/
 - **Local catalog + marketplace** (`/catalog`): browse the local `catalog/` registry and install
   modules at runtime; the Modules page also surfaces an Installed | Catalog tab.
 - **RBAC** (`/roles`): roles = named sets of entitlements, actor→role assignment, `rbac_check`.
+  **Enforced** at the module-lifecycle boundary — `module_start`/`module_stop`/`module_restart`
+  consult RBAC and deny unentitled actors (`AppError::Forbidden`); the seeded admin is superuser.
 - **Dynamic DB studio** (`/database`): create/alter tables and run real DDL/DML over a typed,
   injection-safe path; import `.sql` / `.db` / `.json`.
 - **Crud / Model builders**: auto-CRUD UI (`/crud`) from any table; dynamic `ModelDef` → table +
   form + API (`/models`); every table editable in `CrudBuilder`.
 - **Module discoverability** (`/modules/:id`): any manifest's tables/events/config/caps surface as
-  a page, each table deep-linking into `CrudBuilder`.
+  a page, each table deep-linking into `CrudBuilder`. The **Config** tab renders the manifest's
+  `config_fields` as editable, persisted controls (per-module key/value store).
+- **Dependency-ordered boot**: `start_active()` brings up `always_active` / previously-`Active`
+  modules in topological order, pulling in required dependencies first so a suite boots bottom-up
+  (e.g. `db` before anything that builds on it); dependency cycles are broken safely.
 - **Automation** (`/automation`): event-bus rules + webhooks driven by module-declared events.
 - **Block editor** (`/blocks`): dnd-kit drag-and-drop page builder with ready templates,
   JSON-serialized (the portable page model).
