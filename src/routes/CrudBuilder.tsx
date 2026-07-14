@@ -38,6 +38,7 @@ import {
 } from "@/components/ui/PageTransition";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { notify, useNotify } from "@/stores/notifications";
+import { useTheme } from "@/components/theme/ThemeProvider";
 
 type RowType = Record<string, unknown> & { id?: string | number };
 
@@ -53,11 +54,13 @@ function CellForm({
   columns,
   initial,
   onDone,
+  glassCls = "",
 }: {
   table: string;
   columns: { name: string; type: string; pk: boolean }[];
   initial: Record<string, unknown> | null;
   onDone: () => void;
+  glassCls?: string;
 }) {
   const editable = columns.filter((c) => !c.pk || initial !== null);
   const [form, setForm] = useState<Record<string, string>>(() => {
@@ -88,7 +91,7 @@ function CellForm({
   };
 
   return (
-    <div className="space-y-2 rounded-lg border border-violet-500/40 bg-violet-500/5 p-3">
+    <div className={`space-y-2 rounded-lg border border-violet-500/40 bg-violet-500/5 p-3${glassCls}`}>
       <div className="flex flex-wrap gap-2">
         {editable.map((c) => (
           <label key={c.name} className="flex flex-col text-xs">
@@ -174,6 +177,12 @@ export function CrudBuilder() {
   const [page, setPage] = useState(0);
   const navigate = useNavigate();
   const reduce = useReducedMotion();
+
+  // Glass-surface is opt-in: only paint the liquid-glass refraction when
+  // data-surface="glass" (the --glass-* tokens live inside that selector;
+  // under flat mode it would flatten a card border to transparent).
+  const { surface } = useTheme();
+  const glassCls = surface === "glass" ? " glass-surface" : "";
 
   // ---- Selection / bulk actions ----
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -373,7 +382,7 @@ export function CrudBuilder() {
         />
 
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_1fr]">
-          <Card padding="md">
+          <Card padding="md" className={glassCls}>
             <div className="mb-2 text-sm font-semibold text-[var(--text)]">Tables</div>
             {tables.isLoading && !tables.data ? (
               <div className="space-y-1">
@@ -417,7 +426,7 @@ export function CrudBuilder() {
             )}
           </Card>
 
-          <Card padding="md">
+          <Card padding="md" className={glassCls}>
             {!selected ? (
               <EmptyState
                 icon={<Sparkles className="h-8 w-8" />}
@@ -483,7 +492,7 @@ export function CrudBuilder() {
                       animate={reduce ? { opacity: 1 } : { opacity: 1, y: 0 }}
                       exit={reduce ? { opacity: 0 } : { opacity: 0, y: 8 }}
                       transition={{ duration: reduce ? 0.15 : 0.22, ease: [0.22, 1, 0.36, 1] }}
-                      className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-2"
+                      className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-3 py-2${glassCls}`}
                     >
                       <div className="flex items-center gap-3 text-sm">
                         <span className="flex items-center gap-1.5 font-medium text-[var(--text)]">
@@ -519,7 +528,7 @@ export function CrudBuilder() {
                   )}
                 </AnimatePresence>
 
-                <div className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs">
+                <div className={`flex flex-wrap items-center gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs${glassCls}`}>
                   <Filter className="h-3.5 w-3.5 opacity-50" />
                   <select
                     value={filterCol}
@@ -579,6 +588,7 @@ export function CrudBuilder() {
                     columns={columnSpecs}
                     initial={null}
                     onDone={() => setAdding(false)}
+                    glassCls={glassCls}
                   />
                 )}
                 {editing && info.data && (
@@ -587,6 +597,7 @@ export function CrudBuilder() {
                     columns={columnSpecs}
                     initial={editing}
                     onDone={() => setEditing(null)}
+                    glassCls={glassCls}
                   />
                 )}
 
@@ -653,7 +664,7 @@ export function CrudBuilder() {
                   </div>
                 )}
 
-                <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs">
+                <div className={`flex flex-wrap items-center justify-between gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 px-2 py-2 text-xs${glassCls}`}>
                   <div className="flex items-center gap-2">
                     <button
                       disabled={page === 0}
@@ -714,7 +725,7 @@ export function CrudBuilder() {
             onClick={() => setSwitcherOpen(false)}
           >
             <div
-              className="w-[480px] overflow-hidden rounded-lg border border-neutral-700 bg-neutral-900 p-2 shadow-xl"
+              className={`w-[480px] overflow-hidden rounded-lg border border-neutral-700 bg-neutral-900 p-2 shadow-xl${glassCls}`}
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center gap-2 border-b border-neutral-800 px-2 pb-2">
