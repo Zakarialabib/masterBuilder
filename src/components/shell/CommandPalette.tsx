@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Search } from "lucide-react";
 
@@ -7,24 +7,68 @@ const commands = [
   { label: "Go to Modules", to: "/modules" },
   { label: "Open Database Studio", to: "/database" },
   { label: "Open Crud Builder", to: "/crud" },
+  { label: "Open Model Builder", to: "/models" },
+  { label: "Open Automation", to: "/automation" },
   { label: "Open Block Editor", to: "/blocks" },
   { label: "View Logs", to: "/logs" },
   { label: "Open Settings", to: "/settings" },
 ];
 
+/**
+ * Keyboard-first command palette (⌘K / Ctrl+K). Arrow keys move the highlight,
+ * Enter navigates, Escape closes. The search box stays for pointer users.
+ */
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [q, setQ] = useState("");
+  const [active, setActive] = useState(0);
   const navigate = useNavigate();
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  if (typeof window !== "undefined") {
-    (window as unknown as { togglePalette?: () => void }).togglePalette =
-      () => setOpen((o) => !o);
-  }
+  const filtered = commands.filter((c) => c.label.toLowerCase().includes(q.toLowerCase()));
+  const clampedActive = Math.min(active, Math.max(0, filtered.length - 1));
 
-  const filtered = commands.filter((c) =>
-    c.label.toLowerCase().includes(q.toLowerCase())
-  );
+  // global ⌘K / Ctrl+K toggle
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setOpen((o) => !o);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  // focus input + reset highlight when opened
+  useEffect(() => {
+    if (open) {
+      setActive(0);
+      requestAnimationFrame(() => inputRef.current?.focus());
+    }
+  }, [open]);
+
+  const run = (to: string) => {
+    navigate(to);
+    setOpen(false);
+    setQ("");
+  };
+
+  const onInputKey = (e: React.KeyboardEvent) => {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActive((a) => Math.min(a + 1, filtered.length - 1));
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActive((a) => Math.max(a - 1, 0));
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const cmd = filtered[clampedActive];
+      if (cmd) run(cmd.to);
+    } else if (e.key === "Escape") {
+      setOpen(false);
+    }
+  };
 
   return (
     <>
@@ -40,30 +84,34 @@ export function CommandPalette() {
           onClick={() => setOpen(false)}
         >
           <div
-            className="w-[480px] rounded-lg border border-neutral-700 bg-neutral-900 p-2 shadow-xl"
+            className="w-[480px] overflow-hidden rounded-lg border border-neutral-700 bg-neutral-900 p-2 shadow-xl"
             onClick={(e) => e.stopPropagation()}
           >
             <input
-              autoFocus
+              ref={inputRef}
               value={q}
               onChange={(e) => setQ(e.target.value)}
+              onKeyDown={onInputKey}
               placeholder="Type a command…"
               className="w-full rounded-md bg-neutral-800 px-3 py-2 text-sm outline-none"
             />
             <ul className="mt-2 space-y-1">
-              {filtered.map((c) => (
+              {filtered.map((c, i) => (
                 <li key={c.to}>
                   <button
-                    onClick={() => {
-                      navigate(c.to);
-                      setOpen(false);
-                    }}
-                    className="w-full rounded-md px-3 py-2 text-left text-sm hover:bg-neutral-800"
+                    onMouseEnter={() => setActive(i)}
+                    onClick={() => run(c.to)}
+                    className={`w-full rounded-md px-3 py-2 text-left text-sm ${
+                      i === clampedActive ? "bg-violet-600/80 text-white" : "hover:bg-neutral-800"
+                    }`}
                   >
                     {c.label}
                   </button>
                 </li>
               ))}
+              {filtered.length === 0 && (
+                <li className="px-3 py-2 text-sm text-neutral-500">No matching command</li>
+              )}
             </ul>
           </div>
         </div>

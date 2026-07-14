@@ -22,8 +22,10 @@ export const useSession = create<SessionState>()(
 interface UiState {
   dark: boolean;
   sidebarCollapsed: boolean;
+  firstRun: boolean;
   toggleDark: () => void;
   toggleSidebar: () => void;
+  dismissFirstRun: () => void;
 }
 
 export const useUi = create<UiState>()(
@@ -31,14 +33,15 @@ export const useUi = create<UiState>()(
     (set) => ({
       dark: true,
       sidebarCollapsed: false,
+      firstRun: true,
       toggleDark: () =>
         set((s) => {
           const dark = !s.dark;
           document.documentElement.classList.toggle("dark", dark);
           return { dark };
         }),
-      toggleSidebar: () =>
-        set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+      toggleSidebar: () => set((s) => ({ sidebarCollapsed: !s.sidebarCollapsed })),
+      dismissFirstRun: () => set({ firstRun: false }),
     }),
     { name: "master-ui" }
   )

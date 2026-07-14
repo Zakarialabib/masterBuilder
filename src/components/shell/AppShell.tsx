@@ -18,6 +18,8 @@ import {
 import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
 import { CommandPalette } from "./CommandPalette";
+import { SetupWizard } from "@/components/modules/SetupWizard";
+import { ipc } from "@/bindings/internal";
 
 const nav = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
@@ -32,10 +34,10 @@ const nav = [
 ];
 
 export function AppShell() {
-  const { dark, sidebarCollapsed, toggleDark, toggleSidebar } = useUi();
+  const { dark, sidebarCollapsed, toggleDark, toggleSidebar, firstRun, dismissFirstRun } = useUi();
   const { logout } = useAuth();
   const health = useHealth();
-  const modules = useModules();
+  const { data: modules, refetch } = useModules();
   const navigate = useNavigate();
 
   return (
@@ -94,7 +96,7 @@ export function AppShell() {
             <HealthDot ok={health.data?.db} label="DB" />
             <HealthDot ok={health.data?.auth} label="Auth" />
             <span className="text-neutral-400">
-              {modules.data?.length ?? 0} modules
+              {modules?.length ?? 0} modules
             </span>
             <button
               onClick={() => navigate("/settings")}
@@ -106,6 +108,19 @@ export function AppShell() {
         </header>
         <div className="flex-1 overflow-auto p-5">{/* routed content */}</div>
       </main>
+
+      {firstRun && (
+        <SetupWizard
+          modules={modules ?? []}
+          onClose={dismissFirstRun}
+          onActivate={(id) => {
+            ipc
+              .moduleStart(id)
+              .then(() => refetch())
+              .catch(() => {});
+          }}
+        />
+      )}
     </div>
   );
 }
