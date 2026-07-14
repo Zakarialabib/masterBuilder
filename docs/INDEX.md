@@ -23,7 +23,7 @@ platform.
 | 5 | [NAMING-CONVENTION.md](./NAMING-CONVENTION.md) | Canonical naming rules (read before naming anything) |
 | 6 | [AGENTS.md](./AGENTS.md) | Multi-agent orchestration — roles, ownership map, verification gate |
 | 7 | [CONTRIBUTING.md](./CONTRIBUTING.md) | How to contribute — setup, gate, architecture, styling, UX contracts |
-| 8 | [DECISIONS.md](./DECISIONS.md) | 39 numbered architecture decisions (ADRs) with rationale + verification |
+| 8 | [DECISIONS.md](./DECISIONS.md) | 52 numbered architecture decisions (ADRs) with rationale + verification |
 | 9 | [COMPONENTS.md](./COMPONENTS.md) | Living catalog of UI primitives |
 
 ---

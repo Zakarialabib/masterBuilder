@@ -11,7 +11,7 @@
 |--------|-------|
 | Phases completed | A–S + V1–V5 (DX track) |
 | Phases remaining | T (cont: boundary enforcement), R (cont: remote registry), config_fields persist, generic ModulePage core, U, CV1–CV5, EX1–EX6 |
-| Frontend tests | 59 (17 files) |
+| Frontend tests | 69 (19 files) |
 | Rust tests | 21 (13 integration + 8 SDK unit) |
 | Docs / specs | 24 top-level + 10 specs + 1 reference |
 
@@ -87,7 +87,7 @@ The actionable next items are tracked in the canonical plan
 
 ```
 npx tsc --noEmit -p tsconfig.json     # 0 errors
-npx vitest run                        # 59 tests / 17 files (frontend)
+npx vitest run                        # 69 tests / 19 files (frontend)
 npx vite build                        # must succeed
 cd src-tauri && cargo test            # 21 tests (13 integration + 8 SDK)
 ```
@@ -97,5 +97,5 @@ cd src-tauri && cargo test            # 21 tests (13 integration + 8 SDK)
 ## Decision Log
 
 > Every significant architecture change is recorded in [DECISIONS.md](./DECISIONS.md)
-> (§1–§46 so far). Each entry has: the decision, the rationale, and the verification
+> (§1–§52 so far). Each entry has: the decision, the rationale, and the verification
 gate result. Start from the bottom for the most recent context.
