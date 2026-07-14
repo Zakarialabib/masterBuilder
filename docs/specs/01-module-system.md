@@ -2,6 +2,7 @@
 
 > Component: `master-modules` SDK + `src-tauri/src/modules` host + `src/routes/Modules.tsx` UI.
 > One core, many apps: features ship as *modules* that plug into a single Tauri core.
+> Status note: phases C/G/L/Q are **shipped** (C,G,L per §13–§25; Q capability enforcement + Ed25519 signing per §30).
 
 ---
 
@@ -26,7 +27,7 @@
 
 ## 3. Status & checklist
 
-> Status: `done` for phases C (scan+registry+UI), G (lifecycle+persisted status), L (trait+capability-bus+state-machine+EventBus). `next` for Q (enforcement + Ed25519 signing).
+> Status: `done` for phases C (scan+registry+UI), G (lifecycle+persisted status), L (trait+capability-bus+state-machine+EventBus), and **Q** (capability enforcement + Ed25519 signing, shipped §30). `next` only for dependency-ordered activation + signing-by-default enforcement toggle.
 
 - [x] Manifest scan + type-safe registry — `src-tauri/src/modules/mod.rs:217` (`ModuleRegistry::scan`)
 - [x] UI lists scanned modules — `src/routes/Modules.tsx:55` (`useModules`)
@@ -37,7 +38,7 @@
 - [x] `EventBus` + cross-cutting `EventHandler` — `crates/modules/src/module.rs:199`
 - [x] CRM pilot provisions schema via capability bus — `src-tauri/src/modules/mod.rs:466` (`CrmModule`)
 - [x] Ed25519 sign/verify commands — `src-tauri/src/ipc/mod.rs:307` (`module_sign`, `module_verify`)
-- [ ] Phase Q signing enforced by default (`enforce_manifest_signing`) + quarantine unsigned at scan — `src-tauri/src/modules/mod.rs:240`
+- [x] Phase Q signing + capability enforcement shipped (§30): `enforce_manifest_signing` flag + quarantine unsigned at scan (`src-tauri/src/modules/mod.rs:240`); `CapabilityGate` + Ed25519 `KeyRing` live.
 - [ ] Dependency-ordered activation (topological sort over `dependencies`) — `crates/modules/src/lib.rs:84`
 
 ## 4. Architecture & contract

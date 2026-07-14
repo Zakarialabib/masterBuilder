@@ -54,9 +54,9 @@ The SDK defines (no Tauri deps, so it compiles in sidecars too):
   `ConfigField`, `ModuleTable`, `ModuleEvent`, `ModuleInfo`.
 - `ModuleSdkError` — invalid manifest / unsupported version / not registered / inactive / not found.
 
-## 3. Registry Behavior (current stub)
+## 3. Registry Behavior (current)
 
-`ModuleRegistryStub`:
+`ModuleRegistry`:
 - `scan(dir)` — reads every `<id>.json`, parses, registers as `registered`
   (or `active` if `always_active`).
 - `list()` — returns `ModuleInfo[]` (powers `/modules` UI + `useModules`).
@@ -69,7 +69,7 @@ next phase and reuses this same `ModuleStatus` enum + manifest schema.
 
 ## 4. Catalog (what exists today)
 
-`module-manifests/` contains 65+ stubs across the three tiers. Representative:
+`module-manifests/` contains 60+ stubs across the three tiers. Representative:
 
 Infrastructure: `db`, `database`, `errors`, `error`, `error_reporter`, `logging`,
 `config`, `state`, `bootstrap`, `orchestrator`, `system`, `network`, `queue`,

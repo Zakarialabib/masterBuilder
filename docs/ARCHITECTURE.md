@@ -44,7 +44,7 @@ master/
 │       ├── auth/             # LocalProvider (argon2id) + AuthProvider trait (OAuth-ready)
 │       ├── network/           # proxy_content: server-side fetch w/ ETag cache (CORS-free)
 │       ├── queue/             # in-process job queue (module workers)
-│       ├── modules/           # ModuleRegistryStub (scans manifests, stable types)
+│   ├── modules/               # ModuleRegistry (scans manifests, real lifecycle + capability gate)
 │       ├── windows/           # multi-window manager (falls back on Android)
 │       └── ipc/mod.rs         # ALL #[tauri::command]s (return Result<T, AppError>)
 ├── src/                       # React 19 frontend
@@ -56,7 +56,7 @@ master/
 │   ├── hooks/                 # useHealth, useModules, useAuth, useLogs, useConfig
 │   ├── components/shell/      # AppShell, CommandPalette
 │   └── routes/                # Dashboard, Login, Modules, DatabaseStudio, BlockEditor, Logs, Settings
-├── module-manifests/          # 65+ module manifest stubs (catalog, see MODULE-CONTRACT.md)
+├── module-manifests/          # 60+ module manifest stubs (catalog, see MODULE-CONTRACT.md)
 ├── sdk/signage-source-sdk/    # reusable authoring SDK for signage channel sources
 └── docs/                      # this folder
 ```
@@ -71,7 +71,7 @@ Tauri setup:
   ├─ run migrations (src/db/migrations/*.sql)
   ├─ ConfigService (KV)
   ├─ auth seed (default admin / admin123, force_pw_change)
-  ├─ ModuleRegistryStub.scan(module-manifests/)
+  ├─ ModuleRegistry.scan(module-manifests/)
   ├─ NetworkService, QueueService, WindowManager, AuthState
   └─ manage(AppState) + invoke_handler(commands)
 ```
@@ -87,7 +87,7 @@ Tauri setup:
 | auth      | `auth/` LocalProvider + trait          | `useAuth`, `/login`         | argon2id; OAuth plugs in via trait |
 | network   | `network/` proxy_content               | `ipc.proxyContent`          | server-side fetch, ETag cache, CORS-free |
 | queue     | `queue/` in-process                    | `ipc.queue_*`               | module job workers (future) |
-| modules   | `modules/` registry stub               | `useModules`, `/modules`    | scans manifests; real lifecycle next phase |
+| modules   | `modules/` registry                   | `useModules`, `/modules`, `/modules/:id` | scans manifests; real start/stop lifecycle + `CapabilityGate` |
 | windows   | `windows/` manager                     | `ipc.window_*`              | multi-window; Android falls back |
 | system    | `ipc` ping/version/health              | Dashboard health cards      | — |
 
@@ -105,7 +105,7 @@ Tauri setup:
 - `npx vite build` — produces `dist/`.
 - `tauri dev` — launches the desktop window (run from `src-tauri` via `cargo tauri dev` or `npm run tauri dev`).
 - Browser-only mode — UI loads with mock IPC (no Rust) for fast iteration; DB/CRUD use mocked data.
-- **Live module wired:** DatabaseBuilder (`/database`) performs real DDL/DML via `db_*` IPC
+- **Live module wired:** DatabaseStudio (`/database`) performs real DDL/DML via `db_*` IPC
   commands; every module install/choose/import/upload/demo and DB operation shows a progress
   bar + try-catch notification (`src/stores/notifications.ts` + `src/components/ui/Toaster.tsx`).
 

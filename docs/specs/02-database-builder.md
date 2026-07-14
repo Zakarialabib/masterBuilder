@@ -31,14 +31,15 @@
 
 ## 3. Status & checklist
 
-> Status: `done` for phases D + H; `next` for V1 (per `PLAN.md §4` roadmap).
+> Status: `done` for phases D + H + V1 (file import).
 
 - [x] Dynamic DDL: `create_table` / `drop_table` (`dynamic.rs:247`, `dynamic.rs:291`)
 - [x] Row CRUD: `select_rows` / `insert_row` / `update_row` / `delete_row` (`dynamic.rs:317`, `:367`, `:395`, `:418`)
 - [x] Structured query w/ pagination: `query` caps `limit` 1000 + `offset` (`dynamic.rs:54`, `:101-103`)
 - [x] IPC wired front→back with progress + try-catch (`useDatabase.ts:47-148`, `internal.ts:473-497`)
 - [x] Phase H schema evolution: `add_index` / `add_column` / `drop_column` / `add_foreign_key` (`dynamic.rs:446-533`, UI `DatabaseStudio.tsx:284-372`)
-- [ ] V1 file import (`.sql`/`.db`/`.json`) drag-drop dropzone — see Todo V1
+- [x] V1 file import (`.sql`/`.db`/`.json`) — `db_import_file` IPC + `ImportDropzone.tsx` (staged preview→apply), §37–§38
+- [x] V1 dropzone UI lands in `DatabaseStudio` via `ImportDropzone` (§38)
 
 ## 4. Architecture & contract
 

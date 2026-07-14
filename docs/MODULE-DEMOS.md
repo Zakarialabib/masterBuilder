@@ -42,8 +42,10 @@ host (`src-tauri`) turns it into a live `ModuleInfo`.
 | `id` | stable slug, unique (`snake_case`) | `"crm"` |
 | `name` | human label | `"CRM"` |
 | `version` | semver | `"0.1.0"` |
+| `manifest_version` | schema version (SDK default `1`) | `1` |
 | `description` | what it does | `"Customer relationship management"` |
 | `classification` | `infrastructure` \| `optional` \| `app` | `"app"` |
+| `mode` | `embedded` \| `sidecar` \| `standalone` (how it runs) | `"embedded"` |
 | `dependencies` | other modules it needs | `[{ "module": "db", "required": true }]` |
 | `tables` | DB tables it owns | `[{ "name": "crm_contacts" }]` |
 | `events` | events it publishes/subscribes | `[{ "name": "contact.created", "direction": "publishes" }]` |
@@ -53,10 +55,11 @@ host (`src-tauri`) turns it into a live `ModuleInfo`.
 | `signature` | Ed25519 trust signature (Phase Q) | `{ "key_id": "dev", "signature": "…" }` |
 
 `config_fields` types: `string` \| `number` \| `boolean` \| `select` \| `secret`.
-`capabilities` (snake_case): `schema_provision`, `db_read`, `db_write`,
-`config_read`, `config_write`, `emit`, `entitlement`, `network_fetch`,
-`module_request`, `admin`. A module can only *use* a capability it declared —
-the `CapabilityGate` blocks anything else.
+`capabilities` (snake_case, deny-by-default): `schema_provision`, `db_read`,
+`db_write`, `config_read`, `config_write`, `emit`, `entitlement`,
+`network_fetch`, `filesystem_read`, `filesystem_write`, `module_request`, or
+`*` (grant-all, infrastructure/core only). A module can only *use* a capability
+it declared — the `CapabilityGate` blocks anything else.
 
 ---
 
@@ -142,7 +145,7 @@ RBAC enforces use.
 - Contract: `docs/modules/MODULE-CONTRACT.md`
 - System + lifecycle: `docs/modules/MODULE-SYSTEM.md`
 - Signing + capability gate: `docs/modules/MODULE-SIGNING.md`
-- Roadmap: `docs/ROADMAP.md` (T = RBAC next; R = catalog capstone)
+- Roadmap: `docs/ROADMAP.md` (R = catalog capstone + T = RBAC both shipped; next: R-cont remote registry, T-cont boundary enforcement, U, CV, EX)
 - Code: `crates/modules/src/lib.rs` (manifest struct), `src-tauri/src/modules/mod.rs`
   (registry + `CrmModule`), `src-tauri/src/catalog.rs` (catalog IPC),
   `src-tauri/src/rbac/mod.rs` (RBAC engine).

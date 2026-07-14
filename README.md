@@ -27,8 +27,17 @@ npx vite build         # production bundle -> dist/
   config/feature-flags, local auth (argon2id, OAuth-ready trait), server-side `proxy_content`
   (ETag cache, CORS-free), in-process queue, multi-window manager.
 - **Module system**: drop a JSON manifest in `module-manifests/` → it shows up in the UI and
-  registry with zero code changes. 65+ module declarations already present.
-- **Dynamic DB studio** (`/database`): model tables/columns, preview `CREATE TABLE` SQL.
+  registry with zero code changes. 60+ module declarations already present.
+- **Local catalog + marketplace** (`/catalog`): browse the local `catalog/` registry and install
+  modules at runtime; the Modules page also surfaces an Installed | Catalog tab.
+- **RBAC** (`/roles`): roles = named sets of entitlements, actor→role assignment, `rbac_check`.
+- **Dynamic DB studio** (`/database`): create/alter tables and run real DDL/DML over a typed,
+  injection-safe path; import `.sql` / `.db` / `.json`.
+- **Crud / Model builders**: auto-CRUD UI (`/crud`) from any table; dynamic `ModelDef` → table +
+  form + API (`/models`); every table editable in `CrudBuilder`.
+- **Module discoverability** (`/modules/:id`): any manifest's tables/events/config/caps surface as
+  a page, each table deep-linking into `CrudBuilder`.
+- **Automation** (`/automation`): event-bus rules + webhooks driven by module-declared events.
 - **Block editor** (`/blocks`): dnd-kit drag-and-drop page builder with ready templates,
   JSON-serialized (the portable page model).
 - **App suite selection**: `config.active_suite` switches the business context

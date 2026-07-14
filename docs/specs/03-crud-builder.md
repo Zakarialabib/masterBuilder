@@ -26,13 +26,12 @@
 
 ## 3. Status & checklist
 
-> Status: `next` for V2. Phase F row from `PLAN.md` is `done`.
+> Status: `done`. Phases F (auto CRUD) + V2 (pagination) are complete per `PLAN.md` and DECISIONS §37/§46.
 
 - [x] **F** — list/detail/forms auto-generated from `db_describe_table` (`src/routes/CrudBuilder.tsx` reads `useTable`, renders grid + `CellForm`).
 - [x] **F** — single-column `like` filter + `order_by`/`desc` wired via `useQueryRows` (`CrudBuilder.tsx:115-118`).
 - [x] **F** — insert/update/delete mutations reuse `useDatabase` hooks with toast contract (`CrudBuilder.tsx:41-52`, `255`).
-- [ ] **V2** — wire `useQueryRows` `limit`/`offset` pagination into the list (links to Todo below).
-- [ ] **V2** — multi-filter UI posting to `db_query` `filters` (links to Todo below).
+- [x] **V2** — `useQueryRows` `limit`/`offset` pagination wired into the list (§37); multi-filter UI also landed (§37).
 
 ## 4. Architecture & contract
 

@@ -68,11 +68,10 @@ raw `DbConn` in managed state.
 
 ## 4. Adding a Module (the portable unit)
 
-A module = a JSON manifest in `module-manifests/<id>.json` + (later) Rust impl in
+A module = a JSON manifest in `module-manifests/<id>.json` + (optionally) a Rust impl in
 `crates/modules/` following `master-modules` traits. The registry (`src-tauri/src/modules/mod.rs`)
-already scans the folder and exposes `ModuleInfo` to the frontend.
-
-Manifest shape (see `MODULE-CONTRACT.md`):
+scans the folder, exposes `ModuleInfo` to the frontend, and runs the real `start`/`stop`/`restart`
+lifecycle (persisted status, capability-gated).
 ```json
 {
   "id": "my_module",
@@ -84,11 +83,13 @@ Manifest shape (see `MODULE-CONTRACT.md`):
   "tables": [],
   "events": [],
   "config_fields": [],
+  "capabilities": [],
   "always_active": false
 }
 ```
 Today the registry shows these as `registered`/`active` (infrastructure ones marked
-`always_active` become `active`). The full lifecycle (start/stop/sidecar) is the next phase.
+`always_active` become `active` at boot via `start_active()`). The full sidecar/standalone
+transport + cross-app `modules.db` are later phases (N/O).
 
 ## 5. Frontend Conventions
 
@@ -102,9 +103,11 @@ Today the registry shows these as `registered`/`active` (infrastructure ones mar
 ## 6. Dynamic Database (the "create/modify tables" requirement)
 
 `src/routes/DatabaseStudio.tsx` models tables + columns in the frontend and previews the
-`CREATE TABLE` SQL. The equivalent Rust command (`db_create_table` / `db_alter_table`) is
-**not yet implemented** — add it to `db/` + `ipc/mod.rs` when the DB module phase begins.
-The schema model type lives in `src/lib/db.ts`.
+`CREATE TABLE` SQL. The Rust backend is **already implemented**: `db_create_table` /
+`db_drop_table` / `db_add_index` / `db_add_column` / `db_drop_column` / `db_add_foreign_key`
+in `src-tauri/src/db/dynamic.rs`, plus `db_import_file` (`.sql` / `.db` / `.json` import) and the
+structured `db_query` / `db_insert` / `db_update` / `db_delete` row API. The schema model type
+lives in `src/lib/db.ts`.
 
 ## 7. Block Editor (drag-and-drop page builder)
 

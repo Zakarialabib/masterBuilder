@@ -17,13 +17,13 @@ Thanks for working on Master! This guide gets you productive in 5 minutes.
 # Prerequisites
 # - Node.js 20+ (use .nvmrc if present)
 # - Rust stable (rustup)
-# - pnpm 10+
+# - npm 10+
 
 # Install
-pnpm install
+npm install
 
 # Run (frontend + Tauri host)
-pnpm dev
+npm run dev
 cd src-tauri && cargo run dev
 ```
 

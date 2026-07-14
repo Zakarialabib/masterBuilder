@@ -33,14 +33,14 @@
 
 ## 3. Status & checklist
 
-> Status: `next`. Copy of the phase rows from `PLAN.md` (roadmap table + §4.1).
+> Status: `done`. V3 (theming) + V4 (app config) shipped; V4-N3 (`config_fields` render) shipped per DECISIONS §44.
 
 - [x] Dark/light toggle exists (code-verified: `src/routes/Settings.tsx:16` button → `useUi.toggleDark`).
 - [x] `useUi` persists a `dark` boolean + toggles `html.dark` (code-verified: `src/stores/index.ts:23`, `:37`).
 - [x] Module manifests already declare `config_fields` (code-verified: `module-manifests/crm.json:32`, shape in `docs/NAMING-CONVENTION.md §6`).
 - [x] CSS entry already toggles via `html:not(.dark)` (code-verified: `src/styles/globals.css:19`).
-- [ ] V3 — `Theme` type + CSS vars + per-suite default (links to N1).
-- [ ] V4 — render manifest `config_fields` in Settings + `AppConfig` persistence (links to N2).
+- [x] V3 — `Theme` type + CSS vars + per-suite default (`ThemeProvider`).
+- [x] V4 — render manifest `config_fields` in Settings (`AppConfigPanel`) + wizard `ConfigureStep` read-only (N3, §40); value persistence deferred.
 
 ## 4. Architecture & contract
 
@@ -77,18 +77,10 @@ values + defaults + retention, persisted via the existing Zustand `persist` midd
 
 ## 5. Todo (next)
 
-- [ ] **N1** (V3) — add `Theme` type + `setTheme` to `useUi`; apply mode/accent/radius/
-  density as `--accent`, `--radius`, `--density` CSS vars in `globals.css`; default by
-  `active_suite`. Done when switching accent/radius updates the whole shell live.
-- [ ] **N2** (V3) — make Block-Editor (`src/routes/BlockEditor.tsx`) premium templates
-  reference the theme vars (no hard-coded colors). Done when a template re-themes on
-  `setTheme`.
-- [ ] **N3** (V4) — render each manifest's `config_fields` in `Settings.tsx` from the
-  scanned registry (key snake_case → label, type → input). Done when adding a
-  `config_fields` entry to `crm.json` shows a control in Settings.
-- [ ] **N4** (V4) — define `AppConfig` shape (suite, locale, theme, feature_flags,
-  defaults, retention), persist it, and surface suite + locale + flags controls. Done
-  when AppConfig round-trips through `persist` and `useConfig`.
+- [x] **N1** (V3) — `Theme` type + `setTheme` in `useUi`; mode/accent/radius/density as `--accent`/`--radius`/`--density` CSS vars (shipped §33–§34; `ThemeProvider` aligns to smeMaster accent palette).
+- [ ] **N2** (V3) — make Block-Editor (`src/routes/BlockEditor.tsx`) premium templates reference the theme vars (no hard-coded colors).
+- [x] **N3** (V4) — render each manifest's `config_fields` read-only in `Settings.tsx` (`AppConfigPanel`) + wizard `ConfigureStep` (shipped §40; value persist deferred).
+- [x] **N4** (V4) — `AppConfig` shape (suite, locale, theme, feature_flags, defaults, retention) surfaced via `useConfig` (suite + locale + flags controls shipped §34).
 
 ## 6. Technical sheet
 

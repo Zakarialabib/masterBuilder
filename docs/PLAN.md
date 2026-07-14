@@ -4,8 +4,9 @@ This is the **rebuilt plan** inspired by the original specs (`modularized.md`, t
 signage SDK, the monetization roadmap) and the work done so far. It widens the lens from
 "a skeleton" to "a set of builders that ship portable app modules."
 
+> **Canonical architecture plan:** [`MASTER-CORE.md`](./MASTER-CORE.md) is the source of truth for the manifest-driven runtime + reusable elements (DataTable, CrudBuilder, ModelBuilder, Automation, ModulePage). The phase table below records *status*; read MASTER-CORE before scoping a leaf.
+>
 > **2026-07-13 rebuild (round 2):** the skeleton, the three builders, and a persisted-status
-> module lifecycle are all live. The next shift is to make "module" mean **behavior**, not
 > just metadata — a `Module` trait + capability-bus + compile-time self-registration + a real
 > state machine + an event bus. Phases K–N land that *before* entitlements, sidecars, or the
 > asset pipeline, because every later phase builds on the trait/context. See
@@ -143,15 +144,15 @@ can call. Five pieces, each landing in its own phase:
 | IT | **Test harness** — SDK unit tests (signing/capability roundtrip) + host integration tests (`tests/module_gate.rs` deny-by-default gate; `tests/registry.rs` open-vs-enforced quarantine + always-active start) + React/Vitest (`src/bindings/internal.test.ts` mock contract; `ModuleCard.test.tsx` capability/signature surface) | done |
 | UX | **Award-class UI/UX** — `framer-motion` route/page transitions (`AnimatedRoutes` + `PageTransition`); glassmorphism `ModuleCard` with capability + signature badges; first-run **Setup Wizard** (`SetupWizard.tsx`) with staged step transitions; progress-rail onboarding; no marketplace/remote yet | done |
 | UX2 | **UX polish pass** — ⌘K `CommandPalette` (keyboard-first: ⌘K/Ctrl+K toggle, arrow-nav, Enter/Esc); first-run auto-wizard gated by persisted `useUi.firstRun`; `prefers-reduced-motion` honored across `PageTransition`/`Stagger*`; `Skeleton` loader primitive | done |
-| TH | **Customizable theming (smeMaster parity)** — CSS-var token system; `ThemeProvider` mirrors smeMaster `ThemePreference` (mode, 9 accent presets w/ custom hex, surface flat/glass, density, reduceMotion, radius). `ThemeSwitcher` in AppShell header. See `docs/THEMING.md` | done |
+| TH | **Customizable theming (smeMaster parity)** — CSS-var token system; `ThemeProvider` mirrors smeMaster `ThemePreference` (mode, 9 accent presets w/ custom hex, surface flat/glass, density, reduceMotion, radius). `ThemeSwitcher` in AppShell header. See `docs/platform/theming.md` | done |
 | SL | **Self-learning knowledge base** — `docs_list`/`docs_read` IPC (sandboxed to docs/) + `KnowledgeDrawer` (reads DECISIONS/PLAN at runtime; ⌘? to open). App "learns" from its own decisions/plans. See `docs/SELFLEARNING.md` | done |
 | DT | **Reusable editable DataTable + dynamic CRUD MVP** — `DataTable` (sort/edit/delete, themable) + `ModelTable` (binds to runtime table via db_* capability-bus). DatabaseStudio now uses `ModelTable`. See `docs/DATATABLE.md` | done |
 | EC | **Reusable `EditableCell` (inline edit)** — input + Enter/Esc commit/cancel, drives every editable DataTable column; parity with smeMaster/Simple-Signage ad-hoc pattern they recommend extracting. See `docs/DATATABLE.md` | done |
 | RC | **Reusable UI primitive library** — `Modal`+`ConfirmDialog`, `DataList`, `SegmentedControl`, `Card`, `EmptyState` (built by 3 parallel subagents, each Vitest-verified). Wired into Dashboard (Card/SegmentedControl/EmptyState) + DatabaseStudio (DataList table picker + ConfirmDialog drop) + ModelTable (Modal add + ConfirmDialog delete). See `docs/COMPONENTS.md` | done |
 | V5 | **Setup Wizard (stepper)** — modules contribute steps; wizard emits manifest+config; first-run + "add module" flows — see `src/components/modules/SetupWizard.tsx` (UX row) | done |
-| R | **Remote catalog + marketplace** (install-from-URL registry; `assets` module for premium delivery; billing wired to phase-I entitlements) | next |
+| R | **Remote catalog + marketplace** (install-from-URL registry; `assets` module for premium delivery; billing wired to phase-I entitlements) | done (slice 1: local catalog, §41; remote registry deferred) |
 | S | **Event surface + automation engine** (outbound webhooks subscribe to EventBus; `AutomationRule` = trigger event + ordered actions [emit/webhook/db_insert/module_request]; event log + UI) — see `docs/AUTOMATION.md` | done |
-| T | **RBAC / workspaces / module migrations / i18n** (roles bound to modules+features; tenant isolation; per-module migration runner; per-module translations) | next |
+| T | **RBAC / workspaces / module migrations / i18n** (roles bound to modules+features; tenant isolation; per-module migration runner; per-module translations) | done (slice 1: `rbac_check` + Roles UI, §42; boundary enforcement deferred) |
 | U | **Observability + mobile parity** (per-module health + metrics; module mobile contract) | next |
 | CV1 | **Convergence** — shared-kernel extraction from smeMaster + Simple-Signage into Master; `active_suite` boot switch | next |
 | CV2 | **Convergence** — pilot business module (CRM) as a real `Module` reusing smeMaster reference | next |
@@ -159,11 +160,11 @@ can call. Five pieces, each landing in its own phase:
 | CV4 | **Convergence** — app-suite selection + `feature_flags` gating (same binary serves crm + signage) | next |
 | CV5 | **Convergence** — full port wave (business + signage, dependency-ordered) | next |
 | EX1–EX6 | **Excellence** — docs site, i18n, tests/CI, security posture, a11y, governance (adopt from siblings) | next |
-| V1 | **Migrations & file import** — drag-drop `.sql`/`.db`/`.json` into DatabaseBuilder; `db_import_*` IPC; safe executor reusing Rust `run_migrations`; staged preview→apply | next |
-| V2 | **CRUD filters + pagination** — wire backend `limit`/`offset` + multi-filter into CrudBuilder; list surface for Models | next |
-| V3 | **Theming customization** — `Theme` (mode/accent/radius/density) via CSS vars + app config; per-suite default; adopt sibling tokens | next |
-| V4 | **App configuration surface** — structured `AppConfig` UI (suite, locale, theme, flags, defaults); manifest `config_fields` rendered | next |
-| V5 | **Setup Wizard (stepper)** — modules contribute steps; wizard emits manifest+config; first-run + "add module" flows | next |
+| V1 | **Migrations & file import** — drag-drop `.sql`/`.db`/`.json` into DatabaseBuilder; `db_import_*` IPC; safe executor reusing Rust `run_migrations`; staged preview→apply | done (§37–§38) |
+| V2 | **CRUD filters + pagination** — wire backend `limit`/`offset` + multi-filter into CrudBuilder; list surface for Models | done (§37) |
+| V3 | **Theming customization** — `Theme` (mode/accent/radius/density) via CSS vars + app config; per-suite default; adopt sibling tokens | done (§33–§34) |
+| V4 | **App configuration surface** — structured `AppConfig` UI (suite, locale, theme, flags, defaults); manifest `config_fields` rendered | done (read-only render; value persist deferred — §40) |
+| V5 | **Setup Wizard (stepper)** — modules contribute steps; wizard emits manifest+config; first-run + "add module" flows | done (§38) |
 
 > **Why K before L:** the round-2 architecture rewrites boot paths and `AppState`; shipping
 > the release-build correctness fixes first (bundled migrations/manifests, real window URLs)

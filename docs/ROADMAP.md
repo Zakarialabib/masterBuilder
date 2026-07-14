@@ -10,7 +10,7 @@
 | Metric | Value |
 |--------|-------|
 | Phases completed | A–S + V1–V5 (DX track) |
-| Phases remaining | Q, R, T, U, CV1–CV5, EX1–EX6 |
+| Phases remaining | T (cont: boundary enforcement), R (cont: remote registry), config_fields persist, generic ModulePage core, U, CV1–CV5, EX1–EX6 |
 | Frontend tests | 59 (17 files) |
 | Rust tests | 21 (13 integration + 8 SDK unit) |
 | Docs / specs | 24 top-level + 10 specs + 1 reference |
@@ -65,18 +65,21 @@
 
 ---
 
-## 📋 Which Spec to Work On Next
+## 📋 What to Work On Next
 
-If you're picking up work right now, start here:
+The actionable next items are tracked in the canonical plan
+[`MASTER-CORE.md`](./MASTER-CORE.md) §4–§5. Priority order:
 
-| Priority | Spec | What you'd build | Blocked by |
-|----------|------|------------------|------------|
-| **1** | [07-licensing-entitlements.md](./specs/07-licensing-entitlements.md) | Ed25519 manifest signing + capability enforcement | nothing — start now |
-| **2** | [09-theming-app-config.md](./specs/09-theming-app-config.md) §N3 | `config_fields` in `ModuleInfo` → Settings renders them | needs `ModuleInfo` binding change (serialized) |
-| **3** | [02-database-builder.md](./specs/02-database-builder.md) | Marketplace stub for R (remote catalog) | Q (signing must gate remote modules) |
+| Priority | Work | Plan / spec | Why now |
+|----------|------|-------------|---------|
+| **1** | RBAC boundary enforcement (gate `module_start` / `db_query` by `rbac_check`) | [`MASTER-CORE.md` §4](./MASTER-CORE.md) | turn `rbac_check` into real access control |
+| **2** | `config_fields` value persist (`config_set_module` IPC) | [09](./specs/09-theming-app-config.md) | N3 renders read-only today; persist is deferred |
+| **3** | Remote catalog registry (HTTP fetch, versioning, update/rollback) | [MODULE-DEMOS.md §5](./MODULE-DEMOS.md) | promote local `catalog/` stand-in to a real registry |
+| **4** | Generic manifest→page core (every manifest a first-class page) | [`MASTER-CORE.md` §4](./MASTER-CORE.md) | beyond `ModulePage` + `?table=` deep-links |
 
-After Q lands, **R** (marketplace) becomes the capstone — it makes modules installable at
-runtime from a remote catalog, which is the full "portable module platform" thesis.
+> **Already shipped** — do not re-pick: **Q** (signing + capability enforcement, §30),
+> **V4-N3** (`config_fields` read-only render, §40), **R** slice 1 (local catalog, §41),
+> **T** slice 1 (`rbac_check`, §42), and the whole DX track **V1–V5** (§37–§40).
 
 ---
 
@@ -93,6 +96,6 @@ cd src-tauri && cargo test            # 21 tests (13 integration + 8 SDK)
 
 ## Decision Log
 
-Every significant architecture change is recorded in [DECISIONS.md](./DECISIONS.md)
-(§1–§39 so far). Each entry has: the decision, the rationale, and the verification
+> Every significant architecture change is recorded in [DECISIONS.md](./DECISIONS.md)
+> (§1–§46 so far). Each entry has: the decision, the rationale, and the verification
 gate result. Start from the bottom for the most recent context.

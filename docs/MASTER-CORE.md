@@ -63,16 +63,16 @@ every module.
 If it shows rows, it uses `DataTable`. This keeps theming, a11y, inline-edit,
 and sorting consistent across the whole app.
 
-## 4. Current status (as of §45)
+## 4. Current status (as of §46)
 
 - ✅ Core pipeline live: scan → verify → registry → start → provision.
 - ✅ RBAC slice 1 (`rbac_check`), catalog/marketplace slice 1, grouped sidebar, cohesive Settings.
 - ✅ Discoverability loop closed: ModuleCard/Catalog → ModulePage → CrudBuilder.
 - ✅ `DataTable` exists and is solid.
-- ⚠️ **Drift:** CrudBuilder + ModulePage still render bespoke tables instead of `DataTable`.
-- ⚠️ ModelBuilder lists models but doesn't deep-link each to CrudBuilder.
-- ⚠️ Automation doesn't yet pull module-declared `events` as triggers.
-- ⏳ Deferred: `config_fields` persist (`config_set_module` IPC); RBAC boundary enforcement; remote registry.
+- ✅ `DataTable` unification done — `CrudBuilder` + `ModulePage` render rows via `DataTable` (leaf D, §46).
+- ✅ `ModelBuilder` deep-links each model to `/crud?table=<model.id>` (leaf M, §46).
+- ✅ `Automation` surfaces module-declared `events` as rule triggers (leaf A, §46).
+- ⏳ Deferred: `config_fields` persist (`config_set_module` IPC); RBAC boundary enforcement; remote catalog registry; generic manifest→page core (currently served by `ModulePage` + `?table=`).
 
 ## 5. Build plan (parallel elements on the core)
 

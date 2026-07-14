@@ -25,16 +25,16 @@
 
 ## 3. Status & checklist
 
-> Status: `in-progress` (I done, Q next). Rows from `PLAN.md` phases I + Q.
+> Status: `in-progress` (I done, Q done — signing + deny-by-default enforcement shipped per DECISIONS §30/§42). Rows from `PLAN.md` phases I + Q.
 
 - [x] Entitlement engine (`EntitlementEngine`) with `check(feature)`, tier map, `license` table — `src-tauri/src/licensing/mod.rs`.
 - [x] Paywall UI triggered by entitlement errors — `src/components/Paywall.tsx`, `src/hooks/useLicense.ts` (`useEntitlement`).
 - [x] Single gating injection point at `Module::start` (not per-command) — `PLAN.md` phase I.
 - [x] `CapabilitySet` deny-by-default already implemented (`allows` returns false unless granted) — `crates/modules/src/module.rs`.
 - [x] Ed25519 signing primitives present — `sign_manifest`, `ManifestSignature`, `KeyRing`, `dev_signing_key` in `crates/modules/src/manifest.rs`.
-- [ ] Wire deny-by-default `Can*` check into `Module::start` host-side — phase Q.
-- [ ] Connect `sign_manifest`/verify to the scan pipeline; quarantine unsigned manifests — phase Q.
-- [ ] Consolidate `LicenseTier` to ONE definition (NC-2) — phase Q (see §2 note).
+- [x] Wire deny-by-default `Can*` check into `Module::start` host-side — phase Q (shipped §30, `CapabilityGate`).
+- [x] Connect `sign_manifest`/verify to the scan pipeline; quarantine unsigned manifests — phase Q (shipped §30).
+- [ ] Consolidate `LicenseTier` to ONE definition (NC-2) — flagged; no source change required for doc truth.
 
 ## 4. Architecture & contract
 

@@ -2,7 +2,7 @@
 
 The reusable, theme-aware component library. Every component reads design
 tokens as CSS variables (`--surface`, `--border`, `--text`, `--accent`, …) so
-it adapts instantly to the active theme (see `docs/THEMING.md`). Theming is set
+it adapts instantly to the active theme (see `docs/platform/theming.md`). Theming is set
 by `ThemeProvider`; switching accent/mode/surface in the header restyles every
 component with zero re-render of the components themselves.
 

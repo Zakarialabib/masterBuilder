@@ -8,6 +8,7 @@ platform.
 
 → **Start at [README.md](./README.md)** for the project overview + quick start.
 → See [ROADMAP.md](./ROADMAP.md) for what's done / what's left / what to work on next.
+→ **Canonical architecture plan:** [MASTER-CORE.md](./MASTER-CORE.md) — the manifest-driven runtime (scan → verify → provision → ModulePage → CrudBuilder) + the reusable elements (DataTable, CrudBuilder, ModelBuilder, Automation, ModulePage). Read it before scoping a leaf.
 
 ---
 

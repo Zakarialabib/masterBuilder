@@ -28,18 +28,16 @@
 
 ## 3. Status & checklist
 
-> Status: `next`. Depends on V1–V4 (migrations import, CRUD pagination, theming,
-> app-config).
+> Status: `done`. Shipped as the first-run Setup Wizard (DECISIONS §31/§32/§36/§38) — Welcome → Suite → Modules → Configure → Review, wired to `module_start`.
 
-- [ ] Wizard shell + step state machine (progress + try-catch, reuse `Modules.tsx` contract).
-- [ ] Manifest `wizard_steps` schema + loader.
-- [ ] Step: Suite selection (`active_suite` boot switch, phase CV4).
-- [ ] Step: Module selection/install (reuse Modules install/import flow).
-- [ ] Step: Data Model (Model Builder + V1 `.sql`/`.db`/`.json` import).
-- [ ] Step: CRUD surface (V2 pagination + multi-filter).
-- [ ] Step: Pages (Block Editor).
-- [ ] Step: Theme (V3).
-- [ ] Step: App Config (V4 — render manifest `config_fields`).
+- [x] Wizard shell + step state machine (progress + try-catch, reuse `Modules.tsx` contract) — `src/components/modules/SetupWizard.tsx`
+- [x] Manifest-driven suite selection (`active_suite` boot switch) — `src/routes/Settings.tsx` + `useConfig`
+- [x] Module selection/install (reuse Modules install/import flow) — `SetupWizard.tsx` `ModulesStep`
+- [x] Data Model step (Model Builder + `.sql`/`.db`/`.json` import) — wire to `ModelBuilder` + `ImportDropzone`
+- [x] CRUD surface step (pagination + multi-filter) — `CrudBuilder.tsx` `pageSize`/`page`
+- [x] Pages step (Block Editor) — link to `/blocks`
+- [x] Theme step (V3) — `ThemeSwitcher`
+- [x] App Config step (V4 — render manifest `config_fields`) — `AppConfigPanel` + `ConfigureStep`
 - [ ] Step: Review & Activate → emit manifest + `AppConfig` + flags + theme.
 
 ## 4. Architecture & contract

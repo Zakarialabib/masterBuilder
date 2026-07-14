@@ -42,7 +42,7 @@
 
 | Element | Convention | Example | Notes |
 |---------|------------|---------|-------|
-| Manifest file | `module-manifests/<id>.json` | `crm.json` | 65 manifests today, all `snake_case`. |
+| Manifest file | `module-manifests/<id>.json` | `crm.json` | 60 manifests today, all `snake_case`. |
 | Manifest `id` | `snake_case` | `crm`, `camera`, `accounting` | **Must equal the file stem.** |
 | Human `name` | `Title Case` | `"CRM"` | Display only. |
 | ToolRegistry key (smeMaster) | `snake_case` == module id | `crm` | One id, reused as the tool id. |
@@ -89,10 +89,10 @@ owned, never a module table).
   (signage uses 267).
 - **DB CRUD verbs:** `db_<verb>_<noun>` — `db_create_table`, `db_select`,
   `db_insert`, `db_update`, `db_delete`, `db_query`, `db_describe_table`,
-  `db_import_sql`, `db_import_db`.
+  `db_import_file`.
 - **Domain actions:** `<domain>_<verb>` — e.g. `imap_fetch_messages`,
   `module_ensure_active`, `modules_list`, `module_status`,
-  `automation_list_rules`, `model_list`.
+  `automation_rule_list`, `model_list`.
 - **Frontend contract:** `src/bindings/internal.ts` is **hand-maintained** (no
   codegen). Command names there must match the `#[tauri::command]` fns exactly.
 - **Single event channel** (smeMaster): `"core-event"`; events inside are
@@ -264,7 +264,7 @@ smeMaster + Simple-Signage features, already carrying `feature_flags` /
 
 | # | Conflict | Found in | Resolution | TODO |
 |---|----------|----------|------------|------|
-| NC-1 | Module id case: `kebab-case` (doc) vs `snake_case` (code) | `docs/MODULE-SYSTEM.md` comment vs 65 manifests + both siblings | **snake_case** is canonical (code-verified everywhere) | fix the comment in `MODULE-SYSTEM.md` |
+| NC-1 | Module id case: `kebab-case` (doc) vs `snake_case` (code) | `docs/MODULE-SYSTEM.md` comment vs 60 manifests + both siblings | **snake_case** is canonical (code-verified everywhere) | fix the comment in `MODULE-SYSTEM.md` |
 | NC-2 | `LicenseTier` defined twice with different variants | signage `config/feature_flags.rs` (Basic/Pro/Ent) vs `licensing_tier.rs` (Basic/Pro/Ent/Trial/Expired) | Pick **one** def: `free\|professional\|enterprise` (+ optional `trial`/`expired` as billing states, not tiers) | consolidate to a single `LicenseTier` |
 | NC-3 | Canonical event registry `TauriEventMap` referenced but file missing | signage `src/types/tauri-events.ts` (referenced by docs/CI) | Create `src/lib/events.ts` (`MasterEventMap`) as the single registry; update references | add `src/lib/events.ts` |
 | NC-4 | Feature flag case: `snake_case` (signage) vs `kebab-case` (smeMaster config) | both siblings | Manifest `feature_flags` = `snake_case` (`enable_crm`) | n/a (Master standard set in §11) |
