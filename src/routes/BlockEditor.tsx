@@ -14,9 +14,11 @@ import {
   arrayMove,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { Type, Image, Square, Heading, GripVertical, Trash2, LayoutTemplate, Download, Upload } from "lucide-react";
+import { Type, Image, Square, Heading, GripVertical, Trash2, LayoutTemplate, Download, Upload, Sparkles } from "lucide-react";
 import { useRef } from "react";
 import { downloadBundle, importBundle, type AssetBundle } from "@/lib/assets";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Card } from "@/components/ui/Card";
 
 type BlockType = "heading" | "text" | "image" | "button";
 
@@ -133,89 +135,112 @@ export function BlockEditor() {
   const onImportClick = () => fileRef.current?.click();
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">Block Editor</h1>
-      <p className="text-sm text-neutral-400">
-        Drag-and-drop page builder. Blocks serialize to JSON — the same model
-        Simple-Signage / smeMaster pages will use (see docs/DEVELOPER-GUIDE §Block-Editor).
-      </p>
-
-      <div className="flex items-center gap-2">
-        <button
-          onClick={onExport}
-          className="flex items-center gap-1 rounded-md border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm hover:border-neutral-500"
-        >
-          <Download size={16} /> Export
-        </button>
-        <button
-          onClick={onImportClick}
-          className="flex items-center gap-1 rounded-md border border-neutral-700 bg-neutral-800 px-3 py-2 text-sm hover:border-neutral-500"
-        >
-          <Upload size={16} /> Import
-        </button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/json"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) onImportFile(f);
-            e.target.value = "";
-          }}
-        />
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Block Editor"
+        description="Drag-and-drop page builder. Blocks serialize to JSON — the same model Simple-Signage / smeMaster pages will use (see docs/DEVELOPER-GUIDE §Block-Editor)."
+        icon={<LayoutTemplate className="h-4 w-4" />}
+        meta={
+          <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+            <span className="font-medium text-[var(--text)]">{blocks.length}</span> blocks
+          </span>
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              onClick={onImportClick}
+              className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm hover:bg-[var(--ring)]"
+            >
+              <Upload size={14} /> Import
+            </button>
+            <button
+              onClick={onExport}
+              className="flex items-center gap-1 rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+            >
+              <Download size={14} /> Export
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) onImportFile(f);
+                e.target.value = "";
+              }}
+            />
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
         {/* palette */}
         <div className="space-y-3">
-          <div>
-            <div className="mb-2 text-sm font-medium text-neutral-300">Blocks</div>
+          <Card padding="md">
+            <div className="mb-2 text-sm font-semibold text-[var(--text)]">Blocks</div>
             <div className="space-y-2">
               {palette.map((p) => (
                 <button
                   key={p.type}
                   onClick={() => addBlock(p.type)}
-                  className="flex w-full items-center gap-2 rounded-md border border-neutral-800 bg-neutral-900/40 px-3 py-2 text-sm hover:border-neutral-600"
+                  className="flex w-full items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] hover:border-[var(--ring)]"
                 >
-                  <p.icon size={16} /> {p.label}
+                  <p.icon size={16} className="text-[var(--accent)]" /> {p.label}
                 </button>
               ))}
             </div>
-          </div>
-          <div>
-            <div className="mb-2 flex items-center gap-2 text-sm font-medium text-neutral-300">
-              <LayoutTemplate size={16} /> Templates
+          </Card>
+          <Card padding="md">
+            <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+              <LayoutTemplate size={16} className="text-[var(--accent)]" /> Templates
             </div>
             <div className="space-y-2">
               {templates.map((t) => (
                 <button
                   key={t.name}
                   onClick={() => loadTemplate(t)}
-                  className="w-full rounded-md border border-neutral-800 bg-neutral-900/40 px-3 py-2 text-left text-sm hover:border-neutral-600"
+                  className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-left text-sm text-[var(--text)] hover:border-[var(--ring)]"
                 >
                   {t.name}
                 </button>
               ))}
             </div>
-          </div>
+          </Card>
         </div>
 
         {/* canvas */}
-        <div className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-4 lg:col-span-3">
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
-            <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
-              <div className="space-y-3">
-                {blocks.length === 0 && (
-                  <p className="text-neutral-600">Drag blocks or pick a template.</p>
-                )}
-                {blocks.map((b) => (
-                  <SortableBlock key={b.id} block={b} onProp={updateProp} onRemove={remove} />
+        <Card padding="md" className="lg:col-span-3">
+          {blocks.length === 0 ? (
+            <div className="flex min-h-[300px] flex-col items-center justify-center gap-3 py-12 text-center text-[var(--text-muted)]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                <Sparkles className="h-6 w-6" />
+              </div>
+              <p className="text-sm">Drag blocks or pick a template to start building.</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                {templates.map((t) => (
+                  <button
+                    key={t.name}
+                    onClick={() => loadTemplate(t)}
+                    className="rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-1.5 text-sm hover:border-[var(--ring)]"
+                  >
+                    Load "{t.name}"
+                  </button>
                 ))}
               </div>
-            </SortableContext>
-          </DndContext>
-        </div>
+            </div>
+          ) : (
+            <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+              <SortableContext items={blocks.map((b) => b.id)} strategy={verticalListSortingStrategy}>
+                <div className="space-y-3">
+                  {blocks.map((b) => (
+                    <SortableBlock key={b.id} block={b} onProp={updateProp} onRemove={remove} />
+                  ))}
+                </div>
+              </SortableContext>
+            </DndContext>
+          )}
+        </Card>
       </div>
     </div>
   );

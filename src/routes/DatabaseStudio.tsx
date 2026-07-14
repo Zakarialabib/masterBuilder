@@ -1,13 +1,16 @@
 import { useState } from "react";
-import { Database, Plus, Trash2, Table2, RefreshCw, KeyRound } from "lucide-react";
+import { Database, Plus, Trash2, Table2, RefreshCw, KeyRound, Sparkles } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { ipc } from "@/bindings/internal";
 import type { ColumnDef } from "@/bindings/internal";
 import { useTables, useTable, useCreateTable, useDropTable, useInsertRow } from "@/hooks/useDatabase";
 import { ModelTable } from "@/components/data/ModelTable";
 import { DataList } from "@/components/ui/DataList";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
-import { notify } from "@/stores/notifications";
+import { notify, useNotify } from "@/stores/notifications";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Card } from "@/components/ui/Card";
 
 const TYPES = ["TEXT", "INTEGER", "REAL", "BOOLEAN", "BLOB"] as const;
 
@@ -21,6 +24,7 @@ export function DatabaseStudio() {
     { name: "title", type: "TEXT", nullable: false, primary_key: false, unique: false },
   ]);
   const [newRow, setNewRow] = useState<Record<string, string>>({});
+  const navigate = useNavigate();
 
   const info = useTable(selected);
 
@@ -76,185 +80,211 @@ export function DatabaseStudio() {
   };
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
-      {/* Sidebar: tables */}
-      <div className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-3">
-        <div className="mb-2 flex items-center justify-between">
-          <span className="text-sm font-semibold">Tables</span>
+    <div className="space-y-5">
+      <PageHeader
+        title="Database Studio"
+        description="Create, browse and evolve tables dynamically. All CRUD operations run through a unified IPC surface."
+        icon={<Database className="h-4 w-4" />}
+        meta={
+          <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+            <span className="font-medium text-[var(--text)]">{tables.data?.length ?? 0}</span> tables
+          </span>
+        }
+        actions={
           <button
             onClick={() => setCreating((v) => !v)}
-            className="rounded bg-violet-600 px-2 py-1 text-xs hover:bg-violet-500"
+            className="flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
           >
-            <Plus className="inline h-3.5 w-3.5" /> New
+            <Plus className="h-4 w-4" /> {creating ? "Close" : "New table"}
           </button>
-        </div>
+        }
+      />
 
-        {creating && (
-          <div className="mb-3 space-y-2 rounded border border-violet-500/40 bg-violet-500/5 p-2">
-            <input
-              value={tblName}
-              onChange={(e) => setTblName(e.target.value)}
-              placeholder="table_name"
-              className="w-full rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-sm"
-            />
-            {cols.map((c, i) => (
-              <div key={i} className="flex gap-1">
-                <input
-                  value={c.name}
-                  onChange={(e) =>
-                    setCols((cs) => cs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))
-                  }
-                  placeholder="col"
-                  className="w-24 rounded border border-neutral-700 bg-neutral-950 px-1 py-0.5 text-xs"
-                />
-                <select
-                  value={c.type}
-                  onChange={(e) =>
-                    setCols((cs) =>
-                      cs.map((x, j) => (j === i ? { ...x, type: e.target.value } : x))
-                    )
-                  }
-                  className="rounded border border-neutral-700 bg-neutral-950 px-1 py-0.5 text-xs"
-                >
-                  {TYPES.map((t) => (
-                    <option key={t}>{t}</option>
-                  ))}
-                </select>
-                <label className="flex items-center gap-1 text-[10px]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[280px_1fr]">
+        {/* Sidebar: tables */}
+        <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <span className="text-sm font-semibold text-[var(--text)]">Tables</span>
+            {tables.isFetching && <RefreshCw className="h-3 w-3 animate-spin text-[var(--text-muted)]" />}
+          </div>
+
+          {creating && (
+            <div className="mb-3 space-y-2 rounded border border-violet-500/40 bg-violet-500/5 p-2">
+              <input
+                value={tblName}
+                onChange={(e) => setTblName(e.target.value)}
+                placeholder="table_name"
+                className="w-full rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-sm"
+              />
+              {cols.map((c, i) => (
+                <div key={i} className="flex gap-1">
                   <input
-                    type="checkbox"
-                    checked={c.primary_key}
+                    value={c.name}
+                    onChange={(e) =>
+                      setCols((cs) => cs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))
+                    }
+                    placeholder="col"
+                    className="w-24 rounded border border-[var(--border)] bg-[var(--bg)] px-1 py-0.5 text-xs"
+                  />
+                  <select
+                    value={c.type}
                     onChange={(e) =>
                       setCols((cs) =>
-                        cs.map((x, j) => (j === i ? { ...x, primary_key: e.target.checked } : x))
+                        cs.map((x, j) => (j === i ? { ...x, type: e.target.value } : x))
                       )
                     }
-                  />
-                  PK
-                </label>
+                    className="rounded border border-[var(--border)] bg-[var(--bg)] px-1 py-0.5 text-xs"
+                  >
+                    {TYPES.map((t) => (
+                      <option key={t}>{t}</option>
+                    ))}
+                  </select>
+                  <label className="flex items-center gap-1 text-[10px]">
+                    <input
+                      type="checkbox"
+                      checked={c.primary_key}
+                      onChange={(e) =>
+                        setCols((cs) =>
+                          cs.map((x, j) => (j === i ? { ...x, primary_key: e.target.checked } : x))
+                        )
+                      }
+                    />
+                    PK
+                  </label>
+                  <button
+                    onClick={() => setCols((cs) => cs.filter((_, j) => j !== i))}
+                    className="text-rose-400"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+              <button onClick={addCol} className="text-xs text-violet-300">
+                + add column
+              </button>
+              <button
+                onClick={submitCreate}
+                className="w-full rounded bg-violet-600 py-1 text-xs font-medium hover:bg-violet-500"
+              >
+                Create table
+              </button>
+            </div>
+          )}
+
+          <DataList
+            items={tables.data ?? []}
+            keyOf={(t) => t}
+            selectedId={selected ?? undefined}
+            onSelect={(t) => setSelected(t)}
+            emptyMessage="No tables yet."
+            renderItem={(t) => (
+              <div className="flex w-full items-center justify-between gap-2">
+                <span className="flex items-center gap-2 truncate">
+                  <Table2 className="h-3.5 w-3.5 opacity-60" />
+                  {t}
+                </span>
                 <button
-                  onClick={() => setCols((cs) => cs.filter((_, j) => j !== i))}
-                  className="text-rose-400"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPendingDrop(t);
+                  }}
+                  className="opacity-0 group-hover:opacity-100 text-rose-400"
+                  title="drop table"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
-            ))}
-            <button onClick={addCol} className="text-xs text-violet-300">
-              + add column
-            </button>
-            <button
-              onClick={submitCreate}
-              className="w-full rounded bg-violet-600 py-1 text-xs font-medium hover:bg-violet-500"
-            >
-              Create table
-            </button>
-          </div>
-        )}
+            )}
+            className="max-h-72 overflow-y-auto"
+          />
+          {tables.isLoading && <div className="px-2 py-1 text-xs opacity-50">loading…</div>}
 
-        <DataList
-          items={tables.data ?? []}
-          keyOf={(t) => t}
-          selectedId={selected ?? undefined}
-          onSelect={(t) => setSelected(t)}
-          emptyMessage="No tables yet."
-          renderItem={(t) => (
-            <div className="flex w-full items-center justify-between gap-2">
-              <span className="flex items-center gap-2 truncate">
-                <Table2 className="h-3.5 w-3.5 opacity-60" />
-                {t}
-              </span>
+          <ConfirmDialog
+            open={pendingDrop !== null}
+            title="Drop table?"
+            message={`Permanently drop table "${pendingDrop}" and all its rows?`}
+            confirmLabel="Drop"
+            onConfirm={() => {
+              if (pendingDrop !== null) {
+                dropTable.mutateAsync(pendingDrop).catch(() => {});
+                if (selected === pendingDrop) setSelected(null);
+              }
+              setPendingDrop(null);
+            }}
+            onCancel={() => setPendingDrop(null)}
+          />
+        </div>
+
+        {/* Main: CRUD grid */}
+        <Card padding="md">
+          {!selected ? (
+            <div className="flex h-full min-h-[300px] flex-col items-center justify-center gap-3 py-12 text-center text-[var(--text-muted)]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                <Sparkles className="h-6 w-6" />
+              </div>
+              <p className="text-sm">Select a table, or create one to get started.</p>
+              <div className="flex flex-wrap justify-center gap-2">
+                <button
+                  onClick={() => setCreating(true)}
+                  className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+                >
+                  <Plus className="mr-1 inline h-4 w-4" /> New table
+                </button>
+                <button
+                  onClick={() => navigate("/crud")}
+                  className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm hover:bg-[var(--ring)]"
+                >
+                  Open Crud Builder
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-[var(--text)]">{selected}</h2>
+                <span className="text-xs text-[var(--text-muted)]">
+                  {info.data?.row_count ?? 0} rows · {info.data?.columns.length ?? 0} cols
+                </span>
+              </div>
+
+              {/* Insert row */}
+              {info.data && (
+                <div className="flex flex-wrap items-end gap-2 rounded border border-[var(--border)] bg-[var(--bg)] p-2">
+                  {info.data.columns
+                    .filter((c) => !c.pk)
+                    .map((c) => (
+                      <input
+                        key={c.name}
+                        value={newRow[c.name] ?? ""}
+                        onChange={(e) => setNewRow((r) => ({ ...r, [c.name]: e.target.value }))}
+                        placeholder={c.name}
+                        className="w-28 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs"
+                      />
+                    ))}
+                  <button
+                    onClick={submitInsert}
+                    className="rounded bg-emerald-600 px-3 py-1 text-xs hover:bg-emerald-500"
+                  >
+                    <Plus className="inline h-3.5 w-3.5" /> Insert
+                  </button>
+                </div>
+              )}
+
+              {/* Rows table — reusable editable DataTable bound to this table */}
+              <ModelTable table={selected} />
+
+              {/* Schema evolution (phase H) */}
+              <SchemaTools table={selected} onChanged={() => info.refetch()} />
+
               <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setPendingDrop(t);
-                }}
-                className="opacity-0 group-hover:opacity-100 text-rose-400"
-                title="drop table"
+                onClick={() => info.refetch()}
+                className="text-xs text-[var(--text-muted)] hover:text-[var(--text)]"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <RefreshCw className="inline h-3.5 w-3.5" /> Refresh
               </button>
             </div>
           )}
-          className="max-h-72 overflow-y-auto"
-        />
-        {tables.isLoading && <div className="px-2 py-1 text-xs opacity-50">loading…</div>}
-
-        <ConfirmDialog
-          open={pendingDrop !== null}
-          title="Drop table?"
-          message={`Permanently drop table "${pendingDrop}" and all its rows?`}
-          confirmLabel="Drop"
-          onConfirm={() => {
-            if (pendingDrop !== null) {
-              dropTable.mutateAsync(pendingDrop).catch(() => {});
-              if (selected === pendingDrop) setSelected(null);
-            }
-            setPendingDrop(null);
-          }}
-          onCancel={() => setPendingDrop(null)}
-        />
-      </div>
-
-      {/* Main: CRUD grid */}
-      <div className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-3">
-        {!selected ? (
-          <div className="flex h-full flex-col items-center justify-center gap-2 py-16 text-center text-neutral-400">
-            <Database className="h-10 w-10 opacity-40" />
-            <p className="text-sm">Select a table, or create one on the left.</p>
-            <button
-              onClick={() => setCreating(true)}
-              className="rounded bg-violet-600 px-3 py-1.5 text-sm hover:bg-violet-500"
-            >
-              <Plus className="inline h-4 w-4" /> New table
-            </button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold">{selected}</h2>
-              <span className="text-xs opacity-60">
-                {info.data?.row_count ?? 0} rows · {info.data?.columns.length ?? 0} cols
-              </span>
-            </div>
-
-            {/* Insert row */}
-            {info.data && (
-              <div className="flex flex-wrap items-end gap-2 rounded border border-neutral-800 bg-neutral-950/50 p-2">
-                {info.data.columns
-                  .filter((c) => !c.pk)
-                  .map((c) => (
-                    <input
-                      key={c.name}
-                      value={newRow[c.name] ?? ""}
-                      onChange={(e) => setNewRow((r) => ({ ...r, [c.name]: e.target.value }))}
-                      placeholder={c.name}
-                      className="w-28 rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-xs"
-                    />
-                  ))}
-                <button
-                  onClick={submitInsert}
-                  className="rounded bg-emerald-600 px-3 py-1 text-xs hover:bg-emerald-500"
-                >
-                  <Plus className="inline h-3.5 w-3.5" /> Insert
-                </button>
-              </div>
-            )}
-
-            {/* Rows table — reusable editable DataTable bound to this table */}
-            <ModelTable table={selected} />
-
-            {/* Schema evolution (phase H) */}
-            <SchemaTools table={selected} onChanged={() => info.refetch()} />
-
-            <button
-              onClick={() => info.refetch()}
-              className="text-xs text-neutral-400 hover:text-neutral-200"
-            >
-              <RefreshCw className="inline h-3.5 w-3.5" /> Refresh
-            </button>
-          </div>
-        )}
+        </Card>
       </div>
     </div>
   );
@@ -283,19 +313,19 @@ function SchemaTools({ table, onChanged }: { table: string; onChanged: () => voi
   };
 
   return (
-    <div className="space-y-2 rounded border border-neutral-800 bg-neutral-950/40 p-2 text-xs">
-      <div className="font-medium text-neutral-300">Schema tools</div>
+    <div className="space-y-2 rounded border border-[var(--border)] bg-[var(--bg)] p-2 text-xs">
+      <div className="font-medium text-[var(--text-muted)]">Schema tools</div>
       <div className="flex flex-wrap items-end gap-2">
         <input
           value={col}
           onChange={(e) => setCol(e.target.value)}
           placeholder="new_column"
-          className="w-32 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+          className="w-32 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1"
         />
         <select
           value={colType}
           onChange={(e) => setColType(e.target.value)}
-          className="rounded border border-neutral-700 bg-neutral-900 px-1 py-1"
+          className="rounded border border-[var(--border)] bg-[var(--surface)] px-1 py-1"
         >
           {["TEXT", "INTEGER", "REAL", "BOOLEAN", "BLOB"].map((t) => (
             <option key={t}>{t}</option>
@@ -313,7 +343,7 @@ function SchemaTools({ table, onChanged }: { table: string; onChanged: () => voi
           value={idxCols}
           onChange={(e) => setIdxCols(e.target.value)}
           placeholder="col1,col2"
-          className="w-40 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+          className="w-40 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1"
         />
         <button
           onClick={() =>
@@ -331,13 +361,13 @@ function SchemaTools({ table, onChanged }: { table: string; onChanged: () => voi
           value={refTable}
           onChange={(e) => setRefTable(e.target.value)}
           placeholder="ref_table"
-          className="w-28 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+          className="w-28 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1"
         />
         <input
           value={refCol}
           onChange={(e) => setRefCol(e.target.value)}
           placeholder="ref_col"
-          className="w-28 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+          className="w-28 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1"
         />
         <button
           onClick={() => run("Add foreign key", () => ipc.dbAddForeignKey(table, col.trim(), refTable.trim(), refCol.trim()))}
@@ -351,5 +381,5 @@ function SchemaTools({ table, onChanged }: { table: string; onChanged: () => voi
 }
 
 function useNotifyDismiss(id: string) {
-  import("@/stores/notifications").then((m) => setTimeout(() => m.useNotify.getState().dismiss(id), 600));
+  setTimeout(() => useNotify.getState().dismiss(id), 600);
 }

@@ -1,5 +1,6 @@
-import { Plus, Trash2, Table2, PlayCircle, Save } from "lucide-react";
+import { Plus, Trash2, Table2, PlayCircle, Save, Layers, Sparkles } from "lucide-react";
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import type { FieldType, ModelDef, ModelField } from "@/bindings/internal";
 import {
   useModels,
@@ -7,6 +8,8 @@ import {
   useEnsureModelTable,
   useDeleteModel,
 } from "@/hooks/useModels";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Card } from "@/components/ui/Card";
 
 const FIELD_TYPES: FieldType[] = [
   "text",
@@ -22,6 +25,7 @@ export function ModelBuilder() {
   const save = useSaveModel();
   const ensure = useEnsureModelTable();
   const del = useDeleteModel();
+  const navigate = useNavigate();
 
   const [id, setId] = useState("");
   const [label, setLabel] = useState("");
@@ -55,67 +59,76 @@ export function ModelBuilder() {
   };
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Model Builder</h1>
-        <p className="text-sm text-neutral-400">
-          Define a Model once — it generates the DB table, the auto CRUD form, the
-          query/insert API, and a permission hook. The Frappe-Doctype / Strapi
-          content-type leap: one definition, four surfaces.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Model Builder"
+        description="Define a Model once — it generates the DB table, the auto CRUD form, the query/insert API, and a permission hook. The Frappe-Doctype / Strapi content-type leap: one definition, four surfaces."
+        icon={<Layers className="h-4 w-4" />}
+        meta={
+          <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+            <span className="font-medium text-[var(--text)]">{models.data?.length ?? 0}</span> saved
+          </span>
+        }
+      />
 
-      <section className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-4 space-y-4">
-        <div className="grid grid-cols-2 gap-3">
+      <Card padding="md">
+        <div className="mb-3 flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+          <Sparkles className="h-4 w-4 text-[var(--accent)]" />
+          New model
+        </div>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           <input
             placeholder="model id (e.g. contact)"
             value={id}
             onChange={(e) => setId(e.target.value)}
-            className="rounded border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm"
+            className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
           />
           <input
             placeholder="label (e.g. Contact)"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
-            className="rounded border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm"
+            className="rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
           />
         </div>
         <input
           placeholder="suite (business | signage | infrastructure | cross)"
           value={suite}
           onChange={(e) => setSuite(e.target.value)}
-          className="w-full rounded border border-neutral-700 bg-neutral-950 px-3 py-2 text-sm"
+          className="mt-3 w-full rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"
         />
 
-        <div className="space-y-2">
+        <div className="mt-4 space-y-2">
           <div className="flex items-center justify-between">
-            <h2 className="font-medium">Fields</h2>
+            <h2 className="text-sm font-semibold text-[var(--text)]">Fields</h2>
             <button
               onClick={addField}
-              className="flex items-center gap-1 rounded bg-violet-600 px-2 py-1 text-xs hover:bg-violet-500"
+              className="flex items-center gap-1 rounded bg-[var(--accent)] px-2 py-1 text-xs font-medium text-white hover:opacity-90"
             >
               <Plus className="h-3.5 w-3.5" /> Add field
             </button>
           </div>
 
           {fields.map((f, i) => (
-            <div key={i} className="flex flex-wrap items-center gap-2 rounded bg-neutral-950/60 p-2">
+            <div
+              key={i}
+              className="flex flex-wrap items-center gap-2 rounded bg-[var(--bg)] p-2"
+            >
               <input
                 value={f.name}
                 onChange={(e) => updateField(i, { name: e.target.value })}
                 placeholder="name"
-                className="w-32 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs"
+                className="w-32 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs"
               />
               <input
                 value={f.label}
                 onChange={(e) => updateField(i, { label: e.target.value })}
                 placeholder="label"
-                className="w-32 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs"
+                className="w-32 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs"
               />
               <select
                 value={f.type}
                 onChange={(e) => updateField(i, { type: e.target.value as FieldType })}
-                className="rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs"
+                className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs"
               >
                 {FIELD_TYPES.map((t) => (
                   <option key={t} value={t}>
@@ -128,10 +141,10 @@ export function ModelBuilder() {
                   value={f.references ?? ""}
                   onChange={(e) => updateField(i, { references: e.target.value || null })}
                   placeholder="references (model id)"
-                  className="w-40 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs"
+                  className="w-40 rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs"
                 />
               )}
-              <label className="flex items-center gap-1 text-xs text-neutral-400">
+              <label className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
                 <input
                   type="checkbox"
                   checked={!f.nullable}
@@ -141,7 +154,8 @@ export function ModelBuilder() {
               </label>
               <button
                 onClick={() => removeField(i)}
-                className="ml-auto text-neutral-500 hover:text-red-400"
+                className="ml-auto text-[var(--text-muted)] hover:text-red-400"
+                aria-label="remove field"
               >
                 <Trash2 className="h-4 w-4" />
               </button>
@@ -149,7 +163,7 @@ export function ModelBuilder() {
           ))}
         </div>
 
-        <div className="flex gap-2">
+        <div className="mt-4 flex flex-wrap gap-2">
           <button
             onClick={onSave}
             disabled={save.isPending}
@@ -165,25 +179,38 @@ export function ModelBuilder() {
             <PlayCircle className="h-4 w-4" /> Build table
           </button>
         </div>
-      </section>
+      </Card>
 
-      <section className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-4">
-        <h2 className="mb-2 font-medium">Saved models</h2>
+      <Card padding="md">
+        <h2 className="mb-3 text-sm font-semibold text-[var(--text)]">Saved models</h2>
         {models.isLoading ? (
-          <p className="text-sm text-neutral-500">Loading…</p>
+          <p className="text-sm text-[var(--text-muted)]">Loading…</p>
         ) : (models.data?.length ?? 0) === 0 ? (
-          <p className="text-sm text-neutral-500">No models yet — define one above.</p>
+          <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-[var(--border)] bg-[var(--bg)] p-8 text-center">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)]">
+              <Layers className="h-5 w-5" />
+            </div>
+            <p className="text-sm text-[var(--text-muted)]">
+              No models yet — define one above, or open the Crud Builder to explore existing tables.
+            </p>
+            <button
+              onClick={() => navigate("/crud")}
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-xs hover:bg-[var(--ring)]"
+            >
+              Open Crud Builder
+            </button>
+          </div>
         ) : (
           <ul className="space-y-2">
             {models.data!.map((m: ModelDef) => (
               <li
                 key={m.id}
-                className="flex items-center gap-3 rounded bg-neutral-950/60 p-2"
+                className="flex items-center gap-3 rounded bg-[var(--bg)] p-2"
               >
                 <Table2 className="h-4 w-4 text-violet-400" />
                 <div className="flex-1">
-                  <div className="text-sm font-medium">{m.label}</div>
-                  <div className="text-xs text-neutral-500">
+                  <div className="text-sm font-medium text-[var(--text)]">{m.label}</div>
+                  <div className="text-xs text-[var(--text-muted)]">
                     {m.id} · {m.fields.length} fields · {m.suite}
                   </div>
                 </div>
@@ -195,7 +222,8 @@ export function ModelBuilder() {
                 </button>
                 <button
                   onClick={() => del.mutate(m.id)}
-                  className="text-neutral-500 hover:text-red-400"
+                  className="text-[var(--text-muted)] hover:text-red-400"
+                  aria-label="delete model"
                 >
                   <Trash2 className="h-4 w-4" />
                 </button>
@@ -203,7 +231,7 @@ export function ModelBuilder() {
             ))}
           </ul>
         )}
-      </section>
+      </Card>
     </div>
   );
 }

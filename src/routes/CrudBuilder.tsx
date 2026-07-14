@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
-import { Plus, Pencil, Trash2, Table2, Save, X, Filter, ArrowUpDown } from "lucide-react";
+import { Plus, Pencil, Trash2, Table2, Save, X, Filter, ArrowUpDown, Table2 as TableIcon, Sparkles } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import {
   useTables,
   useTable,
@@ -8,6 +9,8 @@ import {
   useUpdateRow,
   useDeleteRow,
 } from "@/hooks/useDatabase";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Card } from "@/components/ui/Card";
 /** Coerce a raw form string into the column's declared JSON type. */
 function coerce(raw: string, type: string): unknown {
   if (type === "INTEGER" || type === "REAL") return raw === "" ? (type === "REAL" ? 0 : 0) : Number(raw);
@@ -108,6 +111,7 @@ export function CrudBuilder() {
   const [filterVal, setFilterVal] = useState("");
   const [orderBy, setOrderBy] = useState("");
   const [desc, setDesc] = useState(false);
+  const navigate = useNavigate();
 
   const info = useTable(selected);
   const filters = filterCol && filterVal
@@ -122,34 +126,62 @@ export function CrudBuilder() {
   );
 
   return (
-    <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_1fr]">
-      <div className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-3">
-        <div className="mb-2 text-sm font-semibold">Tables</div>
-        <div className="space-y-1">
-          {tables.data?.map((t) => (
-            <button
-              key={t}
-              onClick={() => {
-                setSelected(t);
-                setEditing(null);
-                setAdding(false);
-              }}
-              className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm ${
-                selected === t ? "bg-violet-600/30" : "hover:bg-neutral-800"
-              }`}
-            >
-              <Table2 className="h-3.5 w-3.5 opacity-60" /> {t}
-            </button>
-          ))}
-        </div>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Crud Builder"
+        description="Generate a full CRUD UI from any table — filters, ordering, inline edit, all wired through a single typed surface."
+        icon={<TableIcon className="h-4 w-4" />}
+        meta={
+          <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+            <span className="font-medium text-[var(--text)]">{tables.data?.length ?? 0}</span> tables
+          </span>
+        }
+      />
 
-      <div className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-3">
-        {!selected ? (
-          <p className="py-16 text-center text-sm text-neutral-400">
-            Pick a table to generate its CRUD UI automatically.
-          </p>
-        ) : (
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[240px_1fr]">
+        <Card padding="md">
+          <div className="mb-2 text-sm font-semibold text-[var(--text)]">Tables</div>
+          <div className="space-y-1">
+            {tables.data?.map((t) => (
+              <button
+                key={t}
+                onClick={() => {
+                  setSelected(t);
+                  setEditing(null);
+                  setAdding(false);
+                }}
+                className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm transition-colors ${
+                  selected === t
+                    ? "bg-[var(--accent-soft)] text-[var(--text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                }`}
+              >
+                <Table2 className="h-3.5 w-3.5 opacity-60" /> {t}
+              </button>
+            ))}
+            {(tables.data?.length ?? 0) === 0 && (
+              <p className="px-2 py-3 text-xs text-[var(--text-muted)]">
+                No tables yet — create one in the Database Studio.
+              </p>
+            )}
+          </div>
+        </Card>
+
+        <Card padding="md">
+          {!selected ? (
+            <div className="flex min-h-[300px] flex-col items-center justify-center gap-3 py-12 text-center text-[var(--text-muted)]">
+              <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+                <Sparkles className="h-6 w-6" />
+              </div>
+              <p className="text-sm">Pick a table to generate its CRUD UI automatically.</p>
+              <button
+                onClick={() => navigate("/database")}
+                className="rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+              >
+                Open Database Studio
+              </button>
+            </div>
+          ) : (
           <div className="space-y-3">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">{selected}</h2>
@@ -269,7 +301,8 @@ export function CrudBuilder() {
               </table>
             </div>
           </div>
-        )}
+          )}
+        </Card>
       </div>
     </div>
   );

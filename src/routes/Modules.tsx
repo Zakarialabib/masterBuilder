@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FilePlus2, CheckCircle2, Wand2 } from "lucide-react";
+import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import { useModules, useEntitlement } from "@/hooks";
 import { notify, useNotify } from "@/stores/notifications";
@@ -9,6 +9,7 @@ import { Paywall } from "@/components/Paywall";
 import { ModuleCard } from "@/components/modules/ModuleCard";
 import { SetupWizard } from "@/components/modules/SetupWizard";
 import { StaggerGroup, StaggerItem } from "@/components/ui/PageTransition";
+import { PageHeader } from "@/components/ui/PageHeader";
 
 /// Module id → required tier, mirroring the Rust `FEATURE_TIERS` map.
 const MODULE_TIER: Record<string, "pro" | "enterprise"> = {
@@ -29,6 +30,7 @@ export function Modules() {
   const [wizardOpen, setWizardOpen] = useState(false);
   const [imported, setImported] = useState<string[]>([]);
   const [paywall, setPaywall] = useState<{ feature: string; tier: "pro" | "enterprise" } | null>(null);
+  const [query, setQuery] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
   const runInstallFlow = async (title: string, steps: string[]): Promise<void> => {
@@ -96,41 +98,69 @@ export function Modules() {
     }
   };
 
+  const filtered = (modules ?? []).filter(
+    (m) =>
+      !query ||
+      m.name.toLowerCase().includes(query.toLowerCase()) ||
+      m.id.toLowerCase().includes(query.toLowerCase()),
+  );
+
+  const activeCount = (modules ?? []).filter((m) => m.status === "active").length;
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-semibold text-neutral-50">Modules</h1>
-          <p className="text-sm text-neutral-500">
-            Discover, activate and trust the building blocks of your workspace.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            onClick={() => setWizardOpen(true)}
-            className="flex items-center gap-1 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 px-3 py-1.5 text-sm font-medium text-white shadow-lg shadow-violet-900/30 transition hover:from-violet-500 hover:to-indigo-500"
-          >
-            <Wand2 className="h-4 w-4" /> Setup wizard
-          </button>
-          <button
-            onClick={() => fileRef.current?.click()}
-            className="flex items-center gap-1 rounded-lg bg-neutral-800 px-3 py-1.5 text-sm text-neutral-200 transition hover:bg-neutral-700"
-          >
-            <Upload className="h-4 w-4" /> Import
-          </button>
+      <PageHeader
+        title="Modules"
+        description="Discover, activate and trust the building blocks of your workspace. The catalog is sourced from module-manifests/."
+        icon={<Boxes className="h-4 w-4" />}
+        meta={
+          <>
+            <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+              <span className="font-medium text-[var(--text)]">{activeCount}</span> active
+            </span>
+            <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+              <span className="font-medium text-[var(--text)]">{modules?.length ?? 0}</span> discovered
+            </span>
+          </>
+        }
+        actions={
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setWizardOpen(true)}
+              className="flex items-center gap-1 rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
+            >
+              <Wand2 className="h-4 w-4" /> Setup wizard
+            </button>
+            <button
+              onClick={() => fileRef.current?.click()}
+              className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm hover:bg-[var(--ring)]"
+            >
+              <Upload className="h-4 w-4" /> Import
+            </button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="application/json"
+              className="hidden"
+              onChange={(e) => {
+                const f = e.target.files?.[0];
+                if (f) importFile(f);
+                e.target.value = "";
+              }}
+            />
+          </div>
+        }
+      >
+        <div className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
+          <Search className="h-4 w-4 text-[var(--text-muted)]" />
           <input
-            ref={fileRef}
-            type="file"
-            accept="application/json"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) importFile(f);
-              e.target.value = "";
-            }}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter by name or id…"
+            className="w-full bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
           />
         </div>
-      </div>
+      </PageHeader>
 
       {imported.length > 0 && (
         <motion.div
@@ -151,23 +181,53 @@ export function Modules() {
 
       {isLoading && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <div key={i} className="h-40 animate-pulse rounded-2xl border border-white/10 bg-white/[0.03]" />
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div
+              key={i}
+              className="h-40 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+            />
           ))}
         </div>
       )}
 
-      {!isLoading && (!modules || modules.length === 0) && (
-        <div className="rounded-2xl border border-dashed border-white/10 bg-white/[0.02] p-10 text-center">
-          <p className="text-neutral-400">
-            No module manifests scanned. Drop JSON files into{" "}
-            <code className="rounded bg-neutral-800 px-1">module-manifests/</code> and rescan.
+      {!isLoading && (modules?.length ?? 0) === 0 && (
+        <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+            <Boxes className="h-6 w-6" />
+          </div>
+          <h3 className="text-lg font-semibold text-[var(--text)]">No modules discovered</h3>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-[var(--text-muted)]">
+            Drop JSON files into <code className="rounded bg-[var(--surface-2)] px-1.5 py-0.5">module-manifests/</code>{" "}
+            and click <em>Rescan</em> to populate the catalog. The core modules
+            (db, auth, automation) are always available.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <button
+              onClick={() => refetch()}
+              className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-white hover:opacity-90"
+            >
+              Rescan manifests
+            </button>
+            <button
+              onClick={() => setWizardOpen(true)}
+              className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-4 py-1.5 text-sm hover:bg-[var(--ring)]"
+            >
+              <Wand2 className="mr-1 inline h-4 w-4" /> Run setup wizard
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isLoading && (modules?.length ?? 0) > 0 && filtered.length === 0 && (
+        <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+          <p className="text-sm text-[var(--text-muted)]">
+            No modules match <span className="font-medium text-[var(--text)]">"{query}"</span>.
           </p>
           <button
-            onClick={() => refetch()}
-            className="mt-3 rounded-lg bg-violet-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-violet-500"
+            onClick={() => setQuery("")}
+            className="mt-3 text-xs text-[var(--accent)] hover:underline"
           >
-            Rescan
+            Clear filter
           </button>
         </div>
       )}
@@ -175,7 +235,7 @@ export function Modules() {
       <StaggerGroup>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           <AnimatePresence>
-            {modules?.map((m) => (
+            {filtered.map((m) => (
               <StaggerItem key={m.id} layout>
                 <ModuleCard
                   module={m}
@@ -190,7 +250,7 @@ export function Modules() {
         </div>
       </StaggerGroup>
 
-      <p className="flex items-center gap-1 text-xs text-neutral-600">
+      <p className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
         <FilePlus2 className="h-3.5 w-3.5" /> Enter a manifest id to scaffold a new module (UI ready, backend stubbed).
       </p>
 

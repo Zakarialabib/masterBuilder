@@ -1,4 +1,4 @@
-import { Plus, Trash2, Webhook as WebhookIcon, Zap, ScrollText, Send } from "lucide-react";
+import { Plus, Trash2, Webhook as WebhookIcon, Zap, ScrollText, Send, Sparkles, Inbox } from "lucide-react";
 import { useState } from "react";
 import type {
   AutomationAction,
@@ -16,6 +16,8 @@ import {
   useEventLog,
   usePublishEvent,
 } from "@/hooks/useAutomation";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Card } from "@/components/ui/Card";
 
 function emptyRule(): AutomationRule {
   return {
@@ -70,25 +72,32 @@ export function Automation() {
     setRule((r) => ({ ...r, actions: r.actions.filter((_, j) => j !== i) }));
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Automation</h1>
-        <p className="text-sm text-neutral-400">
-          Phase S — the event surface. Any module that emits an event fans it out
-          to <span className="text-violet-300">webhooks</span> and{" "}
-          <span className="text-violet-300">automation rules</span>. A rule is{" "}
-          <em>trigger event → ordered actions</em> (emit a chained event, call a
-          webhook, insert a DB row, or dispatch a module request). Every event is
-          logged for inspection/replay.
-        </p>
-      </div>
+    <div className="space-y-5">
+      <PageHeader
+        title="Automation"
+        description="Phase S — the event surface. Any module that emits an event fans it out to webhooks and automation rules. Every event is logged for inspection/replay."
+        icon={<Zap className="h-4 w-4" />}
+        meta={
+          <>
+            <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+              <span className="font-medium text-[var(--text)]">{rules.data?.length ?? 0}</span> rules
+            </span>
+            <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+              <span className="font-medium text-[var(--text)]">{webhooks.data?.length ?? 0}</span> webhooks
+            </span>
+          </>
+        }
+      />
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Rules */}
-        <section className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-4 space-y-3">
-          <div className="flex items-center gap-2">
+        <Card padding="md">
+          <div className="mb-3 flex items-center gap-2">
             <Zap className="h-4 w-4 text-sky-400" />
-            <h2 className="font-medium">Automation rules</h2>
+            <h2 className="text-sm font-semibold text-[var(--text)]">Automation rules</h2>
+            <span className="ml-auto text-xs text-[var(--text-muted)]">
+              {rules.data?.length ?? 0} saved
+            </span>
           </div>
 
           <div className="space-y-2 rounded bg-neutral-950/60 p-2">
@@ -208,38 +217,44 @@ export function Automation() {
               </li>
             ))}
             {(rules.data ?? []).length === 0 && (
-              <li className="text-xs text-neutral-500">No rules yet.</li>
+              <li className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-[var(--border)] bg-[var(--bg)] p-4 text-center text-xs text-[var(--text-muted)]">
+                <Zap className="h-5 w-5" />
+                No rules yet. Define a trigger and an action above to start.
+              </li>
             )}
           </ul>
-        </section>
+        </Card>
 
         {/* Webhooks */}
-        <section className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-4 space-y-3">
-          <div className="flex items-center gap-2">
+        <Card padding="md">
+          <div className="mb-3 flex items-center gap-2">
             <WebhookIcon className="h-4 w-4 text-amber-400" />
-            <h2 className="font-medium">Outbound webhooks</h2>
+            <h2 className="text-sm font-semibold text-[var(--text)]">Outbound webhooks</h2>
+            <span className="ml-auto text-xs text-[var(--text-muted)]">
+              {webhooks.data?.length ?? 0} saved
+            </span>
           </div>
 
-          <div className="space-y-2 rounded bg-neutral-950/60 p-2">
-            <div className="grid grid-cols-2 gap-2">
+          <div className="space-y-2 rounded border border-[var(--border)] bg-[var(--bg)] p-2">
+            <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
               <input
-                placeholder="event name"
+                placeholder="event name (e.g. crm.deal_won)"
                 value={wh.event}
                 onChange={(e) => setWh({ ...wh, event: e.target.value })}
-                className="rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs"
+                className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs"
               />
               <input
                 placeholder="https://hook.example.com"
                 value={wh.url}
                 onChange={(e) => setWh({ ...wh, url: e.target.value })}
-                className="rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs"
+                className="rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs"
               />
             </div>
             <input
               placeholder="secret (optional, sent as X-Webhook-Secret)"
               value={wh.secret ?? ""}
               onChange={(e) => setWh({ ...wh, secret: e.target.value || null })}
-              className="w-full rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs"
+              className="w-full rounded border border-[var(--border)] bg-[var(--surface)] px-2 py-1 text-xs"
             />
             <button
               onClick={() => wh.event && wh.url && saveWh.mutate(wh)}
@@ -250,78 +265,89 @@ export function Automation() {
             </button>
           </div>
 
-          <ul className="space-y-1">
+          <ul className="mt-3 space-y-1">
             {(webhooks.data ?? []).map((w: WebhookEndpoint) => (
               <li
                 key={w.id}
-                className="flex items-center gap-2 rounded bg-neutral-950/60 px-2 py-1 text-xs"
+                className="flex items-center gap-2 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs"
               >
                 <span className={w.active ? "text-emerald-400" : "text-neutral-500"}>
                   {w.active ? "●" : "○"}
                 </span>
-                <span className="text-neutral-500">{w.event}</span>
-                <span className="truncate text-neutral-400">{w.url}</span>
+                <span className="text-[var(--text-muted)]">{w.event}</span>
+                <span className="truncate text-[var(--text)]">{w.url}</span>
                 <button
                   onClick={() => delWh.mutate(w.id)}
-                  className="ml-auto text-neutral-500 hover:text-red-400"
+                  className="ml-auto text-[var(--text-muted)] hover:text-red-400"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </li>
             ))}
             {(webhooks.data ?? []).length === 0 && (
-              <li className="text-xs text-neutral-500">No webhooks yet.</li>
+              <li className="flex flex-col items-center gap-2 rounded-lg border border-dashed border-[var(--border)] bg-[var(--bg)] p-4 text-center text-xs text-[var(--text-muted)]">
+                <WebhookIcon className="h-5 w-5" />
+                No webhooks yet. Add one above to start receiving events externally.
+              </li>
             )}
           </ul>
-        </section>
+        </Card>
       </div>
 
       {/* Event log */}
-      <section className="rounded-lg border border-neutral-800 bg-neutral-900/40 p-4 space-y-3">
-        <div className="flex items-center gap-2">
+      <Card padding="md">
+        <div className="mb-3 flex items-center gap-2">
           <ScrollText className="h-4 w-4 text-emerald-400" />
-          <h2 className="font-medium">Event log</h2>
-          <div className="ml-auto flex items-center gap-1">
-            <input
-              placeholder="event name"
-              value={testName}
-              onChange={(e) => setTestName(e.target.value)}
-              className="w-32 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs"
-            />
-            <input
-              placeholder='payload JSON'
-              value={testPayload}
-              onChange={(e) => setTestPayload(e.target.value)}
-              className="w-40 rounded border border-neutral-700 bg-neutral-950 px-2 py-1 text-xs"
-            />
-            <button
-              onClick={() => {
-                try {
-                  publish.mutate({ name: testName, payload: JSON.parse(testPayload) });
-                } catch {
-                  notify.error("Invalid JSON", "Payload is not valid JSON.");
-                }
-              }}
-              className="flex items-center gap-1 rounded bg-sky-600 px-2 py-1 text-xs hover:bg-sky-500"
-            >
-              <Send className="h-3 w-3" /> Fire
-            </button>
-          </div>
+          <h2 className="text-sm font-semibold text-[var(--text)]">Event log</h2>
+          <span className="ml-auto text-xs text-[var(--text-muted)]">
+            last {events.data?.length ?? 0} events
+          </span>
         </div>
 
-        <div className="max-h-72 space-y-1 overflow-auto rounded bg-neutral-950/60 p-2 font-mono text-xs">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <Sparkles className="h-3.5 w-3.5 text-[var(--accent)]" />
+          <span className="text-xs text-[var(--text-muted)]">Fire a test event:</span>
+          <input
+            placeholder="event name"
+            value={testName}
+            onChange={(e) => setTestName(e.target.value)}
+            className="w-32 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs"
+          />
+          <input
+            placeholder='payload JSON'
+            value={testPayload}
+            onChange={(e) => setTestPayload(e.target.value)}
+            className="w-40 rounded border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-xs"
+          />
+          <button
+            onClick={() => {
+              try {
+                publish.mutate({ name: testName, payload: JSON.parse(testPayload) });
+              } catch {
+                notify.error("Invalid JSON", "Payload is not valid JSON.");
+              }
+            }}
+            className="flex items-center gap-1 rounded bg-sky-600 px-2 py-1 text-xs hover:bg-sky-500"
+          >
+            <Send className="h-3 w-3" /> Fire
+          </button>
+        </div>
+
+        <div className="max-h-72 space-y-1 overflow-auto rounded border border-[var(--border)] bg-[var(--bg)] p-2 font-mono text-xs">
           {(events.data ?? []).map((e, i) => (
             <div key={i} className="flex gap-2">
-              <span className="text-neutral-600">{e[2]}</span>
+              <span className="text-[var(--text-muted)]">{e[2]}</span>
               <span className="text-violet-300">{e[0]}</span>
-              <span className="text-neutral-400">{JSON.stringify(e[1])}</span>
+              <span className="truncate text-[var(--text)]">{JSON.stringify(e[1])}</span>
             </div>
           ))}
           {(events.data ?? []).length === 0 && (
-            <div className="text-neutral-500">No events yet — fire one above.</div>
+            <div className="flex items-center gap-2 py-4 text-[var(--text-muted)]">
+              <Inbox className="h-4 w-4" /> No events yet — fire one above to test the pipeline.
+            </div>
           )}
         </div>
-      </section>
+      </Card>
     </div>
   );
 }
