@@ -15,6 +15,7 @@ import {
   Menu,
   BookOpen,
   CircleUser,
+  Store,
 } from "lucide-react";
 import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
@@ -28,6 +29,7 @@ import { useState, useEffect } from "react";
 const nav = [
   { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
   { to: "/modules", label: "Modules", icon: Boxes },
+  { to: "/catalog", label: "Catalog", icon: Store },
   { to: "/database", label: "Database", icon: Database },
   { to: "/crud", label: "Crud Builder", icon: Table2 },
   { to: "/models", label: "Model Builder", icon: Layers },

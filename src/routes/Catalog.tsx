@@ -1,0 +1,207 @@
+import { useCallback, useEffect, useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Store, Search, CheckCircle2, Download } from "lucide-react";
+import { ipc } from "@/bindings/internal";
+import type { CatalogEntry, ModuleClassification } from "@/bindings/internal";
+import { notify, useNotify } from "@/stores/notifications";
+import { StaggerGroup, StaggerItem } from "@/components/ui/PageTransition";
+import { PageHeader } from "@/components/ui/PageHeader";
+
+const classificationLabel: Record<ModuleClassification, string> = {
+  infrastructure: "Infrastructure",
+  optional: "Optional",
+  app: "App",
+};
+
+const classificationStyle: Record<ModuleClassification, string> = {
+  infrastructure: "bg-violet-500/15 text-violet-300",
+  optional: "bg-sky-500/15 text-sky-300",
+  app: "bg-emerald-500/15 text-emerald-300",
+};
+
+export function Catalog() {
+  const [entries, setEntries] = useState<CatalogEntry[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [query, setQuery] = useState("");
+  const [installing, setInstalling] = useState<string | null>(null);
+
+  const refetch = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      setEntries(await ipc.catalogList());
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refetch();
+  }, [refetch]);
+
+  const install = async (entry: CatalogEntry) => {
+    if (installing) return;
+    const toastId = notify.progress(`Installing ${entry.name}`, "Copying manifest…");
+    const n = useNotify.getState();
+    setInstalling(entry.id);
+    try {
+      n.update(toastId, { message: "Rescanning & activating…", progress: 60 });
+      await ipc.catalogInstall(entry.id);
+      n.update(toastId, { progress: 100 });
+      notify.success("Installed", `${entry.name} is ready to use.`);
+      await refetch();
+    } catch (e) {
+      notify.error(
+        "Install failed",
+        String(e instanceof Error ? e.message : e),
+      );
+    } finally {
+      setInstalling(null);
+      setTimeout(() => n.dismiss(toastId), 700);
+    }
+  };
+
+  const filtered = entries.filter(
+    (e) =>
+      !query ||
+      e.name.toLowerCase().includes(query.toLowerCase()) ||
+      e.id.toLowerCase().includes(query.toLowerCase()),
+  );
+
+  const installedCount = entries.filter((e) => e.installed).length;
+
+  return (
+    <div className="space-y-5">
+      <PageHeader
+        title="Catalog"
+        description="Browse modules available in your local catalog and install them into the workspace. Entries already present are marked as installed."
+        icon={<Store className="h-4 w-4" />}
+        meta={
+          <>
+            <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+              <span className="font-medium text-[var(--text)]">{installedCount}</span> installed
+            </span>
+            <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">
+              <span className="font-medium text-[var(--text)]">{entries.length}</span> available
+            </span>
+          </>
+        }
+      >
+        <div className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
+          <Search className="h-4 w-4 text-[var(--text-muted)]" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Filter by name or id…"
+            className="w-full bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
+          />
+        </div>
+      </PageHeader>
+
+      {isLoading && (
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div
+              key={i}
+              className="h-40 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+            />
+          ))}
+        </div>
+      )}
+
+      {!isLoading && entries.length === 0 && (
+        <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+            <Store className="h-6 w-6" />
+          </div>
+          <h3 className="text-lg font-semibold text-[var(--text)]">Catalog is empty</h3>
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-[var(--text-muted)]">
+            Drop module manifests into{" "}
+            <code className="rounded bg-[var(--surface-2)] px-1.5 py-0.5">
+              module-manifests/
+            </code>{" "}
+            and click <em>Rescan</em> to populate the catalog.
+          </p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <button
+              onClick={() => void refetch()}
+              className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-white hover:opacity-90"
+            >
+              Rescan catalog
+            </button>
+          </div>
+        </div>
+      )}
+
+      {!isLoading && entries.length > 0 && filtered.length === 0 && (
+        <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center">
+          <p className="text-sm text-[var(--text-muted)]">
+            No modules match <span className="font-medium text-[var(--text)]">"{query}"</span>.
+          </p>
+          <button
+            onClick={() => setQuery("")}
+            className="mt-3 text-xs text-[var(--accent)] hover:underline"
+          >
+            Clear filter
+          </button>
+        </div>
+      )}
+
+      <StaggerGroup>
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <AnimatePresence>
+            {filtered.map((e) => (
+              <StaggerItem key={e.id} layout>
+                <motion.div
+                  layout
+                  initial={{ opacity: 0, y: 18, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={{ y: -4 }}
+                  className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl shadow-black/20"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-[var(--text)]">{e.name}</div>
+                      <div className="mt-0.5 text-xs text-[var(--text-muted)]">
+                        {e.id} · v{e.version}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide ${
+                        classificationStyle[e.classification]
+                      }`}
+                    >
+                      {classificationLabel[e.classification] ?? e.classification}
+                    </span>
+                  </div>
+
+                  <p className="mt-3 line-clamp-3 flex-1 text-sm text-[var(--text-muted)]">
+                    {e.description}
+                  </p>
+
+                  <div className="mt-4 flex items-center justify-between gap-2">
+                    {e.installed ? (
+                      <span className="flex items-center gap-1.5 rounded-md bg-emerald-600/15 px-2.5 py-1.5 text-xs font-medium text-emerald-300">
+                        <CheckCircle2 className="h-4 w-4" /> Installed
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => void install(e)}
+                        disabled={installing === e.id}
+                        className="flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Download className="h-4 w-4" />
+                        {installing === e.id ? "Installing…" : "Install"}
+                      </button>
+                    )}
+                  </div>
+                </motion.div>
+              </StaggerItem>
+            ))}
+          </AnimatePresence>
+        </div>
+      </StaggerGroup>
+    </div>
+  );
+}

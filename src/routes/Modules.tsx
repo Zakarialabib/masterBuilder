@@ -1,7 +1,8 @@
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search } from "lucide-react";
+import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download } from "lucide-react";
 import { ipc } from "@/bindings/internal";
+import type { CatalogEntry, ModuleClassification } from "@/bindings/internal";
 import { useModules, useEntitlement } from "@/hooks";
 import { notify, useNotify } from "@/stores/notifications";
 import { z } from "zod";
@@ -32,6 +33,47 @@ export function Modules() {
   const [paywall, setPaywall] = useState<{ feature: string; tier: "pro" | "enterprise" } | null>(null);
   const [query, setQuery] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // R capstone (first slice): Catalog tab — surface catalog-available modules
+  // so the user can install them from the Modules page too.
+  const [view, setView] = useState<"installed" | "catalog">("installed");
+  const [catalog, setCatalog] = useState<CatalogEntry[]>([]);
+  const [catalogLoading, setCatalogLoading] = useState(false);
+
+  const loadCatalog = useCallback(async () => {
+    setCatalogLoading(true);
+    try {
+      setCatalog(await ipc.catalogList());
+    } catch (e) {
+      notify.error("Failed to load catalog", String(e));
+    } finally {
+      setCatalogLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (view === "catalog") loadCatalog();
+  }, [view, loadCatalog]);
+
+  const installFromCatalog = async (entry: CatalogEntry) => {
+    try {
+      await ipc.catalogInstall(entry.id);
+      await runInstallFlow(`Install ${entry.name}`, [
+        "Resolving catalog entry…",
+        "Provisioning module…",
+        "Wiring IPC surface…",
+      ]);
+      await Promise.all([refetch(), loadCatalog()]);
+    } catch {
+      /* toast already shown by runInstallFlow */
+    }
+  };
+
+  const classificationLabel: Record<ModuleClassification, string> = {
+    infrastructure: "Infrastructure",
+    optional: "Optional",
+    app: "App",
+  };
 
   const runInstallFlow = async (title: string, steps: string[]): Promise<void> => {
     const id = notify.progress(title, steps[0]);
@@ -162,6 +204,30 @@ export function Modules() {
         </div>
       </PageHeader>
 
+      {/* R capstone: tab toggle between installed modules and the catalog. */}
+      <div className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] p-1">
+        <button
+          onClick={() => setView("installed")}
+          className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium transition ${
+            view === "installed"
+              ? "bg-[var(--accent)] text-white"
+              : "text-[var(--text-muted)] hover:bg-[var(--ring)]"
+          }`}
+        >
+          <Boxes className="h-4 w-4" /> Installed
+        </button>
+        <button
+          onClick={() => setView("catalog")}
+          className={`flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium transition ${
+            view === "catalog"
+              ? "bg-[var(--accent)] text-white"
+              : "text-[var(--text-muted)] hover:bg-[var(--ring)]"
+          }`}
+        >
+          <Store className="h-4 w-4" /> Catalog
+        </button>
+      </div>
+
       {imported.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: -6 }}
@@ -179,7 +245,7 @@ export function Modules() {
         </motion.div>
       )}
 
-      {isLoading && (
+      {view === "installed" && isLoading && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <div
@@ -190,7 +256,7 @@ export function Modules() {
         </div>
       )}
 
-      {!isLoading && (modules?.length ?? 0) === 0 && (
+      {view === "installed" && !isLoading && (modules?.length ?? 0) === 0 && (
         <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
             <Boxes className="h-6 w-6" />
@@ -218,7 +284,7 @@ export function Modules() {
         </div>
       )}
 
-      {!isLoading && (modules?.length ?? 0) > 0 && filtered.length === 0 && (
+      {view === "installed" && !isLoading && (modules?.length ?? 0) > 0 && filtered.length === 0 && (
         <div className="rounded-xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-8 text-center">
           <p className="text-sm text-[var(--text-muted)]">
             No modules match <span className="font-medium text-[var(--text)]">"{query}"</span>.
@@ -232,23 +298,37 @@ export function Modules() {
         </div>
       )}
 
-      <StaggerGroup>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          <AnimatePresence>
-            {filtered.map((m) => (
-              <StaggerItem key={m.id} layout>
-                <ModuleCard
-                  module={m}
-                  tier={MODULE_TIER[m.id]}
-                  onChoose={() => install(m.id, m.name)}
-                  onRestart={() => runLifecycle(m.id, m.name, "restart")}
-                  onStop={() => runLifecycle(m.id, m.name, "stop")}
-                />
-              </StaggerItem>
-            ))}
-          </AnimatePresence>
-        </div>
-      </StaggerGroup>
+      {view === "installed" && (
+        <StaggerGroup>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            <AnimatePresence>
+              {filtered.map((m) => (
+                <StaggerItem key={m.id} layout>
+                  <ModuleCard
+                    module={m}
+                    tier={MODULE_TIER[m.id]}
+                    onChoose={() => install(m.id, m.name)}
+                    onRestart={() => runLifecycle(m.id, m.name, "restart")}
+                    onStop={() => runLifecycle(m.id, m.name, "stop")}
+                  />
+                </StaggerItem>
+              ))}
+            </AnimatePresence>
+          </div>
+        </StaggerGroup>
+      )}
+
+      {/* R capstone: Catalog tab — installable modules from ipc.catalogList(). */}
+      {view === "catalog" && (
+        <CatalogList
+          entries={catalog}
+          loading={catalogLoading}
+          query={query}
+          classificationLabel={classificationLabel}
+          onInstall={installFromCatalog}
+          onReload={loadCatalog}
+        />
+      )}
 
       <p className="flex items-center gap-1 text-xs text-[var(--text-muted)]">
         <FilePlus2 className="h-3.5 w-3.5" /> Enter a manifest id to scaffold a new module (UI ready, backend stubbed).
@@ -264,5 +344,118 @@ export function Modules() {
         <Paywall feature={paywall.feature} requiredTier={paywall.tier} onClose={() => setPaywall(null)} />
       )}
     </div>
+  );
+}
+
+/// Catalog browser sub-view used by the "Catalog" tab. Pure/presentational so
+/// it stays testable; all data fetching lives in `Modules` (loadCatalog).
+interface CatalogListProps {
+  entries: CatalogEntry[];
+  loading: boolean;
+  query: string;
+  classificationLabel: Record<ModuleClassification, string>;
+  onInstall: (entry: CatalogEntry) => void;
+  onReload: () => void;
+}
+
+function CatalogList({
+  entries,
+  loading,
+  query,
+  classificationLabel,
+  onInstall,
+  onReload,
+}: CatalogListProps) {
+  const filtered = entries.filter(
+    (e) =>
+      !query ||
+      e.name.toLowerCase().includes(query.toLowerCase()) ||
+      e.id.toLowerCase().includes(query.toLowerCase()),
+  );
+  const installable = filtered.filter((e) => !e.installed);
+
+  if (loading) {
+    return (
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <div
+            key={i}
+            className="h-40 animate-pulse rounded-2xl border border-[var(--border)] bg-[var(--surface)]"
+          />
+        ))}
+      </div>
+    );
+  }
+
+  if (filtered.length === 0) {
+    return (
+      <div className="rounded-2xl border border-dashed border-[var(--border)] bg-[var(--surface)] p-10 text-center">
+        <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+          <Store className="h-6 w-6" />
+        </div>
+        <h3 className="text-lg font-semibold text-[var(--text)]">
+          {entries.length === 0 ? "No catalog modules found" : "No modules match your filter"}
+        </h3>
+        <p className="mx-auto mt-1.5 max-w-md text-sm text-[var(--text-muted)]">
+          {entries.length === 0
+            ? "The catalog directory is empty. Drop module manifests to populate it, or run the setup wizard."
+            : "No catalog entries match the current search."}
+        </p>
+        <div className="mt-5 flex flex-wrap justify-center gap-2">
+          <button
+            onClick={onReload}
+            className="rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-white hover:opacity-90"
+          >
+            Reload catalog
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <StaggerGroup>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+        <AnimatePresence>
+          {filtered.map((e) => (
+            <StaggerItem key={e.id} layout>
+              <div className="group relative overflow-hidden rounded-2xl border border-white/10 bg-white/[0.04] p-5 shadow-xl shadow-black/30 backdrop-blur-xl">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <div className="font-semibold text-neutral-50">{e.name}</div>
+                    <div className="mt-0.5 text-xs text-neutral-500">
+                      {e.id} · v{e.version}
+                    </div>
+                  </div>
+                  <span className="rounded bg-neutral-800/80 px-2 py-0.5 text-xs uppercase tracking-wide text-neutral-400">
+                    {classificationLabel[e.classification] ?? e.classification}
+                  </span>
+                </div>
+
+                <p className="mt-3 text-sm text-neutral-400">{e.description}</p>
+
+                <div className="mt-4 flex items-center justify-between">
+                  {e.installed ? (
+                    <span className="flex items-center gap-1 text-xs text-emerald-300">
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Installed
+                    </span>
+                  ) : (
+                    <span className="text-xs text-[var(--text-muted)]">Not installed</span>
+                  )}
+                  {!e.installed && (
+                    <button
+                      onClick={() => onInstall(e)}
+                      className="flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-xs font-medium text-white transition hover:bg-emerald-500"
+                    >
+                      <Download className="h-3.5 w-3.5" /> Install
+                    </button>
+                  )}
+                </div>
+              </div>
+            </StaggerItem>
+          ))}
+        </AnimatePresence>
+      </div>
+    </StaggerGroup>
   );
 }
