@@ -56,9 +56,9 @@
 
 | # | Phase | Deliverable | Spec | Why now | Owner |
 |---|-------|-------------|------|---------|-------|
-| 1 | **T (cont.)** | RBAC boundary enforcement (gate module/IPC by role) + user-directory/workspaces | — | Turn `rbac_check` into real access control | serialized (Rust + binding) |
-| 2 | **R (cont.)** | Remote catalog registry (HTTP fetch), versioning, update/rollback | — | Promote local `catalog/` stand-in to a real registry | serialized (backend + UI) |
-| 3 | **Module-page core** | Generic manifest-driven `ModulePage` (`/modules/:id`) rendering any manifest's tables/events/config — converts all 59 manifests into pages | — | Robust core: one surface, every module | mixed |
+| 1 | **T (done §47)** | RBAC boundary enforcement (require_feature guard on module lifecycle + Actors UI) — real access control landed; user-directory/workspaces deferred | — | `rbac_check` now gates module_start/stop | serialized (Rust + binding) |
+| 2 | **R (done §47)** | Remote catalog: `catalog_fetch(url)` + "Add from URL" UI; promote to full registry (versioning/update) deferred | — | Local `catalog/` + URL fetch both work | serialized (backend + UI) |
+| 3 | **Module-page (done §47)** | Generic manifest-driven `ModulePage` (`/modules/:id`) — all 59 manifests render as pages; tables deep-link to Crud Builder | — | Robust core: one surface, every module | mixed |
 | 4 | **U** | Observability + mobile parity | — | Production readiness | mixed |
 | 5 | **CV1–CV5** | Convergence: shared-kernel → pilot CRM → pilot Signage → suite gating → full port | [MODULAR-COMPARISON](./MODULAR-COMPARISON-AND-ROADMAP.md) | The thesis: unite smeMaster + Simple-Signage into Master | mixed |
 | 6 | **EX1–EX6** | Excellence: docs site, i18n adoption, tests/CI, security, a11y, governance | — | Polish track | mixed |
