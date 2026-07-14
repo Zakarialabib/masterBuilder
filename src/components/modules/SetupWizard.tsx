@@ -24,7 +24,7 @@ interface WizardProps {
   onActivate: (moduleId: string) => void;
 }
 
-const STEPS = ["Welcome", "Suite", "Modules", "Review"] as const;
+const STEPS = ["Welcome", "Suite", "Modules", "Configure", "Review"] as const;
 type SuiteKey = "crm" | "signage" | "blank";
 
 interface SuiteDef {
@@ -188,6 +188,14 @@ export function SetupWizard({ modules, onClose, onActivate }: WizardProps) {
               )}
 
               {step === 3 && (
+                <ConfigureStep
+                  suite={currentSuite}
+                  modules={modules}
+                  selected={selected}
+                />
+              )}
+
+              {step === 4 && (
                 <ReviewStep
                   suite={currentSuite}
                   modules={modules}
@@ -427,6 +435,67 @@ function ModulesStep({
               </button>
             );
           })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ConfigureStep({
+  suite,
+  modules,
+  selected,
+}: {
+  suite: SuiteDef;
+  modules: ModuleInfo[];
+  selected: Set<string>;
+}) {
+  const selectedModules = modules.filter((m) => selected.has(m.id));
+  return (
+    <div>
+      <div className="mb-4">
+        <h2 className="text-xl font-semibold text-neutral-50">Configure modules</h2>
+        <p className="mt-1 text-sm text-neutral-400">
+          Per-module configuration for the{" "}
+          <span className={suite.accent}>{suite.title}</span> suite selection.
+        </p>
+      </div>
+
+      {selectedModules.length === 0 ? (
+        <div className="rounded-xl border border-dashed border-white/10 bg-white/[0.02] p-6 text-center text-sm text-neutral-400">
+          No modules selected yet. Go back to{" "}
+          <span className="font-medium text-neutral-200">Modules</span> to
+          choose what to configure.
+        </div>
+      ) : (
+        <div className="max-h-64 space-y-2 overflow-auto pr-1">
+          {selectedModules.map((m) => (
+            <div
+              key={m.id}
+              className="rounded-xl border border-white/10 bg-white/[0.03] p-3"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/5 text-neutral-400">
+                  <Boxes className="h-4 w-4" />
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium text-neutral-100">
+                    {m.name}
+                  </div>
+                  <div className="truncate text-xs text-neutral-500">
+                    {m.id} · v{m.version} · {m.classification}
+                  </div>
+                </div>
+              </div>
+              <p className="mt-2 flex items-start gap-2 rounded-lg bg-amber-500/10 px-2.5 py-2 text-xs leading-relaxed text-amber-200/90">
+                <Cpu className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Module configuration will be available after activation — the
+                  config schema is not yet exposed by the runtime.
+                </span>
+              </p>
+            </div>
+          ))}
         </div>
       )}
     </div>
