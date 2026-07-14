@@ -37,8 +37,9 @@ fn main() {
         signature: None,
     };
 
-    // Canonical JSON, then sign with the dev key.
-    let json = serde_json::to_vec(&manifest).expect("serialize");
+    // Canonical JSON (signature omitted), then sign with the dev key. The host
+    // verifies against `canonical_json()`, so the signed bytes must match.
+    let json = manifest.canonical_json();
     let sig = sign_manifest(&json, &dev_signing_key(), "dev");
     let signed: ModuleManifest = ModuleManifest { signature: Some(sig), ..manifest };
 

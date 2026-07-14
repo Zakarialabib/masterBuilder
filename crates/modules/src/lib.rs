@@ -165,6 +165,17 @@ impl ModuleManifest {
         }
         Ok(m)
     }
+
+    /// Canonical bytes used for signing/verifying: the manifest serialized with
+    /// the `signature` field omitted (it is `skip_serializing_if = None`, so a
+    /// `None` signature already drops it). Signing/verifying MUST use these
+    /// exact bytes — not the on-disk file (which includes the signature), or
+    /// the signature would never validate.
+    pub fn canonical_json(&self) -> Vec<u8> {
+        let mut m = self.clone();
+        m.signature = None;
+        serde_json::to_vec(&m).expect("manifest serializes")
+    }
 }
 
 /// Lifecycle state — identical to the state machine in `modularized.md` §4.1.
