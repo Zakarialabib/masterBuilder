@@ -1,3 +1,6 @@
+> **SUPERSEDED**  original sub-project #1 skeleton plan (early brainstorming).
+> Predates the actual build and describes a different stack (React 18 + Mantine v7 + Specta auto-gen IPC + Zustand/TanStack).
+> The real, implemented architecture is in docs/PLAN.md (round 2), docs/INDEX.md, and docs/ARCHITECTURE.md. Historical reference only - do not follow its stack choices.
 # Foundation Skeleton — Implementation Plan (Sub-project #1)
 
 > Scope: a runnable Tauri v2 + Rust + React + TailwindCSS + Mantine desktop app (with Android target configured) that establishes the three seams later sub-projects plug into: **module slot**, **db service**, **window manager**. No real modules, no real schema beyond what auth/logging need.
@@ -284,3 +287,4 @@ The skeleton is "done" when all of the following pass:
 11. **Lint/tests:** `pnpm lint`, `cargo clippy -- -D warnings`, `pnpm test` (Vitest smoke test renders AppShell), `cargo test` (DB migration + auth unit tests) all pass.
 
 Once all 11 pass, Sub-project #1 is complete; Sub-project #2 (module system core) begins in a new spec/plan cycle.
+

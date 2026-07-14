@@ -12,6 +12,9 @@ dist/
 src-tauri/gen/
 src-tauri/target/
 
+# Generated SDK example output
+sdk/signage-source-sdk/examples/generated/
+
 # Bindings: this project uses hand-maintained bindings (NOT Specta codegen).
 # src/bindings/internal.ts is the live IPC contract and MUST be tracked.
 # If you ever switch to generated bindings, re-ignore and force-add only

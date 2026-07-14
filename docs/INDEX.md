@@ -213,6 +213,11 @@ The doc resolves 5 real conflicts between the siblings (module-id case, duplicat
 | [PACKAGES.md](./PACKAGES.md) | Asset pipeline / premium delivery. |
 | [WORKFLOW.md](./WORKFLOW.md) | Module + builder workflows. |
 
+### Reference / history (`docs/reference/`) — superseded material, kept for context
+| File | Description |
+|------|-------------|
+| [foundation-skeleton-plan.md](./reference/foundation-skeleton-plan.md) | **Superseded** original sub-project #1 skeleton plan. Predates round-2 and proposes React 18 + Mantine v7 + Specta auto-gen. Read only for archaeology. |
+
 ### Specs (`docs/specs/`) — each has Overview / Status checklist / Todo / Technical sheet
 | File | Component | Phase |
 |------|-----------|-------|

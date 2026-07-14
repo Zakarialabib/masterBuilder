@@ -28,6 +28,10 @@ component with zero re-render of the components themselves.
   the DatabaseStudio table picker).
 - `SegmentedControl` (`components/ui/SegmentedControl.tsx`) — pill toggle group
   (used for Dashboard module-status filter).
+- `PageHeader` (`components/ui/PageHeader.tsx`) — canonical page heading
+  (title + icon + description + meta badges + right-aligned actions + optional
+  secondary row). Every route uses it so users always know where they are and
+  what they can do, even on an empty page.
 - `Card` (`components/ui/Card.tsx`) — flexible themed card w/ header + actions.
 - `EmptyState` (`components/ui/EmptyState.tsx`) — centered empty/placeholder.
 - `Skeleton` (`components/ui/Skeleton.tsx`) — loading placeholder.
