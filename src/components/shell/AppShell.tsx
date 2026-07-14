@@ -32,28 +32,23 @@ import { KnowledgeDrawer } from "@/components/docs/KnowledgeDrawer";
 import { ipc } from "@/bindings/internal";
 import { useState, useEffect } from "react";
 
-const nav = [
-  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true },
-  { to: "/modules", label: "Modules", icon: Boxes },
-  { to: "/catalog", label: "Catalog", icon: Store },
-  { to: "/roles", label: "Roles", icon: ShieldCheck },
-  { to: "/contacts", label: "Contacts", icon: Users },
-  { to: "/tasks", label: "Tasks", icon: CheckSquare },
-  { to: "/displays", label: "Displays", icon: Monitor },
-  { to: "/playlists", label: "Playlists", icon: ListMusic },
-  { to: "/invoices", label: "Invoices", icon: Receipt },
-  { to: "/database", label: "Database", icon: Database },
-  { to: "/crud", label: "Crud Builder", icon: Table2 },
-  { to: "/models", label: "Model Builder", icon: Layers },
-  { to: "/automation", label: "Automation", icon: Zap },
-  { to: "/blocks", label: "Block Editor", icon: Blocks },
-  { to: "/logs", label: "Logs", icon: ScrollText },
-  { to: "/contacts", label: "Contacts", icon: Users },
-  { to: "/tasks", label: "Tasks", icon: CheckSquare },
-  { to: "/displays", label: "Displays", icon: Monitor },
-  { to: "/playlists", label: "Playlists", icon: ListMusic },
-  { to: "/invoices", label: "Invoices", icon: Receipt },
-  { to: "/settings", label: "Settings", icon: Cog },
+const nav: { to: string; label: string; icon: React.ComponentType<{ size?: number; className?: string }>; end?: boolean; section: string }[] = [
+  { to: "/", label: "Dashboard", icon: LayoutDashboard, end: true, section: "Workspace" },
+  { to: "/modules", label: "Modules", icon: Boxes, section: "Workspace" },
+  { to: "/catalog", label: "Catalog", icon: Store, section: "Workspace" },
+  { to: "/roles", label: "Roles", icon: ShieldCheck, section: "Workspace" },
+  { to: "/database", label: "Database", icon: Database, section: "Data" },
+  { to: "/crud", label: "Crud Builder", icon: Table2, section: "Data" },
+  { to: "/models", label: "Model Builder", icon: Layers, section: "Data" },
+  { to: "/automation", label: "Automation", icon: Zap, section: "Build" },
+  { to: "/blocks", label: "Block Editor", icon: Blocks, section: "Build" },
+  { to: "/contacts", label: "Contacts", icon: Users, section: "Modules" },
+  { to: "/tasks", label: "Tasks", icon: CheckSquare, section: "Modules" },
+  { to: "/displays", label: "Displays", icon: Monitor, section: "Modules" },
+  { to: "/playlists", label: "Playlists", icon: ListMusic, section: "Modules" },
+  { to: "/invoices", label: "Invoices", icon: Receipt, section: "Modules" },
+  { to: "/logs", label: "Logs", icon: ScrollText, section: "System" },
+  { to: "/settings", label: "Settings", icon: Cog, section: "System" },
 ];
 
 export function AppShell() {
@@ -107,23 +102,33 @@ export function AppShell() {
           )}
         </div>
         <nav className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
-          {nav.map((n) => (
-            <NavLink
-              key={n.to}
-              to={n.to}
-              end={n.end}
-              className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
-                  isActive
-                    ? "bg-[var(--accent-soft)] text-[var(--text)]"
-                    : "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
-                }`
-              }
-            >
-              <n.icon size={18} />
-              {!sidebarCollapsed && <span className="truncate">{n.label}</span>}
-            </NavLink>
-          ))}
+          {nav.map((n, i) => {
+            const prev = nav[i - 1];
+            const showHeader = !prev || prev.section !== n.section;
+            return (
+              <div key={n.to}>
+                {showHeader && !sidebarCollapsed && (
+                  <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]">
+                    {n.section}
+                  </div>
+                )}
+                <NavLink
+                  to={n.to}
+                  end={n.end}
+                  className={({ isActive }) =>
+                    `flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
+                      isActive
+                        ? "bg-[var(--accent-soft)] text-[var(--text)]"
+                        : "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                    }`
+                  }
+                >
+                  <n.icon size={18} />
+                  {!sidebarCollapsed && <span className="truncate">{n.label}</span>}
+                </NavLink>
+              </div>
+            );
+          })}
         </nav>
         <div className="border-t border-[var(--border)] p-3 space-y-1">
           <button

@@ -116,20 +116,36 @@ export interface ConfigField {
   default?: unknown;
 }
 
-/// R capstone (first slice): a module available in the local catalog.
-export interface CatalogEntry {
+/// Generic module detail (robust core): surfaces a manifest's tables /
+/// events / capabilities / config_fields so any module renders without a
+/// hand-written page.
+export interface ModuleDetail {
   id: string;
   name: string;
   version: string;
   description: string;
   classification: ModuleClassification;
-  installed: boolean;
-  /** What the module provides (surfaced before install). */
+  status: ModuleStatus;
+  capabilities: string[];
   tables: string[];
   events: string[];
-  capabilities: string[];
-  config_keys: string[];
+  config_fields: ConfigField[];
 }
+
+  /// R capstone (first slice): a module available in the local catalog.
+  export interface CatalogEntry {
+    id: string;
+    name: string;
+    version: string;
+    description: string;
+    classification: ModuleClassification;
+    installed: boolean;
+    /** What the module provides (surfaced before install). */
+    tables: string[];
+    events: string[];
+    capabilities: string[];
+    config_keys: string[];
+  }
 
 /// RBAC (phase T, first slice): a named set of entitlements.
 export interface Role {
@@ -338,6 +354,21 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
       return Promise.resolve({ db: false, auth: false, modules: 0 } as unknown as T);
     case "modules_list":
       return Promise.resolve([] as unknown as T);
+    case "module_manifest":
+      // Browser mock: no manifest store; return a generic detail so the
+      // module detail page can be exercised without Tauri.
+      return Promise.resolve({
+        id: "sample_module",
+        name: "Sample Module",
+        version: "0.1.0",
+        description: "Browser-mock module detail.",
+        classification: "internal",
+        status: "registered",
+        capabilities: ["db_read", "db_write", "emit"],
+        tables: ["sample_rows"],
+        events: ["sample.created"],
+        config_fields: [],
+      } as unknown as T);
     case "catalog_list":
       // Browser mock: no real catalog dir; return a small static sample so the
       // catalog UI can be exercised without Tauri.
@@ -543,6 +574,7 @@ export const ipc = {
   queueCompleted: (queue: string) =>
     invoke<Job[]>("queue_completed", { queue }),
   modulesList: () => invoke<ModuleInfo[]>("modules_list"),
+  moduleManifest: (id: string) => invoke<ModuleDetail>("module_manifest", { id }),
   // R capstone (first slice): local catalog + marketplace install
   catalogList: () => invoke<CatalogEntry[]>("catalog_list"),
   catalogInstall: (id: string) => invoke<ModuleInfo>("catalog_install", { id }),

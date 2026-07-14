@@ -16,6 +16,7 @@ import { Automation } from "@/routes/Automation";
 import { BlockEditor } from "@/routes/BlockEditor";
 import { Contacts } from "@/routes/Contacts";
 import { Invoices } from "@/routes/Invoices";
+import { ModulePage } from "@/routes/ModulePage";
 import { Tasks } from "@/routes/Tasks";
 import { Displays } from "@/routes/Displays";
 import { Playlists } from "@/routes/Playlists";
@@ -110,6 +111,14 @@ export function AnimatedRoutes() {
               element={
                 <PageTransition>
                   <Invoices />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/modules/:id"
+              element={
+                <PageTransition>
+                  <ModulePage />
                 </PageTransition>
               }
             />

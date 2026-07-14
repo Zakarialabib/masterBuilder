@@ -118,15 +118,14 @@ origin dev` once all chunks in the batch are green.
 
 | Phase | Deliverable | Agent scope | Status |
 |-------|-------------|-------------|--------|
-| V2 | CrudBuilder filters + pagination | `CrudBuilder.tsx` | **done** |
-| V1 | Migrations & file import (`.sql`/`.db`/`.json`) | `db_import_file` IPC + `ImportDropzone.tsx` + `DatabaseStudio.tsx` | **done** |
-| V3/V4 | Theming + App config surface (+ N3 config_fields) | `Settings.tsx` + `AppConfigPanel.tsx` + `SetupWizard.tsx` | **done** (N3 read-only; value-persist needs `config_set_module` IPC — orchestrator task) |
-| V5 | Setup Wizard stepper (Configure step) | `SetupWizard.tsx` | **done** |
-| R | Remote catalog + marketplace | backend + UI (larger; serialized) | **next — DX capstone** |
-| T / U / CV / EX | RBAC, observability, convergence, excellence | mixed | next |
+| V1–V5, V4-N3 | DX track: import, CrudBuilder, theming + app config, setup wizard, config_fields | `CrudBuilder.tsx`, `ImportDropzone.tsx`, `DatabaseStudio.tsx`, `Settings.tsx`, `AppConfigPanel.tsx`, `SetupWizard.tsx` | **done** (§37–§40) |
+| R | Local catalog + marketplace (slice 1) | `catalog.rs` + `Catalog.tsx` + demo manifests | **done** (§41) |
+| T | RBAC (slice 1: roles + actor_roles + rbac_check) | `rbac/mod.rs` + `Roles.tsx` | **done** (§42); boundary enforcement deferred |
+| Sidebar / Settings | Clean grouped sidebar (Workspace/Data/Build/Modules/System) + cohesive Settings (theme, app config, license) | `AppShell.tsx`, `Settings.tsx` | **done** (§44) |
+| Module-DB discoverability | `module_manifest` IPC + `ModulePage` detail (tables → Crud Builder deep-link); CrudBuilder `?table=` deep-link | `ipc/mod.rs`, `ModulePage.tsx`, `CrudBuilder.tsx` | **done** (§44) |
+| T-cont / R-cont / Module-page core | RBAC boundary enforcement, remote registry, generic manifest→page | mixed | next |
 
-> DX track (V1–V5) is fully shipped and verified on `origin/dev` (DECISIONS §37–§40). V4-N3 closed the config_fields blocker (read-only; value persistence deferred).
-> **R** is the capstone: serialized backend (catalog module + marketplace IPC) followed by parallel UI leaves (catalog browser + install/update flow). Run R after reviewing §40.
+> DX track (V1–V5) is fully shipped and verified on `origin/dev` (DECISIONS §37–§40). R (§41) and T (§42) shipped as first slices. The orchestration loop now maintains the **dashboard/sidebar/settings** surface and the **module → DB → CRUD** discoverability bridge so any imported module's tables are editable in CrudBuilder.
 
 ---
 

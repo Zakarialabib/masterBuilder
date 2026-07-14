@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Plus, Pencil, Trash2, Table2, Save, X, Filter, ArrowUpDown, Table2 as TableIcon, Sparkles } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   useTables,
   useTable,
@@ -104,7 +104,9 @@ function CellForm({
 
 export function CrudBuilder() {
   const tables = useTables();
-  const [selected, setSelected] = useState<string | null>(null);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const initialTable = searchParams.get("table");
+  const [selected, setSelected] = useState<string | null>(initialTable);
   const [editing, setEditing] = useState<Record<string, unknown> | null>(null);
   const [adding, setAdding] = useState(false);
   const [filterCol, setFilterCol] = useState("");
@@ -161,6 +163,7 @@ export function CrudBuilder() {
                   setEditing(null);
                   setAdding(false);
                   setPage(0);
+                  setSearchParams({ table: t }, { replace: true });
                 }}
                 className={`flex w-full items-center gap-2 rounded px-2 py-1 text-left text-sm transition-colors ${
                   selected === t
