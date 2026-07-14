@@ -8,6 +8,12 @@ agnostic** — pass rows + commit callbacks, and it renders/sorts/edits/deletes.
 
 `src/components/data/DataTable.tsx`
 
+- Editable columns (`editable: true`) get a built-in `EditableCell` editor
+  (input + **Enter/Esc** commit/cancel) — the reusable inline-edit pattern
+  both smeMaster and Simple-Signage flag as ad-hoc and recommend extracting.
+  Custom editors via `column.edit(row, onCommit)`.
+
+
 ```ts
 interface ColumnDef<T> {
   key: keyof T & string;

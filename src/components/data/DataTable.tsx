@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { ChevronUp, ChevronDown, Pencil, Trash2, Plus } from "lucide-react";
+import { ChevronUp, ChevronDown, Trash2, Plus } from "lucide-react";
+import { EditableCell } from "./EditableCell";
 
 export interface ColumnDef<T> {
   key: keyof T & string;
@@ -104,6 +105,7 @@ export function DataTable<T extends { id?: number | string }>({
                 <tr key={rid} className="border-b border-[var(--border)] last:border-0 hover:bg-[var(--surface-2)]">
                   {columns.map((c) => {
                     const isEditing = editing?.id === rid && editing?.key === c.key;
+                    const isText = typeof row[c.key] === "string" || typeof row[c.key] === "number" || row[c.key] == null;
                     return (
                       <td key={c.key} className="px-3 py-2 align-middle">
                         {isEditing && c.edit ? (
@@ -111,17 +113,19 @@ export function DataTable<T extends { id?: number | string }>({
                             onCellCommit?.(row, c.key, value);
                             setEditing(null);
                           })
+                        ) : c.editable && isText ? (
+                          <EditableCell
+                            value={row[c.key]}
+                            type={typeof row[c.key] === "number" ? "number" : "text"}
+                            onCommit={(v) => {
+                              onCellCommit?.(row, c.key, v);
+                              setEditing(null);
+                            }}
+                          />
                         ) : (
-                          <button
-                            type="button"
-                            className="flex w-full items-center gap-1 text-left"
-                            disabled={!c.editable || !c.edit}
-                            onClick={() => c.edit && setEditing({ id: rid, key: c.key })}
-                            title={c.editable ? "Click to edit" : undefined}
-                          >
+                          <span className="block w-full truncate text-left">
                             {c.render ? c.render(row) : String(row[c.key] ?? "")}
-                            {c.editable && c.edit && <Pencil className="h-3 w-3 opacity-40" />}
-                          </button>
+                          </span>
                         )}
                       </td>
                     );
