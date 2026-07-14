@@ -1,22 +1,22 @@
+import { useEffect, useState } from "react";
 import { useConfig } from "@/hooks";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { Card } from "@/components/ui/Card";
-import { Flag, Boxes, Sparkles } from "lucide-react";
+import { Flag, Boxes, Sparkles, Layers } from "lucide-react";
+import { ipc } from "@/bindings/internal";
+import type { ModuleInfo, ConfigField } from "@/bindings/internal";
 
 /**
- * Structured App configuration surface (V4).
+ * Structured App configuration surface (V4-N3).
  *
  * Renders:
  *  - Active suite: read-only (no suite setter exists in the IPC contract).
  *  - Feature flags: interactive toggles via useConfig().setFlag.
  *  - Theme preset: read-only summary of the live theme (accent/surface/density).
- *
- * BLOCKER (out of leaf scope, single-owner backend+binding change required):
- *   rendering each module manifest's `config_fields` here is not possible —
- *   ModuleInfo in bindings/internal.ts does NOT include `config_fields`, so the
- *   frontend cannot read it without a backend + binding change. Tracked as a
- *   TODO: surface per-module config_fields once config_get_modules (or an
- *   extended modulesList) exposes them.
+ *  - Module configuration: read-only manifest `config_fields` schema per
+ *    module, fetched from `ipc.modulesList()`. Values are NOT persisted — there
+ *    is no per-module config-value store or setter IPC yet (DECISIONS §37/§38).
+ *    The schema is shown purely as documentation/discovery for now.
  */
 export function AppConfigPanel() {
   const { query, setFlag } = useConfig();
@@ -26,6 +26,32 @@ export function AppConfigPanel() {
   const flags = query.data?.feature_flags ?? {};
 
   const accentLabel = customAccent ?? accent;
+
+  // Module catalog — fetched read-only; no per-module config setter exists yet.
+  const [modules, setModules] = useState<ModuleInfo[]>([]);
+  const [modulesLoading, setModulesLoading] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    setModulesLoading(true);
+    ipc
+      .modulesList()
+      .then((list) => {
+        if (!cancelled) setModules(list ?? []);
+      })
+      .catch(() => {
+        if (!cancelled) setModules([]);
+      })
+      .finally(() => {
+        if (!cancelled) setModulesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const modulesWithSchema = modules.filter(
+    (m) => (m.config_fields?.length ?? 0) > 0
+  );
 
   return (
     <div className="space-y-5">
@@ -86,6 +112,58 @@ export function AppConfigPanel() {
         </div>
       </Card>
 
+      {/* Module configuration — read-only manifest schema */}
+      <Card padding="md">
+        <div className="mb-3 flex items-center gap-2">
+          <Layers className="h-4 w-4 text-violet-400" />
+          <h2 className="text-sm font-semibold text-[var(--text)]">
+            Module configuration
+          </h2>
+          <span className="ml-auto text-xs text-[var(--text-muted)]">
+            {modulesWithSchema.length} module(s) with schema
+          </span>
+        </div>
+        <p className="mb-3 text-sm text-[var(--text-muted)]">
+          Declared{" "}
+          <code className="rounded bg-[var(--bg)] px-1">config_fields</code> per
+          module manifest. Read-only schema — saving per-module config values
+          arrives next.
+        </p>
+
+        {modulesLoading ? (
+          <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--bg)] p-4 text-center text-sm text-[var(--text-muted)]">
+            Loading module catalog…
+          </div>
+        ) : modulesWithSchema.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-[var(--border)] bg-[var(--bg)] p-4 text-center text-sm text-[var(--text-muted)]">
+            No module config schemas declared.
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {modulesWithSchema.map((mod) => (
+              <div
+                key={mod.id}
+                className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3"
+              >
+                <div className="mb-2 flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-medium text-[var(--text)]">
+                    {mod.name}
+                  </span>
+                  <span className="font-mono text-xs text-[var(--text-muted)]">
+                    {mod.id}
+                  </span>
+                </div>
+                <div className="space-y-2">
+                  {(mod.config_fields ?? []).map((field) => (
+                    <ModuleConfigFieldRow key={field.key} field={field} />
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
+
       {/* Theme preset — read-only summary */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-[var(--border)] bg-[var(--surface)] px-4 py-3 text-xs text-[var(--text-muted)]">
         <Sparkles className="h-4 w-4 text-[var(--accent)]" />
@@ -96,6 +174,60 @@ export function AppConfigPanel() {
           <span className="font-medium text-[var(--text)]">{density}</span> density
         </span>
       </div>
+    </div>
+  );
+}
+
+/** Accent tokens per config-field type badge. */
+const TYPE_BADGE: Record<ConfigField["type"], string> = {
+  string: "bg-sky-400/15 text-sky-300",
+  number: "bg-emerald-400/15 text-emerald-300",
+  boolean: "bg-violet-400/15 text-violet-300",
+  select: "bg-amber-400/15 text-amber-300",
+  secret: "bg-rose-400/15 text-rose-300",
+};
+
+function ModuleConfigFieldRow({ field }: { field: ConfigField }) {
+  const badge = TYPE_BADGE[field.type] ?? "bg-[var(--bg)] text-[var(--text-muted)]";
+  const displayDefault =
+    field.type === "secret"
+      ? "••••••••"
+      : field.default === undefined
+        ? ""
+        : String(field.default);
+
+  return (
+    <div className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-[var(--text)]">{field.label}</span>
+        {field.required && (
+          <span className="text-[10px] font-medium uppercase tracking-wide text-rose-400">
+            required
+          </span>
+        )}
+        {field.secret && (
+          <span className="text-[10px] font-medium uppercase tracking-wide text-rose-300">
+            secret
+          </span>
+        )}
+        <span
+          className={`ml-auto rounded px-1.5 py-0.5 text-[10px] font-medium ${badge}`}
+        >
+          {field.type}
+        </span>
+      </div>
+      <div className="mt-1 font-mono text-xs text-[var(--text-muted)]">{field.key}</div>
+      {field.hint && (
+        <div className="mt-0.5 text-xs text-[var(--text-muted)]">{field.hint}</div>
+      )}
+      <input
+        type={field.type === "secret" ? "password" : "text"}
+        disabled
+        value={displayDefault}
+        placeholder="schema only — saving per-module config arrives next"
+        aria-label={`${field.label} (read-only schema)`}
+        className="mt-2 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-sm text-[var(--text-muted)] opacity-70"
+      />
     </div>
   );
 }

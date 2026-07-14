@@ -39,4 +39,14 @@ describe("AppConfigPanel", () => {
     expect(screen.getByText("flat")).toBeDefined();
     expect(screen.getByText("normal")).toBeDefined();
   });
+
+  it("renders the read-only module configuration section", async () => {
+    render(<AppConfigPanel />);
+    expect(screen.getByText("Module configuration")).toBeDefined();
+    // In the test (browser-mock) environment modulesList() resolves to [], so the
+    // honest empty-state is shown — the section must still be present and read-only.
+    expect(
+      await screen.findByText(/No module config schemas declared\./)
+    ).toBeDefined();
+  });
 });
