@@ -63,6 +63,15 @@ export interface Session {
   user_id: string;
   token: string;
   expires_at: string;
+  tenant_id?: string | null;
+  role?: string | null;
+}
+
+export interface UserSummary {
+  id: string;
+  username: string;
+  tenant_id?: string | null;
+  role: string;
 }
 
 export interface ProxyContentResult {
@@ -512,7 +521,17 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
         user_id: "admin",
         token: "mock-token",
         expires_at: new Date(Date.now() + 7 * 864e5).toISOString(),
+        tenant_id: "root",
+        role: "admin",
       } as unknown as T);
+    case "user_list":
+      return Promise.resolve([
+        { id: "admin", username: "admin", tenant_id: "root", role: "admin" },
+      ] as unknown as T);
+    case "user_create":
+    case "user_set_tenant":
+    case "user_set_role":
+      return Promise.resolve(undefined as unknown as T);
     case "license_status":
       return Promise.resolve({
         tier: "free",
@@ -623,6 +642,13 @@ export const ipc = {
   authLogout: (token: string) => invoke<void>("auth_logout", { token }),
   authSession: () => invoke<Session | null>("auth_session"),
   authForceChangeRequired: () => invoke<boolean>("auth_force_change_required"),
+  userList: () => invoke<UserSummary[]>("user_list"),
+  userCreate: (username: string, password: string, tenantId?: string | null, role?: string | null) =>
+    invoke<UserSummary>("user_create", { username, password, tenant_id: tenantId, role }),
+  userSetTenant: (userId: string, tenantId?: string | null) =>
+    invoke<void>("user_set_tenant", { user_id: userId, tenant_id: tenantId }),
+  userSetRole: (userId: string, role: string) =>
+    invoke<void>("user_set_role", { user_id: userId, role }),
   proxyContent: (url: string, maxAge?: number, force?: boolean) =>
     invoke<ProxyContentResult>("proxy_content", { url, max_age: maxAge, force }),
   queueEnqueue: (queue: string, payload: unknown) =>

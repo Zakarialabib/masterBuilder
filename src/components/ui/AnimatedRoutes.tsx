@@ -8,6 +8,7 @@ import { Settings } from "@/routes/Settings";
 import { Modules } from "@/routes/Modules";
 import { Catalog } from "@/routes/Catalog";
 import { Roles } from "@/routes/Roles";
+import { Users } from "@/routes/Users";
 import { Logs } from "@/routes/Logs";
 import { DatabaseStudio } from "@/routes/DatabaseStudio";
 import { CrudBuilder } from "@/routes/CrudBuilder";
@@ -73,6 +74,14 @@ export function AnimatedRoutes() {
               element={
                 <PageTransition>
                   <Roles />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/users"
+              element={
+                <PageTransition>
+                  <Users />
                 </PageTransition>
               }
             />

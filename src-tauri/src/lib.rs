@@ -197,6 +197,11 @@ pub fn run() {
             ipc::auth_logout,
             ipc::auth_session,
             ipc::auth_force_change_required,
+            // Phase D: user directory (multi-tenancy)
+            ipc::user_list,
+            ipc::user_create,
+            ipc::user_set_tenant,
+            ipc::user_set_role,
             // network
             ipc::proxy_content,
             // queue

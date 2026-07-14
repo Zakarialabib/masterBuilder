@@ -131,6 +131,112 @@ pub async fn auth_session(
     Ok(state.auth.current.read().clone())
 }
 
+// ---- Phase D: user directory (multi-tenancy) ----
+
+#[derive(Debug, Clone, Serialize)]
+pub struct UserSummary {
+    pub id: String,
+    pub username: String,
+    pub tenant_id: Option<String>,
+    pub role: String,
+}
+
+#[tauri::command]
+pub async fn user_list(
+    state: tauri::State<'_, AppState>,
+) -> Result<Vec<UserSummary>, AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let mut stmt = conn
+        .prepare("SELECT id, username, tenant_id, role FROM users ORDER BY username")
+        .map_err(|e| AppError::Database(e.to_string()))?;
+    let rows = stmt
+        .query_map([], |r| {
+            Ok(UserSummary {
+                id: r.get(0)?,
+                username: r.get(1)?,
+                tenant_id: r.get(2)?,
+                role: r.get::<_, String>(3)?,
+            })
+        })
+        .map_err(|e| AppError::Database(e.to_string()))?;
+    let mut out = Vec::new();
+    for row in rows {
+        out.push(row.map_err(|e| AppError::Database(e.to_string()))?);
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+pub async fn user_create(
+    username: String,
+    password: String,
+    tenant_id: Option<String>,
+    role: Option<String>,
+    state: tauri::State<'_, AppState>,
+) -> Result<UserSummary, AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
+    let hash = crate::auth::LocalProvider::hash(&password)
+        .map_err(|e| AppError::Auth(e.to_string()))?;
+    let now = chrono::Utc::now().to_rfc3339();
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    conn.execute(
+        "INSERT INTO users (id, username, password_hash, tenant_id, role, created_at, updated_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+        rusqlite::params![
+            uuid::Uuid::new_v4().to_string(),
+            username.clone(),
+            hash,
+            tenant_id.clone(),
+            role.clone().unwrap_or_else(|| "user".into()),
+            now,
+            now
+        ],
+    )
+    .map_err(|e| AppError::Database(e.to_string()))?;
+    let id: String = conn
+        .query_row("SELECT id FROM users WHERE username = ?1", [username.clone()], |r| r.get(0))
+        .map_err(|e| AppError::Database(e.to_string()))?;
+    Ok(UserSummary {
+        id,
+        username,
+        tenant_id,
+        role: role.unwrap_or_else(|| "user".into()),
+    })
+}
+
+#[tauri::command]
+pub async fn user_set_tenant(
+    user_id: String,
+    tenant_id: Option<String>,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    conn.execute(
+        "UPDATE users SET tenant_id = ?1, updated_at = ?2 WHERE id = ?3 OR username = ?3",
+        rusqlite::params![tenant_id, chrono::Utc::now().to_rfc3339(), user_id],
+    )
+    .map_err(|e| AppError::Database(e.to_string()))?;
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn user_set_role(
+    user_id: String,
+    role: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    conn.execute(
+        "UPDATE users SET role = ?1, updated_at = ?2 WHERE id = ?3 OR username = ?3",
+        rusqlite::params![role, chrono::Utc::now().to_rfc3339(), user_id],
+    )
+    .map_err(|e| AppError::Database(e.to_string()))?;
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn auth_force_change_required(state: tauri::State<'_, AppState>) -> Result<bool, AppError> {
     use crate::db::kv_get;
