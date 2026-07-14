@@ -329,24 +329,70 @@ impl ModuleRegistry {
     /// `Active`). The state machine makes repeated calls idempotent, so this is
     /// safe to invoke at boot and again after a rescan. Failed starts are logged
     /// (quarantined/failed modules keep their status) rather than aborting boot.
+    ///
+    /// Modules are started in **dependency order**: a module's required
+    /// dependencies are pulled into the start set and brought up first, so a
+    /// suite boots bottom-up (e.g. `db` before anything that builds on it).
+    /// Optional dependencies are not force-started. Dependency cycles are broken
+    /// safely (the offending modules start in arbitrary order) so boot never
+    /// deadlocks on a bad manifest.
     pub fn start_active(&self) {
-        let ids: Vec<String> = {
+        // Snapshot the start set + the registered-only required-dependency map.
+        let (seed, dep_map): (Vec<String>, HashMap<String, Vec<String>>) = {
             let e = self.entries.read();
             let s = self.status.read();
-            e.keys()
-                .filter(|id| {
-                    let always = e
-                        .get(*id)
-                        .map(|en| en.manifest.always_active)
-                        .unwrap_or(false);
-                    let active = *s.get(*id).unwrap_or(&ModuleStatus::Registered)
-                        == ModuleStatus::Active;
-                    always || active
+            let mut seed: Vec<String> = Vec::new();
+            for id in e.keys() {
+                let always = e
+                    .get(id)
+                    .map(|en| en.manifest.always_active)
+                    .unwrap_or(false);
+                let active = *s.get(id).unwrap_or(&ModuleStatus::Registered)
+                    == ModuleStatus::Active;
+                if always || active {
+                    seed.push(id.clone());
+                }
+            }
+            // Only required dependencies that are actually registered can be
+            // ordered within this set; the rest are ignored (out-of-set edges).
+            let dep_map: HashMap<String, Vec<String>> = e
+                .iter()
+                .map(|(id, en)| {
+                    let ds: Vec<String> = en
+                        .manifest
+                        .dependencies
+                        .iter()
+                        .filter(|d| d.required)
+                        .map(|d| d.module.clone())
+                        .filter(|m| e.contains_key(m))
+                        .collect();
+                    (id.clone(), ds)
                 })
-                .cloned()
-                .collect()
+                .collect();
+            (seed, dep_map)
         };
-        for id in ids {
+
+        // Expand the start set to include required dependencies so dependents
+        // can boot. Optional deps are left to start on demand.
+        let mut to_start = seed.clone();
+        let mut changed = true;
+        while changed {
+            changed = false;
+            for id in to_start.clone() {
+                if let Some(deps) = dep_map.get(&id) {
+                    for d in deps {
+                        if !to_start.contains(d) {
+                            to_start.push(d.clone());
+                            changed = true;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Topologically order so dependencies come up before dependents.
+        let ordered = master_modules::module::topo_order(&to_start, &dep_map);
+        for id in ordered {
             if let Err(e) = self.start(&id) {
                 tracing::warn!("auto-start {} failed: {}", id, e);
             }
