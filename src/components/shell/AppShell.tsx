@@ -1,5 +1,5 @@
 import { ReactNode } from "react";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink, useNavigate, useLocation } from "react-router-dom";
 import {
   LayoutDashboard,
   Boxes,
@@ -15,6 +15,7 @@ import {
   Moon,
   Menu,
   BookOpen,
+  CircleUser,
 } from "lucide-react";
 import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
@@ -43,7 +44,9 @@ export function AppShell() {
   const health = useHealth();
   const { data: modules, refetch } = useModules();
   const navigate = useNavigate();
+  const location = useLocation();
   const [knowledge, setKnowledge] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -56,80 +59,145 @@ export function AppShell() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const activeNav = nav.find((n) =>
+    n.end ? location.pathname === n.to : location.pathname.startsWith(n.to),
+  );
+
   return (
     <div className="flex h-full">
       <aside
         className={`${
           sidebarCollapsed ? "w-16" : "w-60"
-        } shrink-0 border-r border-neutral-800 bg-neutral-900/60 flex flex-col`}
+        } shrink-0 border-r border-[var(--border)] bg-[var(--surface)] flex flex-col`}
       >
-        <div className="flex items-center gap-2 p-4 font-semibold">
-          <button onClick={toggleSidebar} className="text-neutral-400 hover:text-white">
+        <div className="flex items-center gap-2 p-4 font-semibold text-[var(--text)]">
+          <button
+            onClick={toggleSidebar}
+            className="text-[var(--text-muted)] hover:text-[var(--text)]"
+            title={sidebarCollapsed ? "Expand" : "Collapse"}
+          >
             <Menu size={18} />
           </button>
-          {!sidebarCollapsed && <span>Master</span>}
+          {!sidebarCollapsed && (
+            <div className="flex items-center gap-2">
+              <span
+                className="inline-block h-2.5 w-2.5 rounded-full"
+                style={{ background: "var(--accent)" }}
+              />
+              <span>Master</span>
+            </div>
+          )}
         </div>
-        <nav className="flex-1 px-2 space-y-1">
+        <nav className="flex-1 overflow-y-auto px-2 py-1 space-y-0.5">
           {nav.map((n) => (
             <NavLink
               key={n.to}
               to={n.to}
               end={n.end}
               className={({ isActive }) =>
-                `flex items-center gap-3 rounded-md px-3 py-2 text-sm ${
+                `flex items-center gap-3 rounded-md px-3 py-2 text-sm transition-colors ${
                   isActive
-                    ? "bg-neutral-800 text-white"
-                    : "text-neutral-400 hover:bg-neutral-800/50 hover:text-white"
+                    ? "bg-[var(--accent-soft)] text-[var(--text)]"
+                    : "text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
                 }`
               }
             >
               <n.icon size={18} />
-              {!sidebarCollapsed && <span>{n.label}</span>}
+              {!sidebarCollapsed && <span className="truncate">{n.label}</span>}
             </NavLink>
           ))}
         </nav>
-        <div className="p-3 border-t border-neutral-800 space-y-1">
+        <div className="border-t border-[var(--border)] p-3 space-y-1">
           <button
             onClick={toggleDark}
-            className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-800/50 hover:text-white"
+            className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+            title={dark ? "Switch to light" : "Switch to dark"}
           >
             {dark ? <Sun size={18} /> : <Moon size={18} />}
-            {!sidebarCollapsed && <span>Theme</span>}
+            {!sidebarCollapsed && <span>{dark ? "Light mode" : "Dark mode"}</span>}
           </button>
           <button
             onClick={() => logout.mutate()}
-            className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-neutral-400 hover:bg-neutral-800/50 hover:text-white"
+            className="flex w-full items-center gap-3 rounded-md px-3 py-2 text-sm text-[var(--text-muted)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
           >
             <LogOut size={18} />
             {!sidebarCollapsed && <span>Logout</span>}
           </button>
         </div>
       </aside>
+
       <main className="flex-1 flex flex-col min-w-0">
-        <header className="flex items-center justify-between border-b border-neutral-800 px-5 py-3">
-          <CommandPalette />
-          <div className="flex items-center gap-3 text-xs">
-            <HealthDot ok={health.data?.db} label="DB" />
-            <HealthDot ok={health.data?.auth} label="Auth" />
-            <span className="text-neutral-400">
-              {modules?.length ?? 0} modules
-            </span>
-            <ThemeSwitcher />
-            <button
-              onClick={() => setKnowledge(true)}
-              className="rounded-md bg-neutral-800 px-2 py-1 text-neutral-300 hover:bg-neutral-700"
-              title="Knowledge (⌘?)"
-            >
-              <BookOpen className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => navigate("/settings")}
-              className="rounded-md bg-neutral-800 px-3 py-1 hover:bg-neutral-700"
-            >
-              Account
-            </button>
+        {/* Top bar: cleanly grouped into [search | breadcrumb | actions] */}
+        <header className="flex items-center gap-3 border-b border-[var(--border)] bg-[var(--surface)] px-4 py-2.5">
+          {/* Left: command palette */}
+          <div className="flex items-center gap-2">
+            <CommandPalette />
+          </div>
+
+          {/* Middle: current page title (derived from active route) */}
+          <div className="hidden md:flex flex-1 items-center gap-2 px-3 text-sm text-[var(--text-muted)]">
+            {activeNav && (
+              <>
+                <activeNav.icon size={14} className="text-[var(--text-muted)]" />
+                <span className="font-medium text-[var(--text)]">{activeNav.label}</span>
+              </>
+            )}
+          </div>
+
+          {/* Right: structured group of system + personal actions */}
+          <div className="ml-auto flex items-center divide-x divide-[var(--border)]">
+            {/* System status group */}
+            <div className="flex items-center gap-3 pr-3 text-xs">
+              <HealthDot ok={health.data?.db} label="DB" />
+              <HealthDot ok={health.data?.auth} label="Auth" />
+              <span className="text-[var(--text-muted)]">
+                <span className="font-medium text-[var(--text)]">{modules?.length ?? 0}</span>{" "}
+                modules
+              </span>
+            </div>
+
+            {/* Theme group (popover) */}
+            <div className="relative px-3">
+              <button
+                onClick={() => setThemeOpen((o) => !o)}
+                className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                title="Theme"
+              >
+                <Sun size={16} />
+              </button>
+              {themeOpen && (
+                <>
+                  <div
+                    className="fixed inset-0 z-40"
+                    onClick={() => setThemeOpen(false)}
+                  />
+                  <div className="absolute right-0 top-full z-50 mt-2 w-[420px] rounded-xl border border-[var(--border)] bg-[var(--surface)] p-3 shadow-2xl">
+                    <ThemeSwitcher />
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Knowledge + Account */}
+            <div className="flex items-center gap-1 pl-3">
+              <button
+                onClick={() => setKnowledge(true)}
+                className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                title="Knowledge (⌘?)"
+              >
+                <BookOpen size={16} />
+              </button>
+              <button
+                onClick={() => navigate("/settings")}
+                className="rounded-md p-1.5 text-[var(--text-muted)] hover:bg-[var(--surface-2)] hover:text-[var(--text)]"
+                title="Account"
+              >
+                <CircleUser size={16} />
+              </button>
+            </div>
           </div>
         </header>
+
         <div className="flex-1 overflow-auto p-5">{/* routed content */}</div>
       </main>
 
@@ -153,13 +221,13 @@ export function AppShell() {
 
 function HealthDot({ ok, label }: { ok?: boolean; label: string }) {
   return (
-    <span className="flex items-center gap-1">
+    <span className="flex items-center gap-1.5" title={`${label}: ${ok ? "ok" : "offline"}`}>
       <span
         className={`h-2 w-2 rounded-full ${
-          ok ? "bg-emerald-500" : "bg-neutral-600"
+          ok ? "bg-emerald-500" : "bg-neutral-500"
         }`}
       />
-      {label}
+      <span className="text-[var(--text-muted)]">{label}</span>
     </span>
   );
 }

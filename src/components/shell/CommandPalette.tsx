@@ -74,9 +74,13 @@ export function CommandPalette() {
     <>
       <button
         onClick={() => setOpen(true)}
-        className="flex items-center gap-2 rounded-md bg-neutral-800/60 px-3 py-1.5 text-sm text-neutral-400 hover:text-white"
+        className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm text-[var(--text-muted)] transition-colors hover:border-[var(--ring)] hover:text-[var(--text)]"
       >
-        <Search size={16} /> <span>Search… (⌘K)</span>
+        <Search size={14} />
+        <span className="hidden sm:inline">Search…</span>
+        <kbd className="hidden md:inline-flex items-center rounded border border-[var(--border)] bg-[var(--surface)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--text-muted)]">
+          ⌘K
+        </kbd>
       </button>
       {open && (
         <div
