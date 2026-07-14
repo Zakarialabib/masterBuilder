@@ -3,7 +3,8 @@ import { Database, Plus, Trash2, Table2, RefreshCw, KeyRound } from "lucide-reac
 import { useQueryClient } from "@tanstack/react-query";
 import { ipc } from "@/bindings/internal";
 import type { ColumnDef } from "@/bindings/internal";
-import { useTables, useTable, useRows, useCreateTable, useDropTable, useInsertRow, useDeleteRow } from "@/hooks/useDatabase";
+import { useTables, useTable, useCreateTable, useDropTable, useInsertRow } from "@/hooks/useDatabase";
+import { ModelTable } from "@/components/data/ModelTable";
 import { notify } from "@/stores/notifications";
 
 const TYPES = ["TEXT", "INTEGER", "REAL", "BOOLEAN", "BLOB"] as const;
@@ -19,12 +20,10 @@ export function DatabaseStudio() {
   const [newRow, setNewRow] = useState<Record<string, string>>({});
 
   const info = useTable(selected);
-  const rows = useRows(selected);
 
   const createTable = useCreateTable();
   const dropTable = useDropTable();
   const insertRow = useInsertRow();
-  const deleteRow = useDeleteRow();
 
   const addCol = () =>
     setCols((c) => [...c, { name: "", type: "TEXT", nullable: false, primary_key: false, unique: false }]);
@@ -220,56 +219,14 @@ export function DatabaseStudio() {
               </div>
             )}
 
-            {/* Rows table */}
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-sm">
-                <thead>
-                  <tr className="text-left text-xs uppercase opacity-60">
-                    {rows.data?.columns.map((c) => (
-                      <th key={c} className="border-b border-neutral-800 px-2 py-1">
-                        {c}
-                      </th>
-                    ))}
-                    <th className="border-b border-neutral-800 px-2 py-1" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.data?.rows.map((row: Record<string, unknown>, i) => (
-                    <tr key={i} className="hover:bg-neutral-800/40">
-                      {rows.data.columns.map((c) => (
-                        <td key={c} className="border-b border-neutral-900 px-2 py-1">
-                          {String(row[c] ?? "")}
-                        </td>
-                      ))}
-                      <td className="border-b border-neutral-900 px-2 py-1 text-right">
-                        <button
-                          onClick={() => deleteRow.mutateAsync({ table: selected, id: Number(row.id) })}
-                          className="text-rose-400"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {rows.data?.rows.length === 0 && (
-                    <tr>
-                      <td colSpan={99} className="px-2 py-6 text-center text-xs opacity-50">
-                        No rows yet — insert one above.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+            {/* Rows table — reusable editable DataTable bound to this table */}
+            <ModelTable table={selected} />
 
             {/* Schema evolution (phase H) */}
             <SchemaTools table={selected} onChanged={() => info.refetch()} />
 
             <button
-              onClick={() => {
-                rows.refetch();
-                info.refetch();
-              }}
+              onClick={() => info.refetch()}
               className="text-xs text-neutral-400 hover:text-neutral-200"
             >
               <RefreshCw className="inline h-3.5 w-3.5" /> Refresh
