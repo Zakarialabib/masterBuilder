@@ -9,7 +9,7 @@ function Probe() {
       <span data-testid="mode">{mode}</span>
       <span data-testid="accent">{accent}</span>
       <button onClick={() => setMode("light")}>toLight</button>
-      <button onClick={() => setAccent("blue")}>toBlue</button>
+      <button onClick={() => setAccent("sky")}>toSky</button>
     </div>
   );
 }
@@ -48,9 +48,9 @@ describe("ThemeProvider", () => {
       </ThemeProvider>,
     );
     act(() => {
-      fireEvent.click(screen.getByText("toBlue"));
+      fireEvent.click(screen.getByText("toSky"));
     });
-    expect(screen.getByTestId("accent").textContent).toBe("blue");
-    expect(document.documentElement.getAttribute("data-accent")).toBe("blue");
+    expect(screen.getByTestId("accent").textContent).toBe("sky");
+    expect(document.documentElement.getAttribute("data-accent")).toBe("sky");
   });
 });

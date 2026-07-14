@@ -1,21 +1,54 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-export type ThemeMode = "dark" | "light";
-export type AccentName = "violet" | "blue" | "emerald" | "rose" | "amber";
+/** Accent ids aligned with smeMaster COLOR_THEMES for sibling parity. */
+export type AccentName =
+  | "indigo"
+  | "violet"
+  | "rose"
+  | "emerald"
+  | "amber"
+  | "sky"
+  | "orange"
+  | "slate"
+  | "frost";
+
+export type ThemeMode = "dark" | "light" | "system";
+export type SurfaceStyle = "flat" | "glass";
+export type UiDensity = "compact" | "normal" | "relaxed";
 
 export interface ThemeState {
   mode: ThemeMode;
   accent: AccentName;
   /** Optional custom accent hex; overrides the preset when set. */
   customAccent?: string;
+  surface: SurfaceStyle;
+  density: UiDensity;
+  reduceMotion: boolean;
   radius: number; // px
 }
 
-export const ACCENTS: AccentName[] = ["violet", "blue", "emerald", "rose", "amber"];
+export const ACCENTS: AccentName[] = [
+  "indigo",
+  "violet",
+  "rose",
+  "emerald",
+  "amber",
+  "sky",
+  "orange",
+  "slate",
+  "frost",
+];
 
 const STORAGE_KEY = "master-theme";
 
-const defaults: ThemeState = { mode: "dark", accent: "violet", radius: 14 };
+const defaults: ThemeState = {
+  mode: "dark",
+  accent: "violet",
+  surface: "flat",
+  density: "normal",
+  reduceMotion: false,
+  radius: 14,
+};
 
 function load(): ThemeState {
   try {
@@ -31,27 +64,40 @@ interface Ctx extends ThemeState {
   setMode: (m: ThemeMode) => void;
   setAccent: (a: AccentName) => void;
   setCustomAccent: (hex: string | undefined) => void;
+  setSurface: (s: SurfaceStyle) => void;
+  setDensity: (d: UiDensity) => void;
+  setReduceMotion: (r: boolean) => void;
   setRadius: (px: number) => void;
 }
 
 const ThemeContext = createContext<Ctx | null>(null);
 
 /**
- * Single source of theming. Writes `data-theme` / `data-accent` on <html> and
- * sets the CSS vars (--accent / --radius) so the whole app + sibling UIs that
- * read these vars stay in sync. Persists to localStorage. Customizable: any
- * preset accent OR an arbitrary hex via `customAccent`.
+ * Single source of theming — shape mirrors smeMaster's ThemePreference
+ * (mode, colorTheme, surface flat/glass, density, reduceMotion) so the two
+ * apps share one design language. Writes data-* attributes on <html> +
+ * CSS vars, persists to localStorage. Customizable: any preset accent OR an
+ * arbitrary hex via `customAccent`.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ThemeState>(load);
 
   useEffect(() => {
     const root = document.documentElement;
-    root.setAttribute("data-theme", state.mode);
+    const resolvedMode =
+      state.mode === "system"
+        ? window.matchMedia("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light"
+        : state.mode;
+    root.setAttribute("data-theme", resolvedMode);
     root.setAttribute("data-accent", state.accent);
-    root.classList.toggle("dark", state.mode === "dark");
+    root.setAttribute("data-surface", state.surface);
+    root.setAttribute("data-density", state.density);
+    root.classList.toggle("dark", resolvedMode === "dark");
     root.style.setProperty("--accent", state.customAccent ?? "");
     root.style.setProperty("--radius", `${state.radius}px`);
+    root.style.setProperty("--reduce-motion", state.reduceMotion ? "1" : "0");
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
@@ -65,6 +111,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setMode: (mode) => setState((s) => ({ ...s, mode })),
       setAccent: (accent) => setState((s) => ({ ...s, accent, customAccent: undefined })),
       setCustomAccent: (customAccent) => setState((s) => ({ ...s, customAccent })),
+      setSurface: (surface) => setState((s) => ({ ...s, surface })),
+      setDensity: (density) => setState((s) => ({ ...s, density })),
+      setReduceMotion: (reduceMotion) => setState((s) => ({ ...s, reduceMotion })),
       setRadius: (radius) => setState((s) => ({ ...s, radius })),
     }),
     [state],

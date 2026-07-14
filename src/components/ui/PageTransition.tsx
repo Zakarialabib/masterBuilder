@@ -14,7 +14,7 @@ const pageVariants = {
 };
 
 export function PageTransition({ children }: { children: ReactNode }) {
-  const reduce = useReducedMotion();
+  const reduce = useReducedMotion() || getComputedStyle(document.documentElement).getPropertyValue("--reduce-motion") === "1";
   const variants = reduce
     ? { initial: { opacity: 0 }, enter: { opacity: 1 }, exit: { opacity: 0 } }
     : pageVariants;
