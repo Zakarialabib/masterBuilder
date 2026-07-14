@@ -1,7 +1,22 @@
 import { useRef, useState, type DragEvent } from "react";
-import { UploadCloud, FileText, Database, FileJson, Loader2, X } from "lucide-react";
+import {
+  UploadCloud,
+  FileText,
+  Database,
+  FileJson,
+  FileCheck2,
+  Loader2,
+  X,
+  ShieldCheck,
+  ShieldAlert,
+} from "lucide-react";
 import { ipc } from "@/bindings/internal";
-import type { DbImportKind, DbImportResult } from "@/bindings/internal";
+import type {
+  DbImportKind,
+  DbImportResult,
+  ModuleManifest,
+  ManifestSignature,
+} from "@/bindings/internal";
 import { notify, useNotify } from "@/stores/notifications";
 
 export interface ImportDropzoneProps {
@@ -11,15 +26,48 @@ export interface ImportDropzoneProps {
   onError?: (msg: string) => void;
 }
 
-type StagedFile = {
+type StagedDb = {
+  mode: "db";
   file: File;
   kind: DbImportKind;
   note: string;
 };
 
-const ACCEPT = ".sql,.db,.sqlite,.json";
+type StagedModule = {
+  mode: "module";
+  file: File;
+  manifest: ModuleManifest;
+  note: string;
+  /** null = not yet checked, boolean = Ed25519 verify result. */
+  signed: boolean | null;
+  verifying: boolean;
+};
 
-function detectKind(name: string): DbImportKind | null {
+type StagedFile = StagedDb | StagedModule;
+
+const ACCEPT = ".module,.json,.sql,.db,.sqlite";
+
+function looksLikeManifest(text: string): ModuleManifest | null {
+  try {
+    const obj = JSON.parse(text) as Record<string, unknown>;
+    // A module manifest exposes id + classification + capabilities and is NOT
+    // a DB table-bundle (which has `tables`). Keep these disjoint so a
+    // `{"tables":{}}` JSON still routes to the DB importer.
+    if (
+      typeof obj.id === "string" &&
+      typeof obj.classification === "string" &&
+      Array.isArray(obj.capabilities) &&
+      !("tables" in obj)
+    ) {
+      return obj as unknown as ModuleManifest;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+function detectDbKind(name: string): DbImportKind | null {
   const ext = name.toLowerCase().split(".").pop() ?? "";
   if (ext === "sql") return "Sql";
   if (ext === "db" || ext === "sqlite") return "Db";
@@ -57,9 +105,12 @@ async function readContent(file: File, kind: DbImportKind): Promise<string> {
 }
 
 /**
- * Controlled presentational dropzone for the V1 import flow. Selects a file,
- * shows a staged preview (detected kind + what will happen), then applies on an
- * explicit "Import" click. Consumes the existing `ipc.dbImportFile` binding.
+ * Controlled presentational dropzone. Selects a file, shows a staged preview
+ * (detected kind + what will happen), then applies on an explicit "Import"
+ * click. Consumes the existing `ipc.dbImportFile` binding for DB files, and the
+ * Ed25519 `ipc.moduleVerify` / `ipc.catalogInstall` surface for `.module` /
+ * manifest JSON dropped into the workspace — surfacing a clear
+ * signed ✓ / unsigned ⚠ state before install.
  */
 export function ImportDropzone({ onImported, onError }: ImportDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -68,24 +119,74 @@ export function ImportDropzone({ onImported, onError }: ImportDropzoneProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const pick = (file: File | undefined) => {
-    if (!file) return;
-    const kind = detectKind(file.name);
-    if (!kind) {
-      notify.error(
-        "Unsupported file",
-        `Expected .sql, .db, .sqlite or .json, got "${file.name}".`,
-      );
+  const pick = async (file: File | undefined) => {
+    if (!file || busy) return;
+    setError(null);
+
+    const dbKind = detectDbKind(file.name);
+    if (dbKind) {
+      setStaged({ mode: "db", file, kind: dbKind, note: noteFor(dbKind) });
       return;
     }
-    setError(null);
-    setStaged({ file, kind, note: noteFor(kind) });
+
+    // `.module` or a manifest-shaped `.json` → module verify/install flow.
+    if (file.name.toLowerCase().endsWith(".module") || dbKind !== null) {
+      try {
+        const text = await file.text();
+        const manifest = looksLikeManifest(text);
+        if (manifest) {
+          const stagedModule: StagedModule = {
+            mode: "module",
+            file,
+            manifest,
+            note: `Module manifest "${manifest.id}" will be verified and installed into the catalog.`,
+            signed: null,
+            verifying: true,
+          };
+          setStaged(stagedModule);
+          // Surface Ed25519 state immediately (don't block the UI on it).
+          if (manifest.signature) {
+            try {
+              const ok = await ipc.moduleVerify(
+                manifest,
+                manifest.signature as ManifestSignature,
+              );
+              setStaged((s) =>
+                s && s.mode === "module" && s.file === file
+                  ? { ...s, signed: ok, verifying: false }
+                  : s,
+              );
+            } catch {
+              setStaged((s) =>
+                s && s.mode === "module" && s.file === file
+                  ? { ...s, signed: false, verifying: false }
+                  : s,
+              );
+            }
+          } else {
+            setStaged((s) =>
+              s && s.mode === "module" && s.file === file
+                ? { ...s, signed: false, verifying: false }
+                : s,
+            );
+          }
+          return;
+        }
+      } catch {
+        // fall through to unsupported
+      }
+    }
+
+    notify.error(
+      "Unsupported file",
+      `Expected .module, .sql, .db, .sqlite or .json, got "${file.name}".`,
+    );
   };
 
   const onDrop = (e: DragEvent<HTMLDivElement>) => {
     e.preventDefault();
     setDragOver(false);
-    pick(e.dataTransfer.files?.[0]);
+    void pick(e.dataTransfer.files?.[0]);
   };
 
   const reset = () => {
@@ -96,23 +197,58 @@ export function ImportDropzone({ onImported, onError }: ImportDropzoneProps) {
   const onImport = async () => {
     if (!staged || busy) return;
     setBusy(true);
-    const id = notify.progress("Importing", staged.file.name);
-    try {
-      const content = await readContent(staged.file, staged.kind);
-      const res = await ipc.dbImportFile({ kind: staged.kind, content });
-      notify.success("Import complete", `Inserted into ${res.tables.length} tables`);
-      onImported?.(res);
-      reset();
-    } catch (e) {
-      const msg = String(e);
-      notify.error("Import failed", msg);
-      setError(msg);
-      onError?.(msg);
-    } finally {
-      setTimeout(() => useNotify.getState().dismiss(id), 600);
-      setBusy(false);
+    if (staged.mode === "db") {
+      const id = notify.progress("Importing", staged.file.name);
+      try {
+        const content = await readContent(staged.file, staged.kind);
+        const res = await ipc.dbImportFile({ kind: staged.kind, content });
+        notify.success("Import complete", `Inserted into ${res.tables.length} tables`);
+        onImported?.(res);
+        reset();
+      } catch (e) {
+        const msg = String(e);
+        notify.error("Import failed", msg);
+        setError(msg);
+        onError?.(msg);
+      } finally {
+        setTimeout(() => useNotify.getState().dismiss(id), 600);
+        setBusy(false);
+      }
+    } else {
+      // Module: verify (if not yet) then install into the catalog.
+      const id = notify.progress("Installing module", staged.manifest.id);
+      try {
+        let signed = staged.signed;
+        if (signed === null && staged.manifest.signature) {
+          signed = await ipc.moduleVerify(
+            staged.manifest,
+            staged.manifest.signature as ManifestSignature,
+          );
+          setStaged((s) => (s && s.mode === "module" ? { ...s, signed } : s));
+        }
+        if (signed === false && staged.manifest.signature) {
+          notify.error(
+            "Signature invalid",
+            `Manifest "${staged.manifest.id}" failed Ed25519 verification.`,
+          );
+        }
+        await ipc.catalogInstall(staged.manifest.id);
+        notify.success("Module installed", `${staged.manifest.name} is ready to use.`);
+        onImported?.({ statements: 0, tables: [] });
+        reset();
+      } catch (e) {
+        const msg = String(e);
+        notify.error("Install failed", msg);
+        setError(msg);
+        onError?.(msg);
+      } finally {
+        setTimeout(() => useNotify.getState().dismiss(id), 700);
+        setBusy(false);
+      }
     }
   };
+
+  const stagedModule = staged?.mode === "module" ? staged : null;
 
   return (
     <div className="space-y-3">
@@ -121,7 +257,7 @@ export function ImportDropzone({ onImported, onError }: ImportDropzoneProps) {
         type="file"
         accept={ACCEPT}
         className="hidden"
-        onChange={(e) => pick(e.target.files?.[0] ?? undefined)}
+        onChange={(e) => void pick(e.target.files?.[0] ?? undefined)}
       />
 
       {!staged ? (
@@ -149,8 +285,9 @@ export function ImportDropzone({ onImported, onError }: ImportDropzoneProps) {
         >
           <UploadCloud className="h-7 w-7 text-[var(--text-muted)]" />
           <p className="text-sm text-[var(--text)]">
-            Drop a <span className="font-medium">.sql</span>,{" "}
-            <span className="font-medium">.db</span>/.sqlite or{" "}
+            Drop a <span className="font-medium">.module</span>,{" "}
+            <span className="font-medium">.db</span>/.sqlite,{" "}
+            <span className="font-medium">.sql</span> or{" "}
             <span className="font-medium">.json</span> file here
           </p>
           <p className="text-xs text-[var(--text-muted)]">or click to browse</p>
@@ -159,15 +296,31 @@ export function ImportDropzone({ onImported, onError }: ImportDropzoneProps) {
         <div className="space-y-3 rounded-xl border border-[var(--border)] bg-[var(--bg)] p-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex min-w-0 items-center gap-2">
-              {staged.kind === "Sql" && <FileText className="h-4 w-4 shrink-0 text-emerald-400" />}
-              {staged.kind === "Db" && <Database className="h-4 w-4 shrink-0 text-sky-400" />}
-              {staged.kind === "Bundle" && <FileJson className="h-4 w-4 shrink-0 text-violet-400" />}
+              {staged.mode === "db" ? (
+                staged.kind === "Sql" ? (
+                  <FileText className="h-4 w-4 shrink-0 text-emerald-400" />
+                ) : staged.kind === "Db" ? (
+                  <Database className="h-4 w-4 shrink-0 text-sky-400" />
+                ) : (
+                  <FileJson className="h-4 w-4 shrink-0 text-violet-400" />
+                )
+              ) : (
+                <FileCheck2 className="h-4 w-4 shrink-0 text-amber-400" />
+              )}
               <div className="min-w-0">
                 <div className="truncate text-sm font-medium text-[var(--text)]">
                   {staged.file.name}
                 </div>
                 <div className="text-xs text-[var(--text-muted)]">
-                  Detected: <span className="font-medium">{staged.kind}</span>
+                  {staged.mode === "db" ? (
+                    <>
+                      Detected: <span className="font-medium">{staged.kind}</span>
+                    </>
+                  ) : (
+                    <>
+                      Module: <span className="font-medium">{staged.manifest.id}</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -181,6 +334,34 @@ export function ImportDropzone({ onImported, onError }: ImportDropzoneProps) {
               </button>
             )}
           </div>
+
+          {/* Ed25519 surfacing for module manifests */}
+          {stagedModule && (
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium ${
+                stagedModule.verifying
+                  ? "bg-white/[0.06] text-[var(--text-muted)]"
+                  : stagedModule.signed
+                    ? "bg-emerald-500/15 text-emerald-300"
+                    : "bg-amber-500/15 text-amber-300"
+              }`}
+              title="Ed25519 manifest signature"
+            >
+              {stagedModule.verifying ? (
+                <>
+                  <Loader2 className="h-3 w-3 animate-spin" /> Verifying…
+                </>
+              ) : stagedModule.signed ? (
+                <>
+                  <ShieldCheck className="h-3 w-3" /> Signed ✓
+                </>
+              ) : (
+                <>
+                  <ShieldAlert className="h-3 w-3" /> Unsigned ⚠
+                </>
+              )}
+            </span>
+          )}
 
           <p className="text-xs text-[var(--text-muted)]">{staged.note}</p>
 
@@ -197,7 +378,7 @@ export function ImportDropzone({ onImported, onError }: ImportDropzoneProps) {
               className="flex items-center gap-1.5 rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white transition-colors hover:bg-emerald-500 disabled:opacity-60"
             >
               {busy && <Loader2 className="h-4 w-4 animate-spin" />}
-              {busy ? "Importing…" : "Import"}
+              {busy ? "Working…" : staged.mode === "db" ? "Import" : "Install module"}
             </button>
             <button
               onClick={reset}
