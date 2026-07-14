@@ -9,8 +9,8 @@
 
 ```powershell
 # Frontend
-pnpm install
-pnpm dev
+npm install
+npm run dev
 
 # Backend (Tauri host)
 cd src-tauri
