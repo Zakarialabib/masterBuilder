@@ -25,9 +25,10 @@ knows what the box contains, and where it belongs — before opening it.
 
 Master's whole point is *own everything without forking*: features ship as
 **modules** that plug into one core. A module is portable — the same manifest
-contract is shared by **Simple-Signage**, **smeMaster**, and **Master**, so a
-module written for one runs in the others unchanged (that portability is the
-"convergent kernel" goal; see `docs/MODULAR-COMPARISON-AND-ROADMAP.md`).
+contract is a single reference pattern (read-only), so the same module design
+can be studied across the reference repos **Simple-Signage** and **smeMaster**
+without being ported (that's the "convergent kernel" goal; see
+`docs/platform/modular-comparison-and-roadmap.md`).
 
 The manifest is what makes that portable: it describes the module in a
 Tauri-free, app-agnostic way. The runtime (`crates/modules` SDK) parses it; the
@@ -142,9 +143,9 @@ RBAC enforces use.
 
 ## 8. Source of truth
 
-- Contract: `docs/modules/MODULE-CONTRACT.md`
-- System + lifecycle: `docs/modules/MODULE-SYSTEM.md`
-- Signing + capability gate: `docs/modules/MODULE-SIGNING.md`
+- Contract: `docs/modules/module-contract.md`
+- System + lifecycle: `docs/modules/module-system.md`
+- Signing + capability gate: `docs/modules/module-signing.md`
 - Roadmap: `docs/ROADMAP.md` (R = catalog capstone + T = RBAC both shipped; next: R-cont remote registry, T-cont boundary enforcement, U, CV, EX)
 - Code: `crates/modules/src/lib.rs` (manifest struct), `src-tauri/src/modules/mod.rs`
   (registry + `CrmModule`), `src-tauri/src/catalog.rs` (catalog IPC),

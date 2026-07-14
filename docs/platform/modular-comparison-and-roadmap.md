@@ -1,3 +1,5 @@
+> ⚠️ STATUS: SUPERSEDED — Master is the product (a builder app), not a portable kernel. The convergence / "port the SDK into Simple-Signage & smeMaster" thesis was dropped 2026-07-14 (DECISIONS §51). Sibling repos are read-only reference material only. This document is retained for historical context.
+
 # Master — Modularity Comparison & Gap-Fill Roadmap
 
 This document does three things:
@@ -9,7 +11,7 @@ This document does three things:
 2. **Proposes a gap-fill roadmap** grounded in the project's own audit
    ([DECISIONS.md §20](./DECISIONS.md)) and the patterns the comparison surfaces, extending the
    existing phase plan (A–O) without re-litigating what is already done.
-3. **Frames Master as the convergent core** for its two sibling apps —
+3. **Framed Master as the convergent core (DROPPED — DECISIONS §51)** for its two sibling apps —
    **smeMaster** (business suite: CRM, mail, invoicing, automation) and **Simple-Signage**
    (digital signage: displays, playlists, cameras, vision) — and lays out the path to an
    *award-winning open-source business modular app*, applying the comparison's best practices.
@@ -22,7 +24,7 @@ This document does three things:
 > Sibling context: `c:/laragon/www/smeMaster` (652 Rust IPC commands / 14 domain modules per its
 > `docs/06-ROADMAP/09-master-plan.md`) and `c:/laragon/www/simple-signage` (VitePress docs +
 > `modularized.md` + `sdk/signage-source-sdk`). Master's `module-manifests/` is the **union** of
-> both apps' features — the catalog the convergence targets.
+> both apps' features — but these sibling repos are READ-ONLY reference material only (DECISIONS §51).
 
 ---
 
@@ -303,7 +305,7 @@ into Master so it becomes an award-winning open-source *business* modular app?**
 
 ## 3.1 The thesis: one core, two suites, one catalog
 
-`Master` is not a third app — it is the **shared kernel** both siblings should boot against.
+`Master` is the product (a builder app) — the shared-kernel thesis is dropped (DECISIONS §51).
 [ARCHITECTURE.md §5](./ARCHITECTURE.md) already states this ("One core, many apps") and exposes
 `AppConfig.active_suite` (signage | crm | …) as the switch. The evidence that it is real, not
 aspirational:
@@ -318,7 +320,7 @@ aspirational:
   warns about ("smeMaster 773-command explosion"). The `Module` trait + EventBus + capability-bus
   in PLAN phases L/M is the *antidote*: features stop being 652 bespoke commands and become
   behavior the host calls through one contract.
-- **Simple-Signage is the portability proof.** Its `sdk/signage-source-sdk` ("author once,
+- **Simple-Signage is a read-only reference-pattern example (DECISIONS §51).** Its `sdk/signage-source-sdk` ("author once,
   register many") is the exact pattern PLAN §3 absorbed into the module model, and its
   `modularized.md` defines the manifest schema Master parses. The signage vertical is the
   demonstration that the same core powers a *completely different* business.
@@ -329,7 +331,7 @@ aspirational:
 ## 3.2 Manifest → suite map (the convergence catalog)
 
 Master's 60+ manifests classify cleanly into the three tiers the convergence needs. This is the
-backlog for porting each sibling feature into a Master module.
+backlog for porting each sibling feature into a Master module (dropped — reference read-only, DECISIONS §51).
 
 | Suite | Manifests (id) | Source app |
 |-------|----------------|-----------|
@@ -344,7 +346,7 @@ the business port wave (§3.4 CV5).
 
 ## 3.3 Convergence strategy (four moves)
 
-1. **Extract the shared kernel.** The "core essentials" (db/auth/logging/config/network/queue/
+1. **Extract the shared kernel.** *(DROPPED §51 — reference sibling patterns read-only; do not copy code into Master.)* The "core essentials" (db/auth/logging/config/network/queue/
    windows/events/licensing/orchestrator/state) are *duplicated* in both siblings
    (`smeMaster/src-tauri/commands/core.rs`, `db/`, `licensing/`, `events/`, `orchestrator/`;
    `simple-signage/src-tauri/src/{config,events,orchestrator,licensing,state,logging}.rs`). Promote
@@ -354,7 +356,7 @@ the business port wave (§3.4 CV5).
    selects which *app-essentials* layer loads. Business features are gated by their existing
    `feature_flags` (`enable_crm`, `enable_displays`, …) already present in the manifests — no new
    schema needed.
-3. **Port features as `Module`s, not commands.** Each sibling feature (e.g. smeMaster's
+3. **Port features as `Module`s, not commands.** *(DROPPED §51 — reference sibling patterns read-only; do not copy code into Master.)* Each sibling feature (e.g. smeMaster's
    `commands/crm.rs` + `src/features/crm`, simple-signage's `src-tauri/src/display` + `playlist`)
    becomes a real `Module` against the Master trait, reusing its *reference implementation* as the
    port source. The sibling UI consumes it unchanged via the stable IPC/Model contract.
@@ -374,12 +376,12 @@ The K–U phases from Part 2 remain the technical backbone. Two cross-cutting tr
 
 | Phase | Track | Deliverable | Depends on |
 |-------|-------|-------------|------------|
-| **CV1** | Convergence | Shared-kernel extraction: lift the duplicated core-essentials from both siblings into Master; `active_suite` boot switch wired | K (bundle-correct paths) |
-| **CV2** | Convergence | **Pilot business module — CRM**: implement `crm.json` as a real `Module` reusing smeMaster's `commands/crm.rs` + `features/crm` as reference; tables/events/config flow through Master | L (trait + EventBus) |
-| **CV3** | Convergence | **Pilot signage module — Display/Playlist**: implement `display.json` (+`playlist`) reusing simple-signage's `display`/`playlist`; reacts to `scheduler:activated` via Master EventBus | L |
+| **CV1** | Convergence (DROPPED §51) | Shared-kernel extraction: lift the duplicated core-essentials from both siblings into Master; `active_suite` boot switch wired | K (bundle-correct paths) |
+| **CV2** | Convergence (DROPPED §51) | **Pilot business module — CRM**: reference smeMaster's `commands/crm.rs` + `features/crm` as read-only pattern; tables/events/config flow through Master | L (trait + EventBus) |
+| **CV3** | Convergence (DROPPED §51) | **Pilot signage module — Display/Playlist**: reference simple-signage's `display`/`playlist` as read-only pattern; reacts to `scheduler:activated` via Master EventBus | L |
 | **CV4** | Convergence | App-suite selection + `feature_flags` gating: same binary serves `crm` and `signage` suites; Modules page filters by suite | CV1–CV3 |
-| **CV5** | Convergence | **Full port wave** (dependency-ordered): Business (`contacts→campaigns→calendar→tasks→invoicing→accounting→pos→mail{imap,smtp,pgp,jmap,ms_graph}→deliverability→vault→workflows→automation→ai/rag→compliance→oauth→pairing→sync_engine`, + add `erp`/`company`); Signage (`media→camera→channel→hardware→vision→ai_local/gateway→autonomous→scheduler→export→sync`) | CV4, M (structured query) |
-| **EX1** | Excellence | Docs site: adopt simple-signage's VitePress structure; consolidate the 6 `docs/*.md` into a navigable handbook + a **module-authoring guide** | — |
+| **CV5** | Convergence (DROPPED §51) | **Full port wave** (dependency-ordered): Business (`contacts→campaigns→calendar→tasks→invoicing→accounting→pos→mail{imap,smtp,pgp,jmap,ms_graph}→deliverability→vault→workflows→automation→ai/rag→compliance→oauth→pairing→sync_engine`, + add `erp`/`company`); Signage (`media→camera→channel→hardware→vision→ai_local/gateway→autonomous→scheduler→export→sync`) | CV4, M (structured query) |
+| **EX1** | Excellence | Docs site: adopt simple-signage's VitePress structure; consolidate the 14 `docs/*.md` into a navigable handbook + a **module-authoring guide** | — |
 | **EX2** | Excellence | i18n pipeline: adopt smeMaster's locale set (ar/en/fr/it/ja) + module-manifests ship translations (closes Part 2 Phase T i18n gap) | — |
 | **EX3** | Excellence | Tests + CI: adopt both siblings' vitest + playwright + `release-please` + CI workflows into Master | — |
 | **EX4** | Excellence | Security posture: adopt SECURITY.md + SECURITY-AUDIT + signing (closes Part 2 Phase Q trust gap) | Q |
@@ -387,7 +389,7 @@ The K–U phases from Part 2 remain the technical backbone. Two cross-cutting tr
 | **EX6** | Excellence | Governance/license: CODEOWNERS, CONTRIBUTING, AGENTS.md, clear LICENSE, ADOPTERS list | — |
 
 > **Why CV before more features:** until CV1–CV3 land, Master is a skeleton and the siblings stay
-> forked. The pilot modules (CV2/3) *prove the porting pattern* on the two highest-value features
+> forked. The pilot modules (CV2/3) were intended to *prove the porting pattern* on the two highest-value features
 > (business CRM, signage Display) so CV5 is mechanical, not exploratory. Run **K and CV1 in
 > parallel** — K makes paths bundle-correct, CV1 moves shared code in; they meet at the boot switch.
 
@@ -407,7 +409,7 @@ run.
 | 6 | Access control (RBAC / multi-tenant) | Odoo, Directus, Salesforce | ❌ flags only | **T** |
 | 7 | Observability | Grafana, Kubernetes | ❌ health hardcoded | **U** |
 | 8 | Internationalization | Drupal, WordPress, smeMaster (ar/en/fr/it/ja) | ⚠️ `i18n.ts`, no module i18n | EX2 / T |
-| 9 | Documentation | simple-signage VitePress, smeMaster 40+ md | ⚠️ 6 md, no site | **EX1** |
+| 9 | Documentation | simple-signage VitePress, smeMaster 40+ md | ⚠️ 14 md, no site | **EX1** |
 | 10 | Tests / CI | both siblings (vitest+playwright+release-please) | ⚠️ check/tsc/vite only | **EX3** |
 | 11 | Security posture | both siblings (SECURITY.md / AUDIT) | ⚠️ partial | **EX4** / Q |
 | 12 | Accessibility | simple-signage accessibility primitives | ❌ none | **EX5** |
@@ -426,7 +428,7 @@ You do not start the Excellence track from zero — both apps already ship what 
 
 - **smeMaster** → 2,470 TS + 735 Rust tests, locale set (ar/en/fr/it/ja), 40+ docs, SECURITY.md +
   SECURITY-AUDIT.md, AGENTS.md, CONTRIBUTING.md, LICENSE, and the *reference implementations* for
-  every business module (the port source for CV5).
+  every business module (read-only reference, not ported — DECISIONS §51).
 - **Simple-Signage** → VitePress docs site, `modularized.md` (the manifest schema),
   `sdk/signage-source-sdk`, accessibility primitives, CI/release workflows, and the *reference
   implementations* for every signage module.
@@ -435,7 +437,7 @@ Master's job is to **be the kernel and adopt the hygiene** — not to rebuild ei
 
 ## 3.7 Recommended next action (concrete)
 
-1. **Start K + CV1 in parallel.** K makes resource paths bundle-correct; CV1 moves the duplicated
+1. **Start K + CV1 in parallel.** *(DROPPED §51 — the CV convergence track was dropped; Master is a builder app and siblings are read-only reference.)* K makes resource paths bundle-correct; CV1 would have moved the duplicated
    shared kernel out of both siblings into Master and wires `active_suite`.
 2. **As soon as L lands, run CV2 (CRM) and CV3 (Display) as the pilot ports.** These prove the
    `Module`-trait + EventBus + manifest-driven pattern on the two flagship features.

@@ -9,7 +9,7 @@
 ## 1. Overview
 
 - **One-line purpose:** A module system where a module is *behavior* (a Rust trait), not just metadata, running embedded, sidecar, or standalone behind one `Module` trait.
-- **Why it exists:** To own every feature without forking — Simple-Signage and SME-Master reuse the same core-essentials modules and differ only in their app layer (`docs/MODULE-SYSTEM.md` §1). Phase L/§4 of `PLAN.md` delivers the runtime seam.
+- **Why it exists:** To own every feature without forking — Master provides a single core that sibling reference apps (Simple-Signage, SME-Master) also model, differing only in their app layer (`docs/MODULE-SYSTEM.md` §1). Phase L/§4 of `PLAN.md` delivers the runtime seam.
 - **Layer:** core SDK (`crates/modules`) + host registry (`src-tauri/src/modules`) + module UI (`src/routes/Modules.tsx`).
 
 ## 2. Scope
@@ -98,7 +98,7 @@ in-process (`subscribe`/`publish`) and fans every event to registered `EventHand
 | Kind | Name (convention) | Notes |
 |------|-------------------|-------|
 | Module id | `snake_case` | `module-manifests/<id>.json` (e.g. `crm.json` → id `crm`) |
-| Manifest file | `module-manifests/<id>.json` | 65 manifests; `id` == file stem (`NAMING-CONVENTION.md` §2) |
+| Manifest file | `module-manifests/<id>.json` | 60 manifests; `id` == file stem (`NAMING-CONVENTION.md` §2) |
 | IPC commands | `snake_case` `<domain>_<verb>` | `modules_list`, `module_status`, `module_ensure_active`, `module_start`, `module_stop`, `module_restart`, `module_sign`, `module_verify` (`src-tauri/src/ipc/mod.rs`) |
 | Capabilities | `snake_case` enum | `schema_provision`, `db_read`, `db_write`, `emit`, `entitlement`, `network_fetch`, `*` (`Capability`, `module.rs:22`) |
 | Tables | `snake_case` plural, `<mod>_`-prefixed | `crm_contacts`, `crm_deals`; framework table `module_status` (`mod.rs:27`) |

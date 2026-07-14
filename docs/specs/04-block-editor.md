@@ -2,7 +2,7 @@
 
 > Drag-and-drop page composition. One of Master's three builders (with
 > DatabaseBuilder and CrudBuilder). Blocks serialize to JSON — the portable page
-> model shared across the Simple-Signage / smeMaster suites.
+> model — the same page-builder abstraction used by the Simple-Signage / smeMaster reference patterns.
 
 ---
 
@@ -40,7 +40,7 @@
 The editor is a self-contained React route. Blocks are plain data; dnd-kit only
 reorders the `Block[]` array (`arrayMove` on `DragEndEvent`). Import/export crosses
 the IPC seam via the SDK `AssetBundle` shape (`src/lib/assets.ts`), so the same
-bundle format travels to Simple-Signage / smeMaster.
+bundle format aligns with the Simple-Signage / smeMaster reference patterns.
 
 ```tsx
 // src/routes/BlockEditor.tsx

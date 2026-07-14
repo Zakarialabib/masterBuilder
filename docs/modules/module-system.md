@@ -1,6 +1,6 @@
 # Module System
 
-Consolidated from `modularized.md` §1–§4 and the 65 manifests in
+Consolidated from `modularized.md` §1–§4 and the 60 manifests in
 `module-manifests/`. This is the contract that Sub-project #2 turns into a real
 registry/transport. The current `master` only has the **SDK crate + a stub** — see §6.
 
@@ -13,8 +13,9 @@ ship as *modules* that plug into one core. A module is a self-contained unit wit
 its own tables, events, and config, that can be **activated on demand** (embedded),
 run as a **separate process** (sidecar), or even **standalone** (its own Tauri app).
 
-- **One core, many apps.** Simple Signage and SME Master both reuse the same
-  core-essentials modules; they differ only in their app-essentials layer.
+- **One core, many apps.** Simple Signage and SME Master are read-only reference
+  repos that reuse the same core-essentials module design; they differ only in
+  their app-essentials layer.
 - **Cross-app reuse.** A module can declare `cross_app: true` and be shared.
 - **Runtime extension.** Users can add tables/features without a code deploy (the
   dynamic-DB + block-editor story from the brief).
@@ -124,7 +125,9 @@ Registered ──start──▶ Starting ──ok──▶ Active ──stop─�
 | **Sidecar** | Separate binary, host launches it, IPC over a local channel/port | Heavy/long-running/isolated work (engines, AI) | Isolation, can use other languages, survives host reload | More moving parts, process mgmt |
 | **Standalone** | Its own Tauri binary sharing the SDK | Entirely separate surfaces (e.g. a signage player vs studio) | Full app per surface | Largest footprint |
 
-`src-tauri/src/modules/transport.rs` currently holds only the trait declaration.
+`src-tauri/src/modules/mod.rs` currently holds only the `CapabilityGate`
+(`impl ModuleTransport for CapabilityGate`) wrapping `HostTransport`; the
+`ModuleTransport` trait itself is defined in `crates/modules/src/module.rs`.
 The embedded path uses `master_modules`; sidecar/standalone binaries will also
 depend on `master_modules` so the manifest contract is identical everywhere.
 
@@ -132,7 +135,7 @@ depend on `master_modules` so the manifest contract is identical everywhere.
 
 | Capability | Today | Sub-project #2 |
 |------------|-------|----------------|
-| Manifest format | ✅ `master_modules` struct + 65 JSONs | richer schema (modes, sidecar, cross_app) |
+| Manifest format | ✅ `master_modules` struct + 60 JSONs | richer schema (modes, sidecar, cross_app) |
 | Boot scan | ✅ scans `module-manifests/`, marks `always_active` | dependency-ordered activation |
 | Status/info | ✅ `modules_list` / `module_status` | real start/stop transitions |
 | Transport | ❌ trait only | embedded + sidecar launchers |

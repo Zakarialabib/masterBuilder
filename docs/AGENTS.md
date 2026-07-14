@@ -1,9 +1,19 @@
 # AGENTS.md — Multi-agent orchestration for Master
 
-This file is the operating manual for running the Master build with multiple
-AI agents in parallel. It exists because the project is large (Rust host +
-React frontend + shared `master-modules` SDK + signage SDK) and several
-independent surfaces can be built at once **if** file ownership is respected.
+This file is the operating manual for running the **Master** build with multiple
+AI agents in parallel. Master is a **builder app**: onboarding → scaffolding →
+discover → import → module-manifest runtime, with a **dev-mode toggle** that
+hides all builder surfaces ("secret sauce") from end-users. It exists because
+the project is large (Rust host + React frontend + `master-modules` SDK) and
+several independent surfaces can be built at once **if** file ownership is
+respected.
+
+> **Scope (2026-07-14):** Master is the **product**, not a portable kernel. The
+> earlier "convergence / port the SDK into Simple-Signage & smeMaster" thesis is
+> **DROPPED** (DECISIONS §51). The sibling repos `/c/laragon/www/Simple-Signage`
+> and `/c/laragon/www/smeMaster` are **READ-ONLY reference material** for
+> component patterns — never ported. Use them to build better versions *inside*
+> Master. The `docs/platform/*` docs are SUPERSEDED (retained for history).
 
 Read this **before** launching or writing an agent. The rules below are what
 keep a parallel run from producing a tree that no longer compiles.
@@ -128,6 +138,7 @@ origin dev` once all chunks in the batch are green.
 | Master-class surfaces | Four interdependent pages: ModulePage (hub) · Config (aggregator) · Theming (token layer) · Crud (table editor) — cross-wired, award-class UX | `ModulePage.tsx`, `Config.tsx` (new), `Theming.tsx` (new), `CrudBuilder.tsx`, `PageTransition.tsx`, `AnimatedRoutes.tsx`, `AppShell.tsx` | **done** (§48) |
 | Liquid-glass theming + core surfacing | Robust liquid-glass engine (`--glass-*` + `Glass` + `glassIntensity`) applied to desktop/app/crud; UI surfacing of topological boot order (`topoOrder` + Start-all-ordered) + RBAC on lifecycle (lock when actor lacks `module:control`) | `globals.css`, `ThemeProvider.tsx`, `Glass.tsx` (new), `Theming.tsx`, `AppShell.tsx`, `CommandPalette.tsx`, `Modal.tsx`, `ConfirmDialog.tsx`, `ModulePage.tsx`, `Config.tsx`, `Catalog.tsx`, `CrudBuilder.tsx`, `Modules.tsx`, `internal.ts`, `topoOrder.ts` (new) | **done** (§50) |
 | Builder-app pivot | Dev-mode gate (`devMode` in `useUi` + `AppShell` dev-only nav filter + Builder toggle) hides builder surfaces from end-users; four builder stages: onboarding (SetupWizard → scaffold suite → land in builder), scaffold (Modules/ModuleCard per-module + bulk Scaffold via `moduleStart`), discover/import (Catalog + ImportDropzone + Ed25519 signed/unsigned), manifest authoring (ModulePage Scaffold + manifest editor + read-only component-library reference from Simple-Signage/smeMaster) | `stores/index.ts`, `AppShell.tsx`, `SetupWizard.tsx`, `Modules.tsx`, `ModuleCard.tsx`, `Catalog.tsx`, `ImportDropzone.tsx`, `ModulePage.tsx` | **done** (§51) |
+| **DROPPED** — convergence/port thesis | The "port `master-modules` SDK into Simple-Signage & smeMaster" / CV horizon is **dropped** (2026-07-14, DECISIONS §51). Master is the product; siblings are read-only reference. `docs/platform/*` retained as SUPERSEDED history. | — | **dropped** |
 | T-cont / R-cont | User-directory/workspaces for real actors; spread `require_feature` to all IPC; promote `catalog_fetch` to a full remote registry (versioning/update) | mixed | next |
 
 > DX track (V1–V5) is fully shipped and verified on `origin/dev` (DECISIONS §37–§40). R (§41) and T (§42) shipped as first slices. The orchestration loop now maintains the **dashboard/sidebar/settings** surface and the **module → DB → CRUD** discoverability bridge so any imported module's tables are editable in CrudBuilder.

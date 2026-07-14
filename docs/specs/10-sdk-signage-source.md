@@ -1,7 +1,7 @@
 # Spec — `signage-source-sdk`
 
 > The SDK that makes "author once, register many" a module pattern: sources
-> declare a manifest and are consumed by the signage player, converging into
+> declare a manifest and are consumed by the signage player, integrated into
 > Master's module system. Code-verified against `sdk/signage-source-sdk/`.
 
 ---

@@ -1,3 +1,5 @@
+> ⚠️ STATUS: SUPERSEDED — Master is the product (a builder app), not a portable kernel. The convergence / "port the SDK into Simple-Signage & smeMaster" thesis was dropped 2026-07-14 (DECISIONS §51). Sibling repos are read-only reference material only. This document is retained for historical context.
+
 # Packages & Crates Analysis (for Modularity)
 
 > Analyzed via the **context7** MCP against current upstream docs. The single

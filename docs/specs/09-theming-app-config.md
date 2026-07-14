@@ -13,7 +13,7 @@
 - **Why it exists:** today appearance is one boolean (`useUi.dark`) and configuration
   is hand-coded in `Settings.tsx`. Both phases close the DX gap so the same binary can
   serve multiple suites with branded, per-suite themes and real module config — see
-  PLAN §4.1 V3/V4 and the CV4 convergence goal (shared binary, `active_suite`).
+  PLAN §4.1 V3/V4 and the CV4 goal (shared binary, `active_suite`).
 - **Layer:** core (store + CSS) overlapped by the module/builder surface (Settings UI).
 
 ## 2. Scope

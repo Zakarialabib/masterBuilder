@@ -111,5 +111,6 @@ verified chunks and pushes to `origin/dev`.
 One manifest in → one consistent, themeable, editable, automatable surface
 out. No 59 hand-written pages. The 5 bespoke example pages (Contacts/Tasks/
 Displays/Playlists/Invoices) remain as showcase UX; everything else is served
-by the core. This is what makes Master a *builder* for smeMaster + Simple-Signage
+by the core. This is what makes Master a *builder* — modeled on the same
+core design used in the Simple-Signage / smeMaster reference repos (read-only),
 rather than a fixed app.

@@ -9,7 +9,7 @@ extend Master safely **without prior context**. Follow it literally.
 
 - Rust binary lives in `src-tauri/src/`. Frontend in `src/`. Shared module SDK in `crates/modules/`.
 - The app is a **Tauri v2 + React 19 + Tailwind 4** desktop core.
-- Goal: be the portable foundation for Simple-Signage, smeMaster, and future apps.
+- Goal: be a self-contained modular foundation that Master's modules build on.
 
 ## 1. Common Commands (run from repo root `master/`)
 
@@ -89,16 +89,16 @@ lifecycle (persisted status, capability-gated).
 ```
 Today the registry shows these as `registered`/`active` (infrastructure ones marked
 `always_active` become `active` at boot via `start_active()`). The full sidecar/standalone
-transport + cross-app `modules.db` are later phases (N/O).
+transport + a shared `modules.db` module store are later phases (N/O).
 
 ## 5. Frontend Conventions
 
 - Path alias `@/` → `src/`. Use it everywhere.
 - State: `zustand` stores in `src/stores/` (session, ui). Server/IPC state: TanStack Query in `src/hooks/`.
-- Routing: `react-router-dom` v7 (matches Simple-Signage). Routes in `src/routes/`.
+- Routing: `react-router-dom` v7 (matches the Simple-Signage reference pattern). Routes in `src/routes/`.
 - Styling: Tailwind 4 utility classes; dark theme default (`html.dark`). No Mantine.
 - Icons: `lucide-react`.
-- Drag-and-drop: `@dnd-kit/*` (matches siblings).
+- Drag-and-drop: `@dnd-kit/*` (matches the sibling reference patterns).
 
 ## 6. Dynamic Database (the "create/modify tables" requirement)
 
@@ -112,7 +112,7 @@ lives in `src/lib/db.ts`.
 ## 7. Block Editor (drag-and-drop page builder)
 
 `src/routes/BlockEditor.tsx` — dnd-kit canvas, ready templates, blocks serialize to JSON.
-This is the portable page-builder abstraction all app suites will share. Keep block props as
+This is the portable page-builder abstraction Master uses for page composition. Keep block props as
 `Record<string, string>` to stay serializable.
 
 ## 8. Gotchas (learned the hard way)

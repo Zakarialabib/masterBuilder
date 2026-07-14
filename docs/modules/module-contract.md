@@ -2,7 +2,8 @@
 
 Modules are the portable units of Master. A module is described by a JSON manifest and
 (optionally) a Rust implementation following the `master-modules` SDK. This contract is
-stable so modules move between Simple-Signage, smeMaster, and Master unchanged.
+stable so the same module design can be studied as a reference pattern (read-only) across
+the **Simple-Signage** and **smeMaster** reference repos without being ported.
 
 ---
 
@@ -69,15 +70,16 @@ next phase and reuses this same `ModuleStatus` enum + manifest schema.
 
 ## 4. Catalog (what exists today)
 
-`module-manifests/` contains 60+ stubs across the three tiers. Representative:
+`module-manifests/` contains 60 manifests across the three tiers. Representative:
 
-Infrastructure: `db`, `database`, `errors`, `error`, `error_reporter`, `logging`,
-`config`, `state`, `bootstrap`, `orchestrator`, `system`, `network`, `queue`,
-`events`, `native_events`, `platform`, `device`, `hardware`, `android`, `mobile`.
+Infrastructure: `db`, `errors`, `error_reporter`, `logging`, `state`, `bootstrap`,
+`orchestrator`, `events`, `native_events`, `platform`, `device`, `hardware`, `android`,
+`mobile`, `network` (note: `database`, `error`, `config`, `system`, `queue` are
+cited in some older docs but are *(unverified — not present in current manifest set)*).
 
-Optional: `ai`, `ai_gateway`, `ai_local`, `rag` (implied), `vault` (implied),
-`deliverability`, `auth`/`oauth`, `licensing`, `compliance`, `pairing`, `autonomous`,
-`background`, `auto_launch`, `data_cache`.
+Optional: `ai`, `deliverability`, `oauth`, `licensing`, `compliance`, `pairing`,
+`autonomous`, `background`, `auto_launch`, `data_cache` (note: `ai_gateway`,
+`ai_local`, `rag`, `auth` are *(unverified — not present in current manifest set)*).
 
 App suites: `crm`, `contacts`, `campaigns`, `calendar`, `invoicing`, `composer`,
 `channel`, `playlist`, `display`, `media`, `camera`, `assets`, `export`, `dns`,

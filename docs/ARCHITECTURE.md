@@ -1,9 +1,9 @@
 # Master — Architecture Overview
 
-`Master` is a **portable application core** built with Tauri v2 (Rust) + React 19 + Tailwind 4.
-Its purpose is to be the shared foundation that **Simple-Signage**, **smeMaster / smemaster**,
-and future projects (CRM, digital signage, camcontrol-converted) can reuse without rewriting
-the plumbing (DB, auth, logging, IPC, modules, dynamic schema, block editor).
+`Master` is a **modular application core** built with Tauri v2 (Rust) + React 19 + Tailwind 4.
+Its purpose is to be a self-contained foundation that Master's own modules build on, reusing
+one plumbing layer (DB, auth, logging, IPC, modules, dynamic schema, block editor) across
+every feature instead of forking per app.
 
 This document is the human + AI-agent entry point. Read it before touching code.
 
@@ -12,8 +12,8 @@ This document is the human + AI-agent entry point. Read it before touching code.
 ## 1. Design Principles
 
 1. **Single source of truth per concern.** One crate/module owns each cross-cutting concern.
-2. **Move code, not rewrite it.** The stack is chosen to match the sibling apps so components,
-   hooks, and modules transfer with minimal changes. See `COMPATIBILITY.md`.
+2. **Move code, not rewrite it.** Features are expressed as modules so they transfer between
+   transport modes (embedded / sidecar / standalone) with minimal changes. See `COMPATIBILITY.md`.
 3. **Typed IPC contract is hand-maintained** (`src/bindings/internal.ts`) rather than generated,
    so we keep full control and the skeleton compiles without a codegen step. (See `DEVELOPER-GUIDE.md §IPC`.)
 4. **Modules are discovered, not hardcoded.** Drop a JSON manifest into `module-manifests/`

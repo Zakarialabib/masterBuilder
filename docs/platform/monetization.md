@@ -1,3 +1,5 @@
+> ⚠️ STATUS: SUPERSEDED — Master is the product (a builder app), not a portable kernel. The convergence / "port the SDK into Simple-Signage & smeMaster" thesis was dropped 2026-07-14 (DECISIONS §51). Sibling repos are read-only reference material only. This document is retained for historical context.
+
 # Monetization
 
 Master's monetization follows the **same model designed for smeMaster** (docs
@@ -67,4 +69,4 @@ JSON distributed via the asset pipeline — no code change to the editor.
 ## 6. Why modules, not forks
 
 Keeping monetization as optional modules means Simple-Signage, smeMaster, and Master share the
-same entitlement engine and asset pipeline — you write the gating once, it applies everywhere.
+same entitlement/asset *design* — but each implements it independently (sibling repos are read-only reference, §51); do not copy code between them.

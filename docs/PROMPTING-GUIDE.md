@@ -2,7 +2,7 @@
 
 > **Purpose:** Give any AI agent (or human) the exact prompts to scaffold new
 > module pages, block components, and CRUD surfaces from what Master already
-> has — manifests, SDK, and sibling-app patterns.
+> has — manifests, SDK, and sibling-app reference patterns.
 
 ---
 
@@ -10,13 +10,13 @@
 
 | Asset | Location | What it gives you |
 |-------|----------|-------------------|
-| **59 module manifests** | `module-manifests/*.json` | Each has `id`, `name`, `tables`, `events`, `config_fields`, `dependencies`, `feature_flags` — enough to scaffold a full page |
+| **60 module manifests** | `module-manifests/*.json` | Each has `id`, `name`, `tables`, `events`, `config_fields`, `dependencies`, `feature_flags` — enough to scaffold a full page |
 | **Tauri-free SDK** | `crates/modules/src/` | Module trait, capability bus, event bus, state machine, query engine, manifest loader |
 | **IPC contract** | `src/bindings/internal.ts` | Every `ipc.*` call the frontend can make (typed) |
 | **UI primitives** | `src/components/ui/` | `PageHeader`, `Card`, `Modal`, `SegmentedControl`, `DataList`, `EmptyState`, `ConfirmDialog`, `Toaster` |
 | **Hooks** | `src/hooks/` | `useDatabase` (tables/rows/insert/update/delete), `useModules`, `useAutomation`, `useModels`, `useHealth`, `useConfig` |
 | **Routes** | `src/routes/` | One file per page — Dashboard, Modules, DatabaseStudio, CrudBuilder, ModelBuilder, Automation, BlockEditor, Logs, Settings |
-| **Sibling apps** | `/c/laragon/www/smemaster/` (CRM/mail/invoicing), `/c/laragon/www/simple-signage/` (displays/playlists/cameras) | Real-world UX patterns to port |
+| **Sibling apps (read-only reference)** | `/c/laragon/www/smemaster/` (CRM/mail/invoicing), `/c/laragon/www/simple-signage/` (displays/playlists/cameras) | Real-world UX patterns (read-only reference — do not port code back) |
 
 ---
 
@@ -59,7 +59,7 @@ The block must have: edit (inline inputs), remove (trash button),
 reset (revert to default props), and a live preview rendering.
 ```
 
-### Pattern C — Port a feature from a sibling app
+### Pattern C — Adapt a feature from a sibling reference app
 
 ```
 Read `/c/laragon/www/<sibling-app>/src/<feature>/` to understand the UX.

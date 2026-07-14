@@ -2,7 +2,7 @@
 
 > **Status:** adopted. **Scope:** every Rust crate, IPC command, module manifest,
 > database object, event, TypeScript module, and SDK artifact in Master — and the
-> two sibling apps it converges from, **smeMaster** and **Simple-Signage**.
+> two sibling apps used as read-only reference patterns, **smeMaster** and **Simple-Signage**.
 >
 > This document is the single source of truth for *how things are named*. It was
 > synthesized from the live code of all three repositories and resolves the three
@@ -49,7 +49,7 @@
 | Rust crate module | `snake_case` | `crate::modules::crm` | Mirrors the id. |
 
 **Decision — module id case = `snake_case`.**
-All 65 Master manifests, both siblings' live code, and Master's own SDK
+All 60 Master manifests, both siblings' live code, and Master's own SDK
 (`crates/modules/src/lib.rs` `ModuleManifest.id: String`) use `snake_case`. The only
 dissent is a prose comment in `docs/MODULE-SYSTEM.md` ("unique, kebab-case") and
 Simple-Signage's *unimplemented* `modularized.md` spec. The doc comment is wrong and
@@ -178,7 +178,7 @@ with their default (variant-name) casing unless overridden.
 
 > Signage uses `src/core/**` (no UI imports) + `src/components/<feature>/` +
 > `src/pages/` and a **hexagonal** boundary: `*Port` interfaces + `*TauriAdapter`
-> classes, zero direct `invoke()` in hooks. Master adopts the same ports/adapters
+> classes, zero direct `invoke()` in hooks. Master mirrors the same ports/adapters
 > seam so `useDatabase` never calls `invoke()` directly.
 
 ---
@@ -228,18 +228,19 @@ with their default (variant-name) casing unless overridden.
 
 ---
 
-## 12. Cross-app convergence map
+## 12. Cross-app reference map
 
-Master is the **shared kernel**. The `module-manifests/` directory is the union of
-smeMaster + Simple-Signage features, already carrying `feature_flags` /
-`tool_types` / `active_suite`. Naming is identical across the three because the
-`master_modules` crate is the single source of truth consumed by all.
+Master is the **canonical reference**. The `module-manifests/` directory draws from
+smeMaster + Simple-Signage features (sibling repos are read-only reference; Master is the
+source of truth), already carrying `feature_flags` / `tool_types` / `active_suite`.
+Naming aligns with the siblings as reference; the `master_modules` crate is Master's
+single source of truth.
 
 | Concept | smeMaster | Simple-Signage | Master (canonical) |
 |---------|-----------|----------------|--------------------|
 | Module id | `snake_case` | `snake_case` (live) | `snake_case` |
 | Tables | `snake_case` plural | `snake_case` plural | `snake_case` plural + module prefix |
-| IPC | `snake_case` `db_<v>_<n>` | `snake_case` 267 cmds | `snake_case` |
+| IPC | `snake_case` `db_<v>_<n>` | `snake_case` 242 cmds | `snake_case` |
 | Events | `domain:action` | `db:show:saved` (Tauri) | `domain.event` (manifest) |
 | License tier | `free/prof/ent` | Basic/Pro/Ent (+Trial/Expired) | `free/prof/ent` (single def) |
 | SDK source id | — | reverse-DNS | reverse-DNS |

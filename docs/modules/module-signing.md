@@ -5,8 +5,8 @@ currently **advisory**, and third-party manifests have **no trust model**. This 
 capability requests deny-by-default and gives manifests an Ed25519 signature so untrusted
 manifests are quarantined rather than loaded.
 
-> Read [MODULE-CONTRACT.md](./MODULE-CONTRACT.md) and
-> [MODULAR-COMPARISON-AND-ROADMAP.md Part 2 §2.3 (Phase Q)](./MODULAR-COMPARISON-AND-ROADMAP.md)
+> Read [MODULE-CONTRACT.md](./module-contract.md) and
+> [MODULAR-COMPARISON-AND-ROADMAP.md Part 2 §2.3 (Phase Q)](./../platform/modular-comparison-and-roadmap.md)
 > first. Q depends on L (the `Module` trait + EventBus) and P (Models).
 
 ---

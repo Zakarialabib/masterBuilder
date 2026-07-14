@@ -1,10 +1,16 @@
 # Master — Documentation Index
 
-**Master** is an open-source, modular business-app **core** built on
-**Tauri v2 + Rust + React 19 + Tailwind 4**. It is the shared kernel that converges
-two sibling apps — **smeMaster** (CRM, mail, invoicing, automation) and
-**Simple-Signage** (displays, playlists, cameras, vision) — into one portable module
-platform.
+**Master** is an open-source, modular **builder app** built on
+**Tauri v2 + Rust + React 19 + Tailwind 4**. It lets you build modular business
+apps from onboarding → scaffolding → discover/import → manifest authoring, with a
+dev-mode gate that hides the builder "secret sauce" from end-users.
+
+> **Pivot (2026-07-14, DECISIONS §51):** Master is the **product**, not a portable
+> kernel. The prior "converge smeMaster + Simple-Signage into Master" thesis is
+> **DROPPED**. The sibling repos (`/c/laragon/www/Simple-Signage`,
+> `/c/laragon/www/smeMaster`) are **READ-ONLY reference** for component patterns
+> and templates — no code is ported into Master. The convergence/compatibility docs
+> are kept for archaeology only.
 
 → **Start at [README.md](./README.md)** for the project overview + quick start.
 → See [ROADMAP.md](./ROADMAP.md) for what's done / what's left / what to work on next.
@@ -53,13 +59,13 @@ platform.
 |------|----------------|
 | [theming.md](./platform/theming.md) | Design tokens, accent/dark/light/glass themes |
 | [monetization.md](./platform/monetization.md) | Entitlement model as optional modules |
-| [compatibility.md](./platform/compatibility.md) | Moving code between Simple-Signage / smeMaster / Master |
-| [convergence.md](./platform/convergence.md) | Convergence thesis (smeMaster + Simple-Signage → Master) |
+| [compatibility.md](./platform/compatibility.md) | Moving code between Simple-Signage / smeMaster / Master — **reference only (no porting; §51)** |
+| [convergence.md](./platform/convergence.md) | Convergence thesis (smeMaster + Simple-Signage → Master) — **DROPPED 2026-07-14, §51; archaeology only** |
 | [sdk.md](./platform/sdk.md) | signage-source-sdk |
 | [sdk-and-inspiration.md](./platform/sdk-and-inspiration.md) | SDK design + inspiration sources |
 | [packages.md](./platform/packages.md) | Asset pipeline / premium delivery |
 | [workflow.md](./platform/workflow.md) | Module + builder workflows |
-| [modular-comparison-and-roadmap.md](./platform/modular-comparison-and-roadmap.md) | Competition, convergence, DX/wizard design |
+| [modular-comparison-and-roadmap.md](./platform/modular-comparison-and-roadmap.md) | Competition, convergence, DX/wizard design — **CV rows DROPPED per §51** |
 | [self-learning.md](./platform/self-learning.md) | Self-learning / agent loop patterns |
 
 ---

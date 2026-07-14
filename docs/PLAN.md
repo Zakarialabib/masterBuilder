@@ -154,11 +154,11 @@ can call. Five pieces, each landing in its own phase:
 | S | **Event surface + automation engine** (outbound webhooks subscribe to EventBus; `AutomationRule` = trigger event + ordered actions [emit/webhook/db_insert/module_request]; event log + UI) — see `docs/AUTOMATION.md` | done |
 | T | **RBAC / workspaces / module migrations / i18n** (roles bound to modules+features; tenant isolation; per-module migration runner; per-module translations) | done (slice 1: `rbac_check` + Roles UI, §42; boundary enforcement deferred) |
 | U | **Observability + mobile parity** (per-module health + metrics; module mobile contract) | next |
-| CV1 | **Convergence** — shared-kernel extraction from smeMaster + Simple-Signage into Master; `active_suite` boot switch | next |
-| CV2 | **Convergence** — pilot business module (CRM) as a real `Module` reusing smeMaster reference | next |
-| CV3 | **Convergence** — pilot signage module (Display/Playlist) reusing Simple-Signage reference | next |
-| CV4 | **Convergence** — app-suite selection + `feature_flags` gating (same binary serves crm + signage) | next |
-| CV5 | **Convergence** — full port wave (business + signage, dependency-ordered) | next |
+| CV1 | **Convergence** — shared-kernel extraction from smeMaster + Simple-Signage into Master; `active_suite` boot switch | DROPPED 2026-07-14 — Master is the product, not a portable kernel; see DECISIONS §51 |
+| CV2 | **Convergence** — pilot business module (CRM) as a real `Module` reusing smeMaster reference | DROPPED 2026-07-14 — Master is the product, not a portable kernel; see DECISIONS §51 |
+| CV3 | **Convergence** — pilot signage module (Display/Playlist) reusing Simple-Signage reference | DROPPED 2026-07-14 — Master is the product, not a portable kernel; see DECISIONS §51 |
+| CV4 | **Convergence** — app-suite selection + `feature_flags` gating (same binary serves crm + signage) | DROPPED 2026-07-14 — Master is the product, not a portable kernel; see DECISIONS §51 |
+| CV5 | **Convergence** — full port wave (business + signage, dependency-ordered) | DROPPED 2026-07-14 — Master is the product, not a portable kernel; see DECISIONS §51 |
 | EX1–EX6 | **Excellence** — docs site, i18n, tests/CI, security posture, a11y, governance (adopt from siblings) | next |
 | V1 | **Migrations & file import** — drag-drop `.sql`/`.db`/`.json` into DatabaseBuilder; `db_import_*` IPC; safe executor reusing Rust `run_migrations`; staged preview→apply | done (§37–§38) |
 | V2 | **CRUD filters + pagination** — wire backend `limit`/`offset` + multi-filter into CrudBuilder; list surface for Models | done (§37) |
@@ -253,3 +253,5 @@ keep during this build.
 Net: the plan is sound and executes. The only thing better than round-2 is round-2 *minus*
 `async_trait` and `inventory`, *plus* dependency ordering — which is exactly what's now in the
 code.
+
+> **Pivot (2026-07-14, DECISIONS §51):** The CV1–CV5 *convergence / port-the-SDK-into-Simple-Signage-and-smeMaster* horizon is **DROPPED**. Master is the **product** — a builder app (onboarding → scaffold → discover/import → manifest authoring, gated by `devMode`). The sibling repos are READ-ONLY reference only; no code is ported. The `crates/modules` SDK is Master-internal, not a shared kernel for siblings.

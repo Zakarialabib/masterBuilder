@@ -8,7 +8,7 @@
 ## 1. Overview
 
 - **One-line purpose:** express paid capabilities as an optional `licensing` module + feature flags, gated by an `EntitlementEngine` — never a hardcoded paywall.
-- **Why it exists:** monetization must slot into the module system (not fork the UI); one gating surface serves Simple-Signage, smeMaster, and Master. Phase I + Q in `PLAN.md`.
+- **Why it exists:** monetization must slot into the module system (not fork the UI); one gating surface serves Master (the pattern informed by Simple-Signage / smeMaster reference). Phase I + Q in `PLAN.md`.
 - **Layer:** `licensing` optional module (Rust, `src-tauri/src/licensing/mod.rs`) + React paywall (`src/components/Paywall.tsx`) + capability bus (`crates/modules/src/module.rs`, `manifest.rs`).
 
 ## 2. Scope

@@ -10,10 +10,12 @@
 | Metric | Value |
 |--------|-------|
 | Phases completed | A–S + V1–V5 (DX track) |
-| Phases remaining | T (cont: boundary enforcement), R (cont: remote registry), config_fields persist, generic ModulePage core, U, CV1–CV5, EX1–EX6 |
+| Phases remaining | T (cont: boundary enforcement), R (cont: remote registry), config_fields persist, generic ModulePage core, U, EX1–EX6 |
+| **Active frontier** | **Builder-app pivot (DECISIONS §51):** dev-mode gate (`useUi.devMode`) hides builder surfaces from end-users; four builder stages — onboarding → scaffold → discover/import → manifest authoring |
+| Dropped (2026-07-14, §51) | CV1–CV5 convergence / port-SDK into Simple-Signage & smeMaster — Master is the product, not a portable kernel |
 | Frontend tests | 69 (19 files) |
-| Rust tests | 21 (13 integration + 8 SDK unit) |
-| Docs / specs | 24 top-level + 10 specs + 1 reference |
+| Rust tests | 25 (13 integration + 12 SDK unit) |
+| Docs / specs | 14 top-level + 10 specs + 1 reference |
 
 ---
 
@@ -58,9 +60,9 @@
 |---|-------|-------------|------|---------|-------|
 | 1 | **T (done §47)** | RBAC boundary enforcement (require_feature guard on module lifecycle + Actors UI) — real access control landed; user-directory/workspaces deferred | — | `rbac_check` now gates module_start/stop | serialized (Rust + binding) |
 | 2 | **R (done §47)** | Remote catalog: `catalog_fetch(url)` + "Add from URL" UI; promote to full registry (versioning/update) deferred | — | Local `catalog/` + URL fetch both work | serialized (backend + UI) |
-| 3 | **Module-page (done §47)** | Generic manifest-driven `ModulePage` (`/modules/:id`) — all 59 manifests render as pages; tables deep-link to Crud Builder | — | Robust core: one surface, every module | mixed |
+| 3 | **Module-page (done §47)** | Generic manifest-driven `ModulePage` (`/modules/:id`) — all 60 manifests render as pages; tables deep-link to Crud Builder | — | Robust core: one surface, every module | mixed |
 | 4 | **U** | Observability + mobile parity | — | Production readiness | mixed |
-| 5 | **CV1–CV5** | Convergence: shared-kernel → pilot CRM → pilot Signage → suite gating → full port | [MODULAR-COMPARISON](./MODULAR-COMPARISON-AND-ROADMAP.md) | The thesis: unite smeMaster + Simple-Signage into Master | mixed |
+| 5 | **CV1–CV5** | Convergence: shared-kernel → pilot CRM → pilot Signage → suite gating → full port | [MODULAR-COMPARISON](./MODULAR-COMPARISON-AND-ROADMAP.md) | DROPPED 2026-07-14 — Master is the product, not a portable kernel; see DECISIONS §51 | dropped |
 | 6 | **EX1–EX6** | Excellence: docs site, i18n adoption, tests/CI, security, a11y, governance | — | Polish track | mixed |
 
 ---
@@ -89,7 +91,7 @@ The actionable next items are tracked in the canonical plan
 npx tsc --noEmit -p tsconfig.json     # 0 errors
 npx vitest run                        # 69 tests / 19 files (frontend)
 npx vite build                        # must succeed
-cd src-tauri && cargo test            # 21 tests (13 integration + 8 SDK)
+cd src-tauri && cargo test            # 25 tests (13 integration + 12 SDK unit)
 ```
 
 ---
@@ -97,5 +99,5 @@ cd src-tauri && cargo test            # 21 tests (13 integration + 8 SDK)
 ## Decision Log
 
 > Every significant architecture change is recorded in [DECISIONS.md](./DECISIONS.md)
-> (§1–§52 so far). Each entry has: the decision, the rationale, and the verification
+> (§1–§51 so far). Each entry has: the decision, the rationale, and the verification
 gate result. Start from the bottom for the most recent context.

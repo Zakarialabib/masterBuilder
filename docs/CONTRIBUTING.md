@@ -40,7 +40,7 @@ Ship on the **`dev`** branch. Push in verified chunks. Never commit to `main`/`m
 
 ## 4. Architecture in one paragraph
 
-Master is a **three-layer** app: **React 19 UI** → **TypeScript IPC layer** (`src/bindings/internal.ts`) → **Tauri v2 + Rust backend** (`src-tauri/`). A Tauri-free SDK crate (`crates/modules/`) holds the shared engine (module trait, capability bus, event bus, state machine) consumed by the host, sidecars, and sibling apps. Modules are discovered by scanning `module-manifests/*.json` and driven through a real state machine.
+Master is a **three-layer** app: **React 19 UI** → **TypeScript IPC layer** (`src/bindings/internal.ts`) → **Tauri v2 + Rust backend** (`src-tauri/`). A Tauri-free SDK crate (`crates/modules/`) holds the shared engine (module trait, capability bus, event bus, state machine) consumed by the host and sidecars. Modules are discovered by scanning `module-manifests/*.json` and driven through a real state machine.
 
 → Full details: [ARCHITECTURE.md](./ARCHITECTURE.md)
 

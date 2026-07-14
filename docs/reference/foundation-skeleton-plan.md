@@ -1,3 +1,5 @@
+> ⚠️ STATUS: SUPERSEDED — stack/plan pre-dates current React 19 + Tailwind 4 + hand-maintained bindings; retained for history.
+
 > **SUPERSEDED**  original sub-project #1 skeleton plan (early brainstorming).
 > Predates the actual build and describes a different stack (React 18 + Mantine v7 + Specta auto-gen IPC + Zustand/TanStack).
 > The real, implemented architecture is in docs/PLAN.md (round 2), docs/INDEX.md, and docs/ARCHITECTURE.md. Historical reference only - do not follow its stack choices.
