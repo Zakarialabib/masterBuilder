@@ -27,6 +27,15 @@ scans this folder at boot.
 | `events`          | Event[]         | no       | published/subscribed events |
 | `config_fields`   | ConfigField[]   | no       | user-configurable settings |
 | `always_active`   | boolean         | no       | if true, registry marks it `active` at scan |
+| `capabilities`    | string[]        | no       | deny-by-default allowlist (Phase Q). Values: `schema_provision`, `db_read`, `db_write`, `config_read`, `config_write`, `emit`, `entitlement`, `network_fetch`, `filesystem_read`, `filesystem_write`, `module_request`, or `*` (grant-all, infra only). Parsed case-insensitively (`db_read`/`db-read`/`DbRead` all accepted); canonical form is snake_case. |
+| `mode`            | enum            | no       | `embedded` (default, in-process) \| `sidecar` (separate `master-module-<id>` binary) \| `standalone` |
+| `signature`       | object          | no       | `{ "key_id": "...", "signature": "..." }` Ed25519 signature over canonical bytes (Phase Q). Absent/unverifiable → quarantined when `enforce_manifest_signing` is on. |
+| `component_library` | ComponentRef[] | no       | blueprints this module exposes for the builder's live component library (Phase B). |
+
+> **Extra keys are tolerated.** `ModuleManifest` has no `deny_unknown_fields`,
+> so source manifests may carry additional keys (e.g. `feature_flags`,
+> `tool_types`) — they are ignored, not rejected. This is what makes importing
+> third-party / catalog manifests safe.
 
 ### Sub-types
 

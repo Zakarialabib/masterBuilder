@@ -241,3 +241,59 @@ pub fn resolve_config(
     }
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn capability_parses_snake_case_with_aliases() {
+        // Catalog/source manifests (and external modules) author capabilities in
+        // snake_case; the enum canonical form is snake_case too, but aliases guard
+        // against minor variant drift (e.g. kebab-case, `*`).
+        let m: ModuleManifest = serde_json::from_str(
+            r#"{"id":"x","name":"X","capabilities":["db_read","db_write","schema_provision","emit","*"]}"#,
+        )
+        .expect("snake_case capabilities must parse");
+        assert_eq!(m.capabilities.len(), 5);
+        assert!(m.capabilities.contains(&Capability::DbRead));
+        assert!(m.capabilities.contains(&Capability::DbWrite));
+        assert!(m.capabilities.contains(&Capability::SchemaProvision));
+        assert!(m.capabilities.contains(&Capability::Emit));
+        assert!(m.capabilities.contains(&Capability::All));
+
+        // Kebab-case / alias forms also parse (defensive import tolerance).
+        let m2: ModuleManifest = serde_json::from_str(
+            r#"{"id":"y","name":"Y","capabilities":["db-read","config-read"]}"#,
+        )
+        .expect("kebab-case aliases must parse");
+        assert!(m2.capabilities.contains(&Capability::DbRead));
+        assert!(m2.capabilities.contains(&Capability::ConfigRead));
+    }
+
+    #[test]
+    fn catalog_manifest_with_extra_fields_round_trips() {
+        // Source catalog files carry extra keys (feature_flags, tool_types,
+        // manifest_version) that are not part of ModuleManifest. They must be
+        // tolerated (no deny_unknown_fields) so catalog install/import works.
+        let json = r#"{
+            "id": "demo_notes",
+            "name": "Demo Notes",
+            "description": "notes module",
+            "manifest_version": 1,
+            "version": "0.1.0",
+            "classification": "optional",
+            "feature_flags": [],
+            "tool_types": ["demo"],
+            "dependencies": [{"module":"db","reason":"x","required":true}],
+            "tables": [{"name":"notes","description":"n","shared":false}],
+            "events": [],
+            "config_fields": [{"key":"api_key","label":"Key","type":"secret","required":false,"secret":true}],
+            "capabilities": ["db_read","db_write"]
+        }"#;
+        let m = ModuleManifest::from_json(json.as_bytes()).expect("catalog manifest parses");
+        assert_eq!(m.id, "demo_notes");
+        assert_eq!(m.capabilities, vec![Capability::DbRead, Capability::DbWrite]);
+        assert_eq!(m.config_fields.len(), 1);
+    }
+}

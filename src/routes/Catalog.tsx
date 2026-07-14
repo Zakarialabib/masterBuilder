@@ -151,6 +151,9 @@ export function Catalog() {
   const [previewInstalled, setPreviewInstalled] = useState<CatalogEntry | null>(
     null,
   );
+  // The URL the preview was fetched from (so the install button can use the
+  // remote install path instead of the local catalog dir).
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   // Phase E (full remote registry)
   const [registryOpen, setRegistryOpen] = useState(false);
   const [registryUrl, setRegistryUrl] = useState("");
@@ -207,6 +210,7 @@ export function Catalog() {
     setPreview(null);
     setPreviewSigned(null);
     setPreviewInstalled(null);
+    setPreviewUrl(null);
     setFetching(false);
   };
 
@@ -221,6 +225,7 @@ export function Catalog() {
     try {
       const entry = await ipc.catalogFetch(trimmed);
       setPreview(entry);
+      setPreviewUrl(trimmed);
       // Surface Ed25519 state before install. Prefer a live verify if the
       // fetched entry carries a detached signature; otherwise fall back to the
       // canonical ModuleInfo.signed map (the authoritative source).
@@ -255,7 +260,14 @@ export function Catalog() {
     setInstalling(entry.id);
     try {
       n.update(toastId, { message: "Rescanning & activating…", progress: 60 });
-      await ipc.catalogInstall(entry.id);
+      // URL-fetched previews live outside the local catalog dir, so install
+      // from the remote URL; fall back to the local catalog install only when
+      // no source URL is known.
+      if (previewUrl) {
+        await ipc.catalogInstallRemote(previewUrl);
+      } else {
+        await ipc.catalogInstall(entry.id);
+      }
       n.update(toastId, { progress: 100 });
       notify.success("Installed", `${entry.name} is ready to use.`);
       setPreviewInstalled(entry);

@@ -20,31 +20,30 @@ use crate::{ModuleInfo, ModuleManifest, ModuleStatus};
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Capability {
-    /// Provision/alter its own tables (CREATE/ALTER/DROP). More privileged than
-    /// row writes — a module earns this explicitly (e.g. the CRM pilot).
+    #[serde(alias = "schema_provision", alias = "schema-provision")]
     SchemaProvision,
-    /// Read rows from the shared DB.
+    #[serde(alias = "db_read", alias = "db-read")]
     DbRead,
-    /// Insert/update/delete rows.
+    #[serde(alias = "db_write", alias = "db-write")]
     DbWrite,
-    /// Read host config / feature flags.
+    #[serde(alias = "config_read", alias = "config-read")]
     ConfigRead,
-    /// Write host config / feature flags.
+    #[serde(alias = "config_write", alias = "config-write")]
     ConfigWrite,
-    /// Publish events on the bus.
+    #[serde(alias = "emit")]
     Emit,
-    /// Query an entitlement.
+    #[serde(alias = "entitlement")]
     Entitlement,
-    /// Perform outbound network requests via the host proxy.
+    #[serde(alias = "network_fetch", alias = "network-fetch")]
     NetworkFetch,
-    /// Read local files via the host fs service.
+    #[serde(alias = "filesystem_read", alias = "filesystem-read")]
     FilesystemRead,
-    /// Write local files via the host fs service.
+    #[serde(alias = "filesystem_write", alias = "filesystem-write")]
     FilesystemWrite,
-    /// Dispatch a capability request to another module.
+    #[serde(alias = "module_request", alias = "module-request")]
     ModuleRequest,
     /// Wildcard: grant everything (infrastructure/core only).
-    #[serde(rename = "*")]
+    #[serde(rename = "*", alias = "all")]
     All,
 }
 
