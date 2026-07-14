@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Store, Search, CheckCircle2, Download } from "lucide-react";
+import { Store, Search, CheckCircle2, Download, Link as LinkIcon, Plus, X } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import type { CatalogEntry, ModuleClassification } from "@/bindings/internal";
 import { notify, useNotify } from "@/stores/notifications";
@@ -65,6 +65,11 @@ export function Catalog() {
   const [isLoading, setIsLoading] = useState(true);
   const [query, setQuery] = useState("");
   const [installing, setInstalling] = useState<string | null>(null);
+  const [urlOpen, setUrlOpen] = useState(false);
+  const [url, setUrl] = useState("");
+  const [fetching, setFetching] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<CatalogEntry | null>(null);
 
   const refetch = useCallback(async () => {
     setIsLoading(true);
@@ -101,6 +106,38 @@ export function Catalog() {
     }
   };
 
+  const resetUrlPanel = () => {
+    setUrlOpen(false);
+    setUrl("");
+    setFetchError(null);
+    setPreview(null);
+    setFetching(false);
+  };
+
+  const fetchFromUrl = async () => {
+    const trimmed = url.trim();
+    if (!trimmed || fetching) return;
+    setFetching(true);
+    setFetchError(null);
+    setPreview(null);
+    try {
+      const entry = await ipc.catalogFetch(trimmed);
+      setPreview(entry);
+    } catch (e) {
+      const message = String(e instanceof Error ? e.message : e);
+      setFetchError(message);
+      notify.error("Fetch failed", message);
+    } finally {
+      setFetching(false);
+    }
+  };
+
+  const installFromPreview = async () => {
+    if (!preview) return;
+    await install(preview);
+    resetUrlPanel();
+  };
+
   const filtered = entries.filter(
     (e) =>
       !query ||
@@ -127,16 +164,131 @@ export function Catalog() {
           </>
         }
       >
-        <div className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
-          <Search className="h-4 w-4 text-[var(--text-muted)]" />
-          <input
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter by name or id…"
-            className="w-full bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
-          />
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] px-3 py-1.5">
+            <Search className="h-4 w-4 text-[var(--text-muted)]" />
+            <input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Filter by name or id…"
+              className="w-full bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
+            />
+          </div>
+          <button
+            onClick={() => (urlOpen ? resetUrlPanel() : setUrlOpen(true))}
+            className="flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm font-medium text-[var(--text)] transition hover:bg-[var(--ring)]"
+          >
+            <Plus className="h-4 w-4" />
+            Add from URL
+          </button>
         </div>
       </PageHeader>
+
+      <AnimatePresence>
+        {urlOpen && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: "auto" }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2 }}
+            className="overflow-hidden"
+          >
+            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-5 shadow-xl shadow-black/20">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2 text-sm font-semibold text-[var(--text)]">
+                  <LinkIcon className="h-4 w-4 text-[var(--accent)]" />
+                  Add module from manifest URL
+                </div>
+                <button
+                  onClick={resetUrlPanel}
+                  className="rounded-md p-1 text-[var(--text-muted)] transition hover:bg-[var(--ring)] hover:text-[var(--text)]"
+                  aria-label="Close"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+
+              <form
+                className="mt-3 flex items-center gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void fetchFromUrl();
+                }}
+              >
+                <div className="flex flex-1 items-center gap-2 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5">
+                  <LinkIcon className="h-4 w-4 text-[var(--text-muted)]" />
+                  <input
+                    value={url}
+                    onChange={(e) => setUrl(e.target.value)}
+                    placeholder="https://example.com/manifest.json"
+                    className="w-full bg-transparent text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)]"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={!url.trim() || fetching}
+                  className="flex shrink-0 items-center gap-1.5 rounded-md bg-[var(--accent)] px-4 py-1.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Download className="h-4 w-4" />
+                  {fetching ? "Fetching…" : "Fetch"}
+                </button>
+              </form>
+
+              {fetchError && (
+                <p className="mt-3 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-300">
+                  {fetchError}
+                </p>
+              )}
+
+              {preview && (
+                <div className="mt-4 rounded-xl border border-[var(--border)] bg-[var(--surface-2)] p-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-[var(--text)]">
+                        {preview.name}
+                      </div>
+                      <div className="mt-0.5 text-xs text-[var(--text-muted)]">
+                        {preview.id} · v{preview.version}
+                      </div>
+                    </div>
+                    <span
+                      className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] uppercase tracking-wide ${
+                        classificationStyle[preview.classification]
+                      }`}
+                    >
+                      {classificationLabel[preview.classification] ??
+                        preview.classification}
+                    </span>
+                  </div>
+                  <p className="mt-2 line-clamp-3 text-sm text-[var(--text-muted)]">
+                    {preview.description}
+                  </p>
+                  <ProvidesSection entry={preview} />
+                  <pre className="mt-3 max-h-40 overflow-auto rounded-md bg-black/30 p-3 text-[11px] leading-relaxed text-[var(--text-muted)]">
+                    {JSON.stringify(preview, null, 2).slice(0, 1200)}
+                  </pre>
+                  <div className="mt-3 flex items-center justify-end gap-2">
+                    {preview.installed ? (
+                      <span className="flex items-center gap-1.5 rounded-md bg-emerald-600/15 px-2.5 py-1.5 text-xs font-medium text-emerald-300">
+                        <CheckCircle2 className="h-4 w-4" /> Installed
+                      </span>
+                    ) : (
+                      <button
+                        onClick={() => void installFromPreview()}
+                        disabled={installing === preview.id}
+                        className="flex items-center gap-1.5 rounded-md bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        <Download className="h-4 w-4" />
+                        {installing === preview.id ? "Installing…" : "Install"}
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {isLoading && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">

@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Database, Plus, Trash2, Table2, RefreshCw, KeyRound, Sparkles } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+import { Database, Plus, Trash2, Table2, RefreshCw, KeyRound, Sparkles, Boxes } from "lucide-react";
+import { useQueryClient, useQueries } from "@tanstack/react-query";
 import { useNavigate } from "react-router-dom";
 import { ipc } from "@/bindings/internal";
 import type { ColumnDef } from "@/bindings/internal";
 import { useTables, useTable, useCreateTable, useDropTable, useInsertRow } from "@/hooks/useDatabase";
+import { useModules } from "@/hooks";
 import { ModelTable } from "@/components/data/ModelTable";
 import { DataList } from "@/components/ui/DataList";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
@@ -26,6 +27,21 @@ export function DatabaseStudio() {
   ]);
   const [newRow, setNewRow] = useState<Record<string, string>>({});
   const navigate = useNavigate();
+
+  // Map every module-provisioned table -> owning module name (discoverability).
+  const modules = useModules();
+  const manifests = useQueries({
+    queries: (modules.data ?? []).map((m) => ({
+      queryKey: ["module", "manifest", m.id],
+      queryFn: () => ipc.moduleManifest(m.id),
+      enabled: Boolean(modules.data),
+    })),
+  });
+  const moduleTableMap = new Map<string, string>();
+  (modules.data ?? []).forEach((m, i) => {
+    const detail = manifests[i]?.data;
+    if (detail) for (const t of detail.tables) moduleTableMap.set(t, m.name);
+  });
 
   const info = useTable(selected);
 
@@ -187,26 +203,50 @@ export function DatabaseStudio() {
             items={tables.data ?? []}
             keyOf={(t) => t}
             selectedId={selected ?? undefined}
-            onSelect={(t) => setSelected(t)}
+            onSelect={(t) => {
+              const owner = moduleTableMap.get(t);
+              if (owner) {
+                navigate(`/crud?table=${encodeURIComponent(t)}`);
+              } else {
+                setSelected(t);
+              }
+            }}
             emptyMessage="No tables yet."
-            renderItem={(t) => (
-              <div className="flex w-full items-center justify-between gap-2">
-                <span className="flex items-center gap-2 truncate">
-                  <Table2 className="h-3.5 w-3.5 opacity-60" />
-                  {t}
-                </span>
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setPendingDrop(t);
-                  }}
-                  className="opacity-0 group-hover:opacity-100 text-rose-400"
-                  title="drop table"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
-              </div>
-            )}
+            renderItem={(t) => {
+              const owner = moduleTableMap.get(t);
+              return (
+                <div className="flex w-full items-center justify-between gap-2">
+                  <span className="flex items-center gap-2 truncate">
+                    {owner ? (
+                      <Boxes className="h-3.5 w-3.5 text-[var(--accent)]" />
+                    ) : (
+                      <Table2 className="h-3.5 w-3.5 opacity-60" />
+                    )}
+                    {t}
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    {owner && (
+                      <span
+                        className="rounded border border-[var(--accent)]/40 bg-[var(--accent-soft)] px-1.5 py-0.5 text-[10px] font-medium text-[var(--accent)]"
+                        title={`Provisioned by module: ${owner}`}
+                      >
+                        {owner}
+                      </span>
+                    )}
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPendingDrop(t);
+                      }}
+                      className="opacity-0 group-hover:opacity-100 text-rose-400"
+                      title="drop table"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </span>
+                </div>
+              );
+            }}
             className="max-h-72 overflow-y-auto"
           />
           {tables.isLoading && <div className="px-2 py-1 text-xs opacity-50">loading…</div>}

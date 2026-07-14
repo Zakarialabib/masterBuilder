@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { ShieldCheck, Plus, X, UserPlus, KeyRound, Search } from "lucide-react";
+import { ShieldCheck, Plus, X, UserPlus, KeyRound, Search, Users } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import type { Role } from "@/bindings/internal";
 import { notify, useNotify } from "@/stores/notifications";
@@ -35,6 +35,14 @@ export function Roles() {
   const [actorId, setActorId] = useState("");
   const [assignRoleId, setAssignRoleId] = useState<string>("");
 
+  // Actor→roles mapping (client-side; there is no list-actors IPC in slice 1).
+  const [actorRoles, setActorRoles] = useState<Record<string, string[]>>({});
+  const seededAdminRef = useRef(false);
+
+  // Actors panel — multi-role assignment form
+  const [actorFormId, setActorFormId] = useState("");
+  const [actorFormRoles, setActorFormRoles] = useState<string[]>([]);
+
   // Check-access flow
   const [checkActor, setCheckActor] = useState("");
   const [checkFeature, setCheckFeature] = useState<string>(SUGGESTED_FEATURES[0]);
@@ -43,7 +51,27 @@ export function Roles() {
   const refetch = useCallback(async () => {
     setIsLoading(true);
     try {
-      setRoles(await ipc.rbacListRoles());
+      const list = await ipc.rbacListRoles();
+      setRoles(list);
+      // Seed a default "admin" actor if an "admin" role exists. Defensive:
+      // only once, never crashes if empty, and the backend assign is best-effort.
+      if (!seededAdminRef.current) {
+        seededAdminRef.current = true;
+        const adminRole = list.find(
+          (r) => r.id === "admin" || r.name.toLowerCase() === "admin",
+        );
+        if (adminRole) {
+          setActorRoles((prev) => ({
+            ...prev,
+            admin: prev.admin ?? [adminRole.id],
+          }));
+          try {
+            await ipc.rbacAssignRole("admin", adminRole.id);
+          } catch {
+            /* idempotent — ignore if already assigned */
+          }
+        }
+      }
     } catch (e) {
       notify.error("Failed to load roles", String(e instanceof Error ? e.message : e));
     } finally {
@@ -152,8 +180,70 @@ export function Roles() {
         "Persisting actor→role…",
       ]);
       await ipc.rbacAssignRole(actor, assignRoleId);
+      setActorRoles((prev) => {
+        const cur = prev[actor] ?? [];
+        return {
+          ...prev,
+          [actor]: cur.includes(assignRoleId) ? cur : [...cur, assignRoleId],
+        };
+      });
       setActorId("");
       setAssignRoleId("");
+    } catch {
+      /* toast already shown */
+    }
+  };
+
+  /// Assign an actor to one or more roles (Actors panel multi-select).
+  const assignActorRoles = async () => {
+    const actor = actorFormId.trim();
+    if (!actor) {
+      notify.error("Actor id required", "Enter an actor id to assign roles to.");
+      return;
+    }
+    const selected = actorFormRoles.filter(Boolean);
+    if (selected.length === 0) {
+      notify.error("Role required", "Select at least one role.");
+      return;
+    }
+    try {
+      await runFlow("Assign roles", [
+        `Linking ${actor}…`,
+        "Persisting actor→roles…",
+      ]);
+      for (const roleId of selected) {
+        await ipc.rbacAssignRole(actor, roleId);
+      }
+      setActorRoles((prev) => {
+        const cur = prev[actor] ?? [];
+        const merged = [...cur];
+        for (const roleId of selected) {
+          if (!merged.includes(roleId)) merged.push(roleId);
+        }
+        return { ...prev, [actor]: merged };
+      });
+      setActorFormId("");
+      setActorFormRoles([]);
+    } catch {
+      /* toast already shown */
+    }
+  };
+
+  /// Revoke a single role from an actor (unassign), tracked client-side.
+  const unassignRole = async (actor: string, roleId: string) => {
+    try {
+      await runFlow("Revoke role", [
+        `Unlinking ${roleId} from ${actor}…`,
+        "Persisting…",
+      ]);
+      await ipc.rbacUnassignRole(actor, roleId);
+      setActorRoles((prev) => {
+        const cur = (prev[actor] ?? []).filter((r) => r !== roleId);
+        const next = { ...prev };
+        if (cur.length) next[actor] = cur;
+        else delete next[actor];
+        return next;
+      });
     } catch {
       /* toast already shown */
     }
@@ -326,6 +416,106 @@ export function Roles() {
             </div>
           )}
         </div>
+      </div>
+
+      {/* Actors — boundary enforcement: who holds which roles */}
+      <div className="rounded-xl border border-[var(--border)] bg-[var(--surface)] p-4">
+        <h3 className="flex items-center gap-1.5 text-sm font-semibold text-[var(--text)]">
+          <Users className="h-4 w-4 text-violet-300" /> Actors
+        </h3>
+        <p className="mt-1 text-xs text-[var(--text-muted)]">
+          Assign an actor id (any string) to one or more roles. The flat table
+          below shows every actor→role link; click a role chip to revoke it.
+        </p>
+
+        <div className="mt-3 flex flex-wrap items-end gap-2">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-[var(--text-muted)]">Actor id</label>
+            <input
+              value={actorFormId}
+              onChange={(e) => setActorFormId(e.target.value)}
+              placeholder="alice"
+              className="w-36 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-sm text-[var(--text)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent)]"
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label className="text-xs text-[var(--text-muted)]">Roles</label>
+            <select
+              multiple
+              value={actorFormRoles}
+              onChange={(e) =>
+                setActorFormRoles(
+                  Array.from(e.target.selectedOptions).map((o) => o.value),
+                )
+              }
+              className="h-20 w-44 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1.5 text-sm text-[var(--text)] outline-none focus:border-[var(--accent)]"
+            >
+              {roles.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.id})
+                </option>
+              ))}
+            </select>
+          </div>
+          <button
+            onClick={() => void assignActorRoles()}
+            className="flex items-center gap-1.5 rounded-md bg-violet-600 px-3 py-1.5 text-sm font-medium text-white transition hover:bg-violet-500"
+          >
+            <Users className="h-4 w-4" /> Assign roles
+          </button>
+        </div>
+
+        {Object.keys(actorRoles).length === 0 ? (
+          <p className="mt-4 text-xs text-[var(--text-muted)]">
+            No actors assigned yet.
+          </p>
+        ) : (
+          <div className="mt-4 overflow-hidden rounded-md border border-[var(--border)]">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-[var(--surface-2)] text-xs uppercase tracking-wide text-[var(--text-muted)]">
+                <tr>
+                  <th className="px-3 py-2 font-medium">Actor</th>
+                  <th className="px-3 py-2 font-medium">Roles</th>
+                </tr>
+              </thead>
+              <tbody>
+                {Object.entries(actorRoles).map(([actor, roleIds]) => (
+                  <tr
+                    key={actor}
+                    className="border-t border-[var(--border)] align-top"
+                  >
+                    <td className="whitespace-nowrap px-3 py-2 font-medium text-[var(--text)]">
+                      {actor}
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="flex flex-wrap gap-1.5">
+                        {roleIds.length === 0 && (
+                          <span className="text-xs text-[var(--text-muted)]">
+                            none
+                          </span>
+                        )}
+                        {roleIds.map((roleId) => {
+                          const role = roles.find((r) => r.id === roleId);
+                          return (
+                            <button
+                              key={roleId}
+                              onClick={() => void unassignRole(actor, roleId)}
+                              title={`Click to revoke ${roleId} from ${actor}`}
+                              className="flex items-center gap-1 rounded-full border border-[var(--border)] bg-[var(--surface-2)] px-2 py-0.5 text-xs text-[var(--text)] transition hover:border-rose-500/60 hover:bg-rose-600/10 hover:text-rose-300"
+                            >
+                              {role ? `${role.name} (${role.id})` : roleId}
+                              <X className="h-3 w-3" />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
 
       {/* Filter */}
