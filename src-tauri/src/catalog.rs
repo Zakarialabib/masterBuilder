@@ -11,7 +11,6 @@
 use crate::error::AppError;
 use crate::ipc::{current_actor, require_feature};
 use master_modules::{ModuleInfo, ModuleManifest};
-use std::path::PathBuf;
 
 /// A catalog entry: a manifest available to install.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -42,21 +41,6 @@ fn cap_id(c: &master_modules::module::Capability) -> String {
         .unwrap_or_else(|| format!("{c:?}").to_lowercase())
 }
 
-/// Resolve the catalog directory (a local stand-in for a remote registry).
-/// Mirrors `manifests_dir_probe`: probe a few candidates, fall back to a
-/// workspace-relative path.
-fn catalog_dir_probe() -> PathBuf {
-    let candidates = [
-        PathBuf::from("../../catalog"),
-        PathBuf::from("catalog"),
-        PathBuf::from("../catalog"),
-    ];
-    candidates
-        .into_iter()
-        .find(|p| p.exists())
-        .unwrap_or_else(|| PathBuf::from("../../catalog"))
-}
-
 fn manifest_to_entry(manifest: &ModuleManifest, installed: bool) -> CatalogEntry {
     CatalogEntry {
         id: manifest.id.clone(),
@@ -78,7 +62,7 @@ fn manifest_to_entry(manifest: &ModuleManifest, installed: bool) -> CatalogEntry
 pub async fn catalog_list(
     state: tauri::State<'_, crate::app_state::AppState>,
 ) -> Result<Vec<CatalogEntry>, AppError> {
-    let dir = catalog_dir_probe();
+    let dir = state.catalog_dir.clone();
     if !dir.exists() {
         return Ok(vec![]);
     }
@@ -146,7 +130,7 @@ pub async fn catalog_install(
     state: tauri::State<'_, crate::app_state::AppState>,
 ) -> Result<ModuleInfo, AppError> {
     require_feature(&state, &current_actor(&state), "catalog:install")?;
-    let catalog_dir = catalog_dir_probe();
+    let catalog_dir = state.catalog_dir.clone();
     let src = std::fs::read_dir(&catalog_dir)
         .map_err(|e| AppError::Io(format!("read catalog dir: {e}")))?
         .flatten()

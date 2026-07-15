@@ -3,18 +3,19 @@
 pub mod dynamic;
 
 pub use dynamic::{
-    ColumnDef, ColumnMeta, CreateTableRequest, TableInfo, add_column, add_foreign_key, add_index,
-    create_table, delete_row, describe_table, drop_column, drop_table, import_file, insert_row,
-    list_tables, query, select_rows, update_row, validate_identifier,
+    add_column, add_foreign_key, add_index, create_table, delete_row, describe_table,
+    drop_all_tables, drop_column, drop_table, import_file, insert_row, list_tables, query,
+    select_rows, update_row, validate_identifier, ColumnDef, ColumnMeta, CreateTableRequest,
+    TableInfo,
 };
 pub use master_modules::query::{Filter, QueryRequest, QueryResult};
 
 use crate::error::AppError;
 use parking_lot::Mutex;
-use rusqlite::OptionalExtension;
 use r2d2::Pool;
 use r2d2_sqlite::SqliteConnectionManager;
 use rusqlite::Connection;
+use rusqlite::OptionalExtension;
 use std::path::Path;
 
 pub type DbPool = Pool<SqliteConnectionManager>;
@@ -25,8 +26,8 @@ pub fn open(path: &Path) -> Result<DbPool, AppError> {
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(|e| AppError::Io(e.to_string()))?;
     }
-    let manager = SqliteConnectionManager::file(path)
-        .with_init(|c: &mut Connection| apply_pragmas(c));
+    let manager =
+        SqliteConnectionManager::file(path).with_init(|c: &mut Connection| apply_pragmas(c));
     let pool = Pool::builder()
         .max_size(8)
         .connection_timeout(std::time::Duration::from_secs(10))
@@ -106,11 +107,9 @@ pub fn current_version(pool: &DbPool) -> u32 {
 /// Simple KV helper backed by the `storage` table (used by config).
 pub fn kv_get(conn: &DbConn, key: &str) -> Result<Option<String>, AppError> {
     Ok(conn
-        .query_row(
-            "SELECT value FROM storage WHERE key = ?1",
-            [key],
-            |r| r.get::<_, String>(0),
-        )
+        .query_row("SELECT value FROM storage WHERE key = ?1", [key], |r| {
+            r.get::<_, String>(0)
+        })
         .optional()?)
 }
 

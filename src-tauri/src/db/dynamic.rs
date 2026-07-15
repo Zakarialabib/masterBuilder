@@ -3,13 +3,13 @@
 //! validated against a strict allowlist (no SQL injection via names); all values
 //! are bound as parameters.
 
-use crate::error::AppError;
 use crate::db::{DbConn, DbPool};
+use crate::error::AppError;
 use base64::Engine;
+use master_modules::query::{QueryRequest, QueryResult};
 use rusqlite::types::Value as SqlValue;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use master_modules::query::{QueryRequest, QueryResult};
 
 /// Column definition used when creating a table at runtime.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -55,7 +55,10 @@ pub fn query(conn: &DbConn, req: &QueryRequest) -> Result<QueryResult, AppError>
     let limit = req.limit.min(1000).max(1);
     let cols = columns_of(conn, &req.table)?;
     if cols.is_empty() {
-        return Err(AppError::NotFound(format!("table '{}' not found", req.table)));
+        return Err(AppError::NotFound(format!(
+            "table '{}' not found",
+            req.table
+        )));
     }
     let known: std::collections::HashSet<String> = cols.iter().map(|(n, _)| n.clone()).collect();
 
@@ -125,11 +128,46 @@ pub fn query(conn: &DbConn, req: &QueryRequest) -> Result<QueryResult, AppError>
 /// Reserved SQL keywords disallowed as identifiers (so `SELECT`, `TABLE`, etc.
 /// can't slip through the allowlist and become ambiguous SQL).
 const RESERVED: &[&str] = &[
-    "SELECT", "INSERT", "UPDATE", "DELETE", "DROP", "CREATE", "ALTER", "TABLE",
-    "INDEX", "WHERE", "FROM", "INTO", "VALUES", "SET", "PRAGMA", "JOIN",
-    "ORDER", "GROUP", "BY", "LIMIT", "OFFSET", "AND", "OR", "NOT", "NULL",
-    "PRIMARY", "KEY", "UNIQUE", "FOREIGN", "REFERENCES", "DEFAULT", "CHECK",
-    "TRIGGER", "BEGIN", "END", "ABORT", "RAISE", "ON", "CASCADE", "AS",
+    "SELECT",
+    "INSERT",
+    "UPDATE",
+    "DELETE",
+    "DROP",
+    "CREATE",
+    "ALTER",
+    "TABLE",
+    "INDEX",
+    "WHERE",
+    "FROM",
+    "INTO",
+    "VALUES",
+    "SET",
+    "PRAGMA",
+    "JOIN",
+    "ORDER",
+    "GROUP",
+    "BY",
+    "LIMIT",
+    "OFFSET",
+    "AND",
+    "OR",
+    "NOT",
+    "NULL",
+    "PRIMARY",
+    "KEY",
+    "UNIQUE",
+    "FOREIGN",
+    "REFERENCES",
+    "DEFAULT",
+    "CHECK",
+    "TRIGGER",
+    "BEGIN",
+    "END",
+    "ABORT",
+    "RAISE",
+    "ON",
+    "CASCADE",
+    "AS",
 ];
 
 /// Allowed SQL identifier characters: letters, digits, underscore. Must start
@@ -153,10 +191,7 @@ pub fn validate_identifier(name: &str) -> Result<(), AppError> {
             "identifier '{name}' must start with a letter or underscore"
         )));
     }
-    if !name
-        .chars()
-        .all(|c| c.is_ascii_alphanumeric() || c == '_')
-    {
+    if !name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {
         return Err(AppError::InvalidInput(format!(
             "identifier '{name}' may only contain letters, digits, underscore"
         )));
@@ -201,6 +236,19 @@ pub fn list_tables(conn: &DbConn) -> Result<Vec<String>, AppError> {
     Ok(out)
 }
 
+/// Drop every user (dynamic) table, leaving system tables (`schema_migrations`,
+/// `storage`) intact. Returns the number of tables dropped. Backs the
+/// "reset everything" feature.
+pub fn drop_all_tables(conn: &DbConn) -> Result<u32, AppError> {
+    let tables = list_tables(conn)?;
+    let mut count = 0u32;
+    for t in tables {
+        drop_table(conn, &t)?;
+        count += 1;
+    }
+    Ok(count)
+}
+
 pub fn describe_table(conn: &DbConn, table: &str) -> Result<TableInfo, AppError> {
     validate_identifier(table)?;
     let mut stmt = conn.prepare(&format!("PRAGMA table_info(\"{table}\")"))?;
@@ -219,7 +267,9 @@ pub fn describe_table(conn: &DbConn, table: &str) -> Result<TableInfo, AppError>
     }
     // refine unique via index_list
     let mut idx = conn.prepare(&format!("PRAGMA index_list(\"{table}\")"))?;
-    let idxs = idx.query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, i32>(2)? != 0)))?;
+    let idxs = idx.query_map([], |r| {
+        Ok((r.get::<_, String>(1)?, r.get::<_, i32>(2)? != 0))
+    })?;
     let unique_indexes: Vec<(String, bool)> = idxs.collect::<Result<_, _>>()?;
     for (iname, is_unique) in unique_indexes {
         if is_unique {
@@ -233,11 +283,9 @@ pub fn describe_table(conn: &DbConn, table: &str) -> Result<TableInfo, AppError>
             }
         }
     }
-    let row_count: u32 = conn.query_row(
-        &format!("SELECT COUNT(*) FROM \"{table}\""),
-        [],
-        |r| r.get(0),
-    )?;
+    let row_count: u32 = conn.query_row(&format!("SELECT COUNT(*) FROM \"{table}\""), [], |r| {
+        r.get(0)
+    })?;
     Ok(TableInfo {
         name: table.to_string(),
         columns,
@@ -248,7 +296,9 @@ pub fn describe_table(conn: &DbConn, table: &str) -> Result<TableInfo, AppError>
 pub fn create_table(conn: &mut DbConn, req: &CreateTableRequest) -> Result<(), AppError> {
     validate_identifier(&req.name)?;
     if req.columns.is_empty() {
-        return Err(AppError::InvalidInput("a table needs at least one column".into()));
+        return Err(AppError::InvalidInput(
+            "a table needs at least one column".into(),
+        ));
     }
     let mut seen = std::collections::HashSet::new();
     let mut has_pk = false;
@@ -257,7 +307,10 @@ pub fn create_table(conn: &mut DbConn, req: &CreateTableRequest) -> Result<(), A
         validate_identifier(&c.name)?;
         validate_sql_type(&c.r#type)?;
         if !seen.insert(c.name.clone()) {
-            return Err(AppError::InvalidInput(format!("duplicate column '{}'", c.name)));
+            return Err(AppError::InvalidInput(format!(
+                "duplicate column '{}'",
+                c.name
+            )));
         }
         let mut def = format!("\"{}\" {}", c.name, c.r#type.to_uppercase());
         if c.primary_key {
@@ -306,7 +359,9 @@ fn read_typed(
     let v = match decl.as_deref() {
         Some("INTEGER") => r.get::<_, Option<i64>>(i)?.map(serde_json::Value::from),
         Some("REAL") => r.get::<_, Option<f64>>(i)?.map(serde_json::Value::from),
-        Some("BOOLEAN") => r.get::<_, Option<i64>>(i)?.map(|x| serde_json::Value::from(x != 0)),
+        Some("BOOLEAN") => r
+            .get::<_, Option<i64>>(i)?
+            .map(|x| serde_json::Value::from(x != 0)),
         Some("BLOB") => r
             .get::<_, Option<Vec<u8>>>(i)?
             .map(|b| serde_json::Value::from(format!("blob:{}b", b.len()))),
@@ -434,7 +489,9 @@ impl DynamicDb {
         std::sync::Arc::new(Self { pool })
     }
     pub fn conn(&self) -> Result<DbConn, AppError> {
-        self.pool.get().map_err(|e| AppError::Database(e.to_string()))
+        self.pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))
     }
     pub fn query(&self, req: &QueryRequest) -> Result<QueryResult, AppError> {
         let conn = self.conn()?;
@@ -454,12 +511,18 @@ pub fn add_index(
     validate_identifier(table)?;
     validate_identifier(name)?;
     if columns.is_empty() {
-        return Err(AppError::InvalidInput("index needs at least one column".into()));
+        return Err(AppError::InvalidInput(
+            "index needs at least one column".into(),
+        ));
     }
     for c in columns {
         validate_identifier(c)?;
     }
-    let cols = columns.iter().map(|c| format!("\"{c}\"")).collect::<Vec<_>>().join(", ");
+    let cols = columns
+        .iter()
+        .map(|c| format!("\"{c}\""))
+        .collect::<Vec<_>>()
+        .join(", ");
     let kind = if unique { "UNIQUE INDEX" } else { "INDEX" };
     let sql = format!("CREATE {kind} IF NOT EXISTS \"{name}\" ON \"{table}\" ({cols})");
     conn.execute_batch(&sql)?;
@@ -501,7 +564,9 @@ pub fn drop_column(conn: &DbConn, table: &str, column: &str) -> Result<(), AppEr
     // would break every later INSERT/UPDATE on the table.
     let mut idx = conn.prepare(&format!("PRAGMA index_list(\"{table}\")"))?;
     let idxs = idx
-        .query_map([], |r| Ok((r.get::<_, String>(1)?, r.get::<_, i32>(2)? != 0)))?
+        .query_map([], |r| {
+            Ok((r.get::<_, String>(1)?, r.get::<_, i32>(2)? != 0))
+        })?
         .collect::<Result<Vec<_>, _>>()?;
     for (iname, _is_unique) in idxs {
         let mut ii = conn.prepare(&format!("PRAGMA index_info(\"{iname}\")"))?;
@@ -595,12 +660,12 @@ pub fn import_file(
 /// Writes the bytes to a temp file, ATTACHes it read-only, and copies each
 /// table's schema + rows into `conn`. ATTACH is the portable, no-extra-feature
 /// path (works with `bundled` rusqlite) and keeps the active DB single-writer.
-fn import_sqlite_binary(conn: &mut DbConn, bytes: &[u8]) -> Result<crate::ipc::DbImportResult, AppError> {
+fn import_sqlite_binary(
+    conn: &mut DbConn,
+    bytes: &[u8],
+) -> Result<crate::ipc::DbImportResult, AppError> {
     use std::io::Write;
-    let tmp = std::env::temp_dir().join(format!(
-        "master_import_{}.db",
-        uuid::Uuid::new_v4()
-    ));
+    let tmp = std::env::temp_dir().join(format!("master_import_{}.db", uuid::Uuid::new_v4()));
     {
         let mut f = std::fs::File::create(&tmp)
             .map_err(|e| AppError::Io(format!("create temp import file: {e}")))?;
@@ -655,7 +720,10 @@ fn import_sqlite_binary(conn: &mut DbConn, bytes: &[u8]) -> Result<crate::ipc::D
                 let placeholders: Vec<String> = (0..vals.len()).map(|_| "?".into()).collect();
                 let sql = format!(
                     "INSERT INTO \"{t}\" ({}) VALUES ({})",
-                    cols.iter().map(|c| format!("\"{c}\"")).collect::<Vec<_>>().join(", "),
+                    cols.iter()
+                        .map(|c| format!("\"{c}\""))
+                        .collect::<Vec<_>>()
+                        .join(", "),
                     placeholders.join(", ")
                 );
                 conn.execute(&sql, rusqlite::params_from_iter(vals.iter()))?;
@@ -674,7 +742,10 @@ fn import_sqlite_binary(conn: &mut DbConn, bytes: &[u8]) -> Result<crate::ipc::D
 }
 
 /// Import a JSON bundle `{ tables: { name: [ {col: val, ...} ] } }`.
-fn import_json_bundle(conn: &mut DbConn, content: &str) -> Result<crate::ipc::DbImportResult, AppError> {
+fn import_json_bundle(
+    conn: &mut DbConn,
+    content: &str,
+) -> Result<crate::ipc::DbImportResult, AppError> {
     let v: serde_json::Value = serde_json::from_str(content)
         .map_err(|e| AppError::InvalidInput(format!("invalid JSON bundle: {e}")))?;
     let tables_map = v
@@ -684,21 +755,18 @@ fn import_json_bundle(conn: &mut DbConn, content: &str) -> Result<crate::ipc::Db
     let mut tables = Vec::new();
     for (name, rows_val) in tables_map {
         validate_identifier(name)?;
-        let rows = rows_val
-            .as_array()
-            .ok_or_else(|| AppError::InvalidInput(format!("bundle table '{name}' is not an array")))?;
+        let rows = rows_val.as_array().ok_or_else(|| {
+            AppError::InvalidInput(format!("bundle table '{name}' is not an array"))
+        })?;
         if let Some(first) = rows.first() {
-            let obj = first
-                .as_object()
-                .ok_or_else(|| AppError::InvalidInput(format!("bundle row in '{name}' is not an object")))?;
+            let obj = first.as_object().ok_or_else(|| {
+                AppError::InvalidInput(format!("bundle row in '{name}' is not an object"))
+            })?;
             let mut cols: Vec<String> = obj.keys().cloned().collect();
             // ensure an integer PK exists for row addressing
             let has_id = cols.iter().any(|c| c == "id");
             let mut ddl = format!("CREATE TABLE IF NOT EXISTS \"{name}\" (");
-            let col_defs: Vec<String> = cols
-                .iter()
-                .map(|c| format!("\"{c}\" TEXT"))
-                .collect();
+            let col_defs: Vec<String> = cols.iter().map(|c| format!("\"{c}\" TEXT")).collect();
             if has_id {
                 ddl.push_str("\"id\" INTEGER PRIMARY KEY, ");
                 cols.retain(|c| c != "id");
@@ -707,19 +775,20 @@ fn import_json_bundle(conn: &mut DbConn, content: &str) -> Result<crate::ipc::Db
             ddl.push(')');
             conn.execute_batch(&ddl)?;
             for row in rows {
-                let obj = row
-                    .as_object()
-                    .ok_or_else(|| AppError::InvalidInput(format!("bundle row in '{name}' is not an object")))?;
+                let obj = row.as_object().ok_or_else(|| {
+                    AppError::InvalidInput(format!("bundle row in '{name}' is not an object"))
+                })?;
                 let placeholders: Vec<String> = (0..cols.len()).map(|_| "?".into()).collect();
                 let sql = format!(
                     "INSERT INTO \"{name}\" ({}) VALUES ({})",
-                    cols.iter().map(|c| format!("\"{c}\"")).collect::<Vec<_>>().join(", "),
+                    cols.iter()
+                        .map(|c| format!("\"{c}\""))
+                        .collect::<Vec<_>>()
+                        .join(", "),
                     placeholders.join(", ")
                 );
-                let params: Vec<rusqlite::types::Value> = cols
-                    .iter()
-                    .map(|c| json_to_value(obj.get(c)))
-                    .collect();
+                let params: Vec<rusqlite::types::Value> =
+                    cols.iter().map(|c| json_to_value(obj.get(c))).collect();
                 conn.execute(&sql, rusqlite::params_from_iter(params.iter()))?;
             }
         } else {

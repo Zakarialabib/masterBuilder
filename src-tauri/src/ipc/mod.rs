@@ -739,6 +739,17 @@ pub async fn db_drop_table(
 }
 
 #[tauri::command]
+pub async fn db_reset(state: tauri::State<'_, AppState>) -> Result<u32, AppError> {
+    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    crate::db::drop_all_tables(&conn)
+}
+
+#[tauri::command]
+pub async fn config_reset(state: tauri::State<'_, AppState>) -> Result<(), AppError> {
+    state.config.reset()
+}
+
+#[tauri::command]
 pub async fn db_select(
     table: String,
     limit: Option<u32>,

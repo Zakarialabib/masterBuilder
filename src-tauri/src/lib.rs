@@ -59,6 +59,34 @@ fn manifests_dir_probe() -> std::path::PathBuf {
         .unwrap_or_else(|| std::path::PathBuf::from("../../module-manifests"))
 }
 
+/// Resolve the catalog directory. In release builds it is bundled via
+/// `tauri.conf.json` `bundle.resources` into the resource dir; resolve from
+/// there first. Falls back to the `tauri dev` CWD-probe chain so dev keeps
+/// working. Mirrors `manifests_dir`.
+fn catalog_dir(app: &tauri::AppHandle) -> std::path::PathBuf {
+    if let Ok(res) = app.path().resource_dir() {
+        let bundled = res.join("catalog");
+        if bundled.exists() {
+            return bundled;
+        }
+    }
+    catalog_dir_probe()
+}
+
+/// CWD-probe fallback for the catalog directory (used when no resource dir is
+/// available, e.g. `tauri dev`).
+fn catalog_dir_probe() -> std::path::PathBuf {
+    let candidates = [
+        std::path::PathBuf::from("../../catalog"),
+        std::path::PathBuf::from("catalog"),
+        std::path::PathBuf::from("../catalog"),
+    ];
+    candidates
+        .into_iter()
+        .find(|p| p.exists())
+        .unwrap_or_else(|| std::path::PathBuf::from("../../catalog"))
+}
+
 pub fn run() {
     // Panic hook -> ring buffer + log.
     let logs = Arc::new(LogRingBuffer::new(1000));
@@ -133,6 +161,7 @@ pub fn run() {
             // Modules (registry + trait-based module scan). Needs config +
             // licensing for the host capability transport.
             let manifests_dir = manifests_dir(&handle);
+            let catalog_dir = catalog_dir(&handle);
             let modules = Arc::new(ModuleRegistry::new(db.clone(), config.clone(), licensing.clone()));
             modules.scan(&manifests_dir);
             // Bring always-active / previously-active modules online so the
@@ -182,6 +211,7 @@ pub fn run() {
                 licensing,
                 rbac,
                 manifests_dir,
+                catalog_dir,
                 admin_user_id,
             });
 
@@ -201,6 +231,7 @@ pub fn run() {
             // config
             ipc::config_get,
             ipc::config_set_flag,
+            ipc::config_reset,
             // auth
             ipc::auth_login,
             ipc::auth_logout,
@@ -267,6 +298,7 @@ pub fn run() {
             ipc::db_describe_table,
             ipc::db_create_table,
             ipc::db_drop_table,
+            ipc::db_reset,
             ipc::db_select,
             ipc::db_query,
             ipc::db_import_file,
