@@ -10,9 +10,11 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
-import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ModuleRecordForm } from "@/components/data/ModuleRecordForm";
+import { notify } from "@/stores/notifications";
+import type { FieldSchema } from "@/components/data/validation";
 
 interface PlaylistItem {
   id: string;
@@ -28,10 +30,20 @@ interface Playlist {
   status: "active" | "inactive";
 }
 
-const EMPTY_FORM: Pick<Playlist, "name" | "description"> = {
-  name: "",
-  description: "",
-};
+const PLAYLIST_FIELDS: FieldSchema[] = [
+  { name: "name", label: "Name", type: "text", nullable: false, placeholder: "Morning Routine" },
+  { name: "description", label: "Description", type: "textarea", nullable: true, placeholder: "What is this playlist for?" },
+  {
+    name: "status",
+    label: "Status",
+    type: "select",
+    nullable: false,
+    options: [
+      { value: "active", label: "Active" },
+      { value: "inactive", label: "Inactive" },
+    ],
+  },
+];
 
 let counter = 0;
 const nextId = () => `p_${Date.now().toString(36)}_${counter++}`;
@@ -67,36 +79,37 @@ export function Playlists() {
   const [rows, setRows] = useState<Playlist[]>(SEED);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Playlist | null>(null);
-  const [form, setForm] = useState<Pick<Playlist, "name" | "description">>(EMPTY_FORM);
   const [pendingRemove, setPendingRemove] = useState<Playlist | null>(null);
 
   const openAdd = () => {
     setEditing(null);
-    setForm(EMPTY_FORM);
     setFormOpen(true);
   };
 
   const openEdit = (p: Playlist) => {
     setEditing(p);
-    setForm({ name: p.name, description: p.description });
     setFormOpen(true);
   };
 
-  const submitForm = () => {
-    if (!form.name.trim()) return;
-    if (editing) {
-      setRows((r) =>
-        r.map((p) => (p.id === editing.id ? { ...editing, ...form } : p)),
-      );
-    } else {
-      setRows((r) => [
-        { id: nextId(), name: form.name, description: form.description, items: [], status: "inactive" },
-        ...r,
-      ]);
+  const handleSubmit = async (values: Record<string, unknown>) => {
+    const record = values as Omit<Playlist, "id">;
+    try {
+      if (editing) {
+        setRows((r) => r.map((p) => (p.id === editing.id ? { ...editing, ...record } : p)));
+        notify.success("Playlist updated", record.name ?? "");
+      } else {
+        setRows((r) => [
+          { id: nextId(), ...record, items: [] },
+          ...r,
+        ]);
+        notify.success("Playlist added", record.name ?? "");
+      }
+      setFormOpen(false);
+      setEditing(null);
+    } catch (e) {
+      notify.error("Could not save playlist", String(e));
+      throw e;
     }
-    setFormOpen(false);
-    setEditing(null);
-    setForm(EMPTY_FORM);
   };
 
   const removePlaylist = () => {
@@ -230,49 +243,18 @@ export function Playlists() {
         </Card>
       )}
 
-      <Modal
+      <ModuleRecordForm
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => {
+          setFormOpen(false);
+          setEditing(null);
+        }}
         title={editing ? "Edit playlist" : "Add playlist"}
-        footer={
-          <>
-            <button
-              onClick={() => setFormOpen(false)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm font-medium text-[var(--text)] hover:opacity-90"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={submitForm}
-              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-            >
-              {editing ? "Save changes" : "Add playlist"}
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Name</span>
-            <input
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              placeholder="Morning Routine"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Description</span>
-            <textarea
-              value={form.description}
-              onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
-              rows={3}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              placeholder="What is this playlist for?"
-            />
-          </label>
-        </div>
-      </Modal>
+        fields={PLAYLIST_FIELDS}
+        initial={editing ? { name: editing.name, description: editing.description, status: editing.status } : undefined}
+        onSubmit={handleSubmit}
+        submitLabel={editing ? "Save changes" : "Add playlist"}
+      />
 
       <ConfirmDialog
         open={pendingRemove !== null}

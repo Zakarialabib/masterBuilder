@@ -1,17 +1,12 @@
 import { useMemo, useState } from "react";
-import {
-  Users,
-  Plus,
-  Search,
-  Pencil,
-  Trash2,
-  RotateCcw,
-} from "lucide-react";
+import { Users, Plus, Search, Pencil, Trash2, RotateCcw } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
-import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ModuleRecordForm } from "@/components/data/ModuleRecordForm";
+import { notify } from "@/stores/notifications";
+import type { FieldSchema } from "@/components/data/validation";
 
 interface Contact {
   id: string;
@@ -21,12 +16,14 @@ interface Contact {
   company: string;
 }
 
-const EMPTY_FORM: Omit<Contact, "id"> = {
-  name: "",
-  email: "",
-  phone: "",
-  company: "",
-};
+// Schema-driven form: validation is derived from the column-like definition
+// (name is required; email is format-checked). Shared by every module page.
+const CONTACT_FIELDS: FieldSchema[] = [
+  { name: "name", label: "Name", type: "text", nullable: false, placeholder: "Full name" },
+  { name: "email", label: "Email", type: "email", nullable: true, placeholder: "name@example.com" },
+  { name: "phone", label: "Phone", type: "text", nullable: true, placeholder: "+1 555 000 0000" },
+  { name: "company", label: "Company", type: "text", nullable: true, placeholder: "Company name" },
+];
 
 let counter = 0;
 const nextId = () => `c_${Date.now().toString(36)}_${counter++}`;
@@ -41,7 +38,6 @@ export function Contacts() {
   const [query, setQuery] = useState("");
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Contact | null>(null);
-  const [form, setForm] = useState<Omit<Contact, "id">>(EMPTY_FORM);
   const [pendingRemove, setPendingRemove] = useState<Contact | null>(null);
 
   const filtered = useMemo(() => {
@@ -54,45 +50,45 @@ export function Contacts() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm(EMPTY_FORM);
     setFormOpen(true);
   };
 
   const openEdit = (c: Contact) => {
     setEditing(c);
-    const { id: _id, ...rest } = c;
-    void _id;
-    setForm(rest);
     setFormOpen(true);
   };
 
-  const submitForm = () => {
-    if (!form.name.trim()) return;
-    if (editing) {
-      setRows((r) => r.map((c) => (c.id === editing.id ? { ...editing, ...form } : c)));
-    } else {
-      setRows((r) => [{ id: nextId(), ...form }, ...r]);
+  const handleSubmit = async (values: Record<string, unknown>) => {
+    const record = values as Omit<Contact, "id">;
+    try {
+      if (editing) {
+        setRows((r) => r.map((c) => (c.id === editing.id ? { ...editing, ...record } : c)));
+        notify.success("Contact updated", record.name);
+      } else {
+        setRows((r) => [{ id: nextId(), ...record }, ...r]);
+        notify.success("Contact added", record.name);
+      }
+      setFormOpen(false);
+      setEditing(null);
+    } catch (e) {
+      notify.error("Could not save contact", String(e));
+      throw e; // surface in the form banner
     }
-    setFormOpen(false);
-    setEditing(null);
-    setForm(EMPTY_FORM);
   };
 
   const removeContact = () => {
     if (pendingRemove) {
       setRows((r) => r.filter((c) => c.id !== pendingRemove.id));
+      notify.success("Contact removed", pendingRemove.name);
       setPendingRemove(null);
     }
   };
 
   const resetContact = (c: Contact) => {
     setRows((r) =>
-      r.map((x) =>
-        x.id === c.id
-          ? { ...x, email: "", phone: "", company: "" }
-          : x,
-      ),
+      r.map((x) => (x.id === c.id ? { ...x, email: "", phone: "", company: "" } : x)),
     );
+    notify.info("Contact reset", c.name);
   };
 
   return (
@@ -209,63 +205,18 @@ export function Contacts() {
         )}
       </Card>
 
-      <Modal
+      <ModuleRecordForm
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => {
+          setFormOpen(false);
+          setEditing(null);
+        }}
         title={editing ? "Edit contact" : "Add contact"}
-        footer={
-          <>
-            <button
-              onClick={() => setFormOpen(false)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm font-medium text-[var(--text)] hover:opacity-90"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={submitForm}
-              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-            >
-              {editing ? "Save changes" : "Add contact"}
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <Field label="Name">
-            <input
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              placeholder="Full name"
-            />
-          </Field>
-          <Field label="Email">
-            <input
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              placeholder="name@example.com"
-            />
-          </Field>
-          <Field label="Phone">
-            <input
-              value={form.phone}
-              onChange={(e) => setForm((f) => ({ ...f, phone: e.target.value }))}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              placeholder="+1 555 000 0000"
-            />
-          </Field>
-          <Field label="Company">
-            <input
-              value={form.company}
-              onChange={(e) => setForm((f) => ({ ...f, company: e.target.value }))}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              placeholder="Company name"
-            />
-          </Field>
-        </div>
-      </Modal>
+        fields={CONTACT_FIELDS}
+        initial={editing ? { name: editing.name, email: editing.email, phone: editing.phone, company: editing.company } : undefined}
+        onSubmit={handleSubmit}
+        submitLabel={editing ? "Save changes" : "Add contact"}
+      />
 
       <ConfirmDialog
         open={pendingRemove !== null}
@@ -276,14 +227,5 @@ export function Contacts() {
         onCancel={() => setPendingRemove(null)}
       />
     </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">{label}</span>
-      {children}
-    </label>
   );
 }

@@ -10,9 +10,11 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
-import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ModuleRecordForm } from "@/components/data/ModuleRecordForm";
+import { notify } from "@/stores/notifications";
+import type { FieldSchema } from "@/components/data/validation";
 
 type DisplayStatus = "online" | "offline";
 
@@ -24,11 +26,21 @@ interface Display {
   status: DisplayStatus;
 }
 
-const EMPTY_FORM: Omit<Display, "id" | "status"> = {
-  name: "",
-  location: "",
-  resolution: "1920x1080",
-};
+const DISPLAY_FIELDS: FieldSchema[] = [
+  { name: "name", label: "Name", type: "text", nullable: false, placeholder: "Lobby Screen" },
+  { name: "location", label: "Location", type: "text", nullable: true, placeholder: "HQ Lobby" },
+  { name: "resolution", label: "Resolution", type: "text", nullable: true, placeholder: "1920x1080" },
+  {
+    name: "status",
+    label: "Status",
+    type: "select",
+    nullable: true,
+    options: [
+      { value: "online", label: "Online" },
+      { value: "offline", label: "Offline" },
+    ],
+  },
+];
 
 let counter = 0;
 const nextId = () => `d_${Date.now().toString(36)}_${counter++}`;
@@ -42,38 +54,34 @@ export function Displays() {
   const [rows, setRows] = useState<Display[]>(SEED);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Display | null>(null);
-  const [form, setForm] = useState<Omit<Display, "id" | "status">>(EMPTY_FORM);
-  const [formStatus, setFormStatus] = useState<DisplayStatus>("online");
   const [pendingRemove, setPendingRemove] = useState<Display | null>(null);
 
   const openAdd = () => {
     setEditing(null);
-    setForm(EMPTY_FORM);
-    setFormStatus("online");
     setFormOpen(true);
   };
 
   const openEdit = (d: Display) => {
     setEditing(d);
-    setForm({ name: d.name, location: d.location, resolution: d.resolution });
-    setFormStatus(d.status);
     setFormOpen(true);
   };
 
-  const submitForm = () => {
-    if (!form.name.trim()) return;
-    if (editing) {
-      setRows((r) =>
-        r.map((d) =>
-          d.id === editing.id ? { ...editing, ...form, status: formStatus } : d,
-        ),
-      );
-    } else {
-      setRows((r) => [{ id: nextId(), ...form, status: formStatus }, ...r]);
+  const handleSubmit = async (values: Record<string, unknown>) => {
+    const record = values as Omit<Display, "id">;
+    try {
+      if (editing) {
+        setRows((r) => r.map((d) => (d.id === editing.id ? { ...editing, ...record } : d)));
+        notify.success("Display updated", record.name ?? "");
+      } else {
+        setRows((r) => [{ id: nextId(), ...record }, ...r]);
+        notify.success("Display added", record.name ?? "");
+      }
+      setFormOpen(false);
+      setEditing(null);
+    } catch (e) {
+      notify.error("Could not save display", String(e));
+      throw e;
     }
-    setFormOpen(false);
-    setEditing(null);
-    setForm(EMPTY_FORM);
   };
 
   const removeDisplay = () => {
@@ -193,70 +201,18 @@ export function Displays() {
         </div>
       )}
 
-      <Modal
+      <ModuleRecordForm
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => {
+          setFormOpen(false);
+          setEditing(null);
+        }}
         title={editing ? "Edit display" : "Add display"}
-        footer={
-          <>
-            <button
-              onClick={() => setFormOpen(false)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm font-medium text-[var(--text)] hover:opacity-90"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={submitForm}
-              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-            >
-              {editing ? "Save changes" : "Add display"}
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Name</span>
-            <input
-              value={form.name}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              placeholder="Lobby Screen"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Location</span>
-            <input
-              value={form.location}
-              onChange={(e) => setForm((f) => ({ ...f, location: e.target.value }))}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              placeholder="HQ Lobby"
-            />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Resolution</span>
-              <input
-                value={form.resolution}
-                onChange={(e) => setForm((f) => ({ ...f, resolution: e.target.value }))}
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-                placeholder="1920x1080"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Status</span>
-              <select
-                value={formStatus}
-                onChange={(e) => setFormStatus(e.target.value as DisplayStatus)}
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              >
-                <option value="online">Online</option>
-                <option value="offline">Offline</option>
-              </select>
-            </label>
-          </div>
-        </div>
-      </Modal>
+        fields={DISPLAY_FIELDS}
+        initial={editing ? { name: editing.name, location: editing.location, resolution: editing.resolution, status: editing.status } : undefined}
+        onSubmit={handleSubmit}
+        submitLabel={editing ? "Save changes" : "Add display"}
+      />
 
       <ConfirmDialog
         open={pendingRemove !== null}

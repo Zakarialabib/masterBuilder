@@ -10,9 +10,11 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
-import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ModuleRecordForm } from "@/components/data/ModuleRecordForm";
+import { notify } from "@/stores/notifications";
+import type { FieldSchema } from "@/components/data/validation";
 
 type Status = "todo" | "in_progress" | "done";
 type Priority = "low" | "medium" | "high";
@@ -37,11 +39,20 @@ const PRIORITY_COLORS: Record<Priority, string> = {
   high: "bg-rose-500/20 text-rose-300",
 };
 
-const EMPTY_FORM: Omit<Task, "id" | "status"> = {
-  title: "",
-  priority: "medium",
-  due: "",
-};
+const TASK_FIELDS: FieldSchema[] = [
+  { name: "title", label: "Title", type: "text", nullable: false, placeholder: "Task title" },
+  { name: "priority", label: "Priority", type: "select", nullable: false, options: [
+    { value: "low", label: "Low" },
+    { value: "medium", label: "Medium" },
+    { value: "high", label: "High" },
+  ] },
+  { name: "due", label: "Due date", type: "date", nullable: true },
+  { name: "status", label: "Status", type: "select", nullable: false, options: [
+    { value: "todo", label: "To Do" },
+    { value: "in_progress", label: "In Progress" },
+    { value: "done", label: "Done" },
+  ] },
+];
 
 let counter = 0;
 const nextId = () => `t_${Date.now().toString(36)}_${counter++}`;
@@ -56,8 +67,6 @@ export function Tasks() {
   const [rows, setRows] = useState<Task[]>(SEED);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Task | null>(null);
-  const [form, setForm] = useState<Omit<Task, "id" | "status">>(EMPTY_FORM);
-  const [formStatus, setFormStatus] = useState<Status>("todo");
   const [pendingRemove, setPendingRemove] = useState<Task | null>(null);
 
   const byStatus = useMemo(() => {
@@ -68,32 +77,32 @@ export function Tasks() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm(EMPTY_FORM);
-    setFormStatus("todo");
     setFormOpen(true);
   };
 
   const openEdit = (t: Task) => {
     setEditing(t);
-    setForm({ title: t.title, priority: t.priority, due: t.due });
-    setFormStatus(t.status);
     setFormOpen(true);
   };
 
-  const submitForm = () => {
-    if (!form.title.trim()) return;
-    if (editing) {
-      setRows((r) =>
-        r.map((t) =>
-          t.id === editing.id ? { ...editing, ...form, status: formStatus } : t,
-        ),
-      );
-    } else {
-      setRows((r) => [{ id: nextId(), ...form, status: formStatus }, ...r]);
+  const handleSubmit = async (values: Record<string, unknown>) => {
+    try {
+      const record = values as Omit<Task, "id">;
+      if (editing) {
+        setRows((r) =>
+          r.map((t) => (t.id === editing.id ? { ...editing, ...record } : t)),
+        );
+        notify.success("Task updated", record.title);
+      } else {
+        setRows((r) => [{ id: nextId(), ...record }, ...r]);
+        notify.success("Task added", record.title);
+      }
+      setFormOpen(false);
+      setEditing(null);
+    } catch (e) {
+      notify.error("Could not save task", String(e));
+      throw e;
     }
-    setFormOpen(false);
-    setEditing(null);
-    setForm(EMPTY_FORM);
   };
 
   const removeTask = () => {
@@ -231,78 +240,15 @@ export function Tasks() {
         })}
       </div>
 
-      <Modal
+      <ModuleRecordForm
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => { setFormOpen(false); setEditing(null); }}
         title={editing ? "Edit task" : "Add task"}
-        footer={
-          <>
-            <button
-              onClick={() => setFormOpen(false)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm font-medium text-[var(--text)] hover:opacity-90"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={submitForm}
-              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-            >
-              {editing ? "Save changes" : "Add task"}
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Title</span>
-            <input
-              value={form.title}
-              onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              placeholder="Task title"
-            />
-          </label>
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Priority</span>
-              <select
-                value={form.priority}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, priority: e.target.value as Priority }))
-                }
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Due date</span>
-              <input
-                type="date"
-                value={form.due}
-                onChange={(e) => setForm((f) => ({ ...f, due: e.target.value }))}
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              />
-            </label>
-          </div>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Status</span>
-            <select
-              value={formStatus}
-              onChange={(e) => setFormStatus(e.target.value as Status)}
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-            >
-              {COLUMNS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-      </Modal>
+        fields={TASK_FIELDS}
+        initial={editing ? { title: editing.title, priority: editing.priority, due: editing.due, status: editing.status } : undefined}
+        onSubmit={handleSubmit}
+        submitLabel={editing ? "Save changes" : "Add task"}
+      />
 
       <ConfirmDialog
         open={pendingRemove !== null}

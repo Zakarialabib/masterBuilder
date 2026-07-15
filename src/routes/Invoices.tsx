@@ -5,13 +5,14 @@ import {
   Pencil,
   Trash2,
   RotateCcw,
-  Trash,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
-import { Modal } from "@/components/ui/Modal";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ModuleRecordForm } from "@/components/data/ModuleRecordForm";
+import { notify } from "@/stores/notifications";
+import type { FieldSchema } from "@/components/data/validation";
 
 type InvoiceStatus = "draft" | "sent" | "paid" | "overdue";
 
@@ -40,7 +41,6 @@ const STATUS_COLORS: Record<InvoiceStatus, string> = {
 
 let counter = 0;
 const nextId = () => `inv_${Date.now().toString(36)}_${counter++}`;
-const nextItemId = () => `li_${Date.now().toString(36)}_${counter++}`;
 let numberSeq = 1001;
 
 const SEED: Invoice[] = [
@@ -51,8 +51,8 @@ const SEED: Invoice[] = [
     date: "2026-07-01",
     status: "sent",
     items: [
-      { id: nextItemId(), description: "Consulting", qty: 10, price: 120 },
-      { id: nextItemId(), description: "Hosting", qty: 1, price: 400 },
+      { id: `li_${counter++}`, description: "Consulting", qty: 10, price: 120 },
+      { id: `li_${counter++}`, description: "Hosting", qty: 1, price: 400 },
     ],
   },
   {
@@ -61,34 +61,36 @@ const SEED: Invoice[] = [
     client: "COBOL Corp",
     date: "2026-06-15",
     status: "paid",
-    items: [{ id: nextItemId(), description: "License", qty: 2, price: 350 }],
+    items: [{ id: `li_${counter++}`, description: "License", qty: 2, price: 350 }],
   },
 ];
-
-const todayISO = () => new Date().toISOString().slice(0, 10);
 
 const lineTotal = (li: LineItem) => li.qty * li.price;
 const invoiceTotal = (inv: Invoice) => inv.items.reduce((s, it) => s + lineTotal(it), 0);
 
-interface FormState {
-  client: string;
-  date: string;
-  status: InvoiceStatus;
-  items: LineItem[];
-}
-
-const emptyForm: FormState = {
-  client: "",
-  date: todayISO(),
-  status: "draft",
-  items: [{ id: nextItemId(), description: "", qty: 1, price: 0 }],
-};
+// Schema-driven form: validation is derived from the field definition
+// (client + date + status are required). Shared by every module page.
+const INVOICE_FIELDS: FieldSchema[] = [
+  { name: "client", label: "Client", type: "text", nullable: false, placeholder: "Client name" },
+  { name: "date", label: "Date", type: "date", nullable: false },
+  {
+    name: "status",
+    label: "Status",
+    type: "select",
+    nullable: false,
+    options: [
+      { value: "draft", label: "Draft" },
+      { value: "sent", label: "Sent" },
+      { value: "paid", label: "Paid" },
+      { value: "overdue", label: "Overdue" },
+    ],
+  },
+];
 
 export function Invoices() {
   const [rows, setRows] = useState<Invoice[]>(SEED);
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState<Invoice | null>(null);
-  const [form, setForm] = useState<FormState>(emptyForm);
   const [pendingRemove, setPendingRemove] = useState<Invoice | null>(null);
 
   const totals = useMemo(
@@ -98,54 +100,33 @@ export function Invoices() {
 
   const openAdd = () => {
     setEditing(null);
-    const fresh: FormState = {
-      client: "",
-      date: todayISO(),
-      status: "draft",
-      items: [{ id: nextItemId(), description: "", qty: 1, price: 0 }],
-    };
-    setForm(fresh);
     setFormOpen(true);
   };
 
   const openEdit = (inv: Invoice) => {
     setEditing(inv);
-    setForm({
-      client: inv.client,
-      date: inv.date,
-      status: inv.status,
-      items: inv.items.map((it) => ({ ...it })),
-    });
     setFormOpen(true);
   };
 
-  const submitForm = () => {
-    if (!form.client.trim()) return;
-    const cleanedItems = form.items.filter((i) => i.description.trim());
-    if (editing) {
-      setRows((r) =>
-        r.map((i) =>
-          i.id === editing.id
-            ? { ...editing, client: form.client, date: form.date, status: form.status, items: cleanedItems }
-            : i,
-        ),
-      );
-    } else {
-      const num = `INV-${numberSeq++}`;
-      setRows((r) => [
-        {
-          id: nextId(),
-          number: num,
-          client: form.client,
-          date: form.date,
-          status: form.status,
-          items: cleanedItems,
-        },
-        ...r,
-      ]);
+  const handleSubmit = async (values: Record<string, unknown>) => {
+    const record = values as Omit<Invoice, "id" | "number" | "items">;
+    try {
+      if (editing) {
+        setRows((r) =>
+          r.map((i) => (i.id === editing.id ? { ...editing, ...record } : i)),
+        );
+        notify.success("Invoice updated", record.client);
+      } else {
+        const num = `INV-${numberSeq++}`;
+        setRows((r) => [{ id: nextId(), number: num, items: [], ...record }, ...r]);
+        notify.success("Invoice added", record.client);
+      }
+      setFormOpen(false);
+      setEditing(null);
+    } catch (e) {
+      notify.error("Could not save invoice", String(e));
+      throw e; // surface in the form banner
     }
-    setFormOpen(false);
-    setEditing(null);
   };
 
   const removeInvoice = () => {
@@ -160,23 +141,6 @@ export function Invoices() {
       r.map((i) => (i.id === inv.id ? { ...i, status: "draft" } : i)),
     );
   };
-
-  const addLineItem = () =>
-    setForm((f) => ({
-      ...f,
-      items: [...f.items, { id: nextItemId(), description: "", qty: 1, price: 0 }],
-    }));
-
-  const updateLineItem = (id: string, patch: Partial<LineItem>) =>
-    setForm((f) => ({
-      ...f,
-      items: f.items.map((it) => (it.id === id ? { ...it, ...patch } : it)),
-    }));
-
-  const removeLineItem = (id: string) =>
-    setForm((f) => ({ ...f, items: f.items.filter((it) => it.id !== id) }));
-
-  const formTotal = form.items.reduce((s, it) => s + lineTotal(it), 0);
 
   return (
     <div className="space-y-5">
@@ -286,122 +250,18 @@ export function Invoices() {
         </Card>
       )}
 
-      <Modal
+      <ModuleRecordForm
         open={formOpen}
-        onClose={() => setFormOpen(false)}
+        onClose={() => {
+          setFormOpen(false);
+          setEditing(null);
+        }}
         title={editing ? "Edit invoice" : "Add invoice"}
-        footer={
-          <>
-            <button
-              onClick={() => setFormOpen(false)}
-              className="rounded-lg border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm font-medium text-[var(--text)] hover:opacity-90"
-            >
-              Cancel
-            </button>
-            <button
-              onClick={submitForm}
-              className="rounded-lg bg-[var(--accent)] px-3 py-1.5 text-sm font-medium text-white hover:opacity-90"
-            >
-              {editing ? "Save changes" : "Add invoice"}
-            </button>
-          </>
-        }
-      >
-        <div className="space-y-3">
-          <div className="grid grid-cols-2 gap-3">
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Client</span>
-              <input
-                value={form.client}
-                onChange={(e) => setForm((f) => ({ ...f, client: e.target.value }))}
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-                placeholder="Client name"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Date</span>
-              <input
-                type="date"
-                value={form.date}
-                onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
-                className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-              />
-            </label>
-          </div>
-
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-[var(--text-muted)]">Status</span>
-            <select
-              value={form.status}
-              onChange={(e) =>
-                setForm((f) => ({ ...f, status: e.target.value as InvoiceStatus }))
-              }
-              className="w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-            >
-              <option value="draft">Draft</option>
-              <option value="sent">Sent</option>
-              <option value="paid">Paid</option>
-              <option value="overdue">Overdue</option>
-            </select>
-          </label>
-
-          <div>
-            <div className="mb-1 flex items-center justify-between">
-              <span className="text-xs font-medium text-[var(--text-muted)]">Line items</span>
-              <button
-                type="button"
-                onClick={addLineItem}
-                className="flex items-center gap-1 text-xs text-[var(--accent)] hover:underline"
-              >
-                <Plus className="h-3.5 w-3.5" /> Add row
-              </button>
-            </div>
-            <div className="space-y-2">
-              {form.items.map((it) => (
-                <div key={it.id} className="flex items-center gap-2">
-                  <input
-                    value={it.description}
-                    onChange={(e) => updateLineItem(it.id, { description: e.target.value })}
-                    placeholder="Description"
-                    className="flex-1 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    value={it.qty}
-                    onChange={(e) => updateLineItem(it.id, { qty: Number(e.target.value) })}
-                    className="w-16 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-                    title="Qty"
-                  />
-                  <input
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={it.price}
-                    onChange={(e) => updateLineItem(it.id, { price: Number(e.target.value) })}
-                    className="w-20 rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1.5 text-sm text-[var(--text)] outline-none focus:border-[var(--ring)]"
-                    title="Price"
-                  />
-                  <span className="w-20 text-right text-sm text-[var(--text-muted)]">
-                    ${lineTotal(it).toFixed(2)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => removeLineItem(it.id)}
-                    className="rounded p-1.5 text-rose-400 hover:bg-rose-500/10"
-                    title="Remove row"
-                  >
-                    <Trash className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
-            <div className="mt-2 flex justify-end border-t border-[var(--border)] pt-2 text-sm font-semibold text-[var(--text)]">
-              Total: ${formTotal.toFixed(2)}
-            </div>
-          </div>
-        </div>
-      </Modal>
+        fields={INVOICE_FIELDS}
+        initial={editing ? { client: editing.client, date: editing.date, status: editing.status } : undefined}
+        onSubmit={handleSubmit}
+        submitLabel={editing ? "Save changes" : "Add invoice"}
+      />
 
       <ConfirmDialog
         open={pendingRemove !== null}
