@@ -72,6 +72,8 @@ interface Ctx extends ThemeState {
   setReduceMotion: (r: boolean) => void;
   setRadius: (px: number) => void;
   setGlassIntensity: (n: number) => void;
+  /** Revert to default theme and clear the persisted value. */
+  resetTheme: () => void;
 }
 
 /** Clamp glass intensity to 0..1. */
@@ -126,6 +128,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       setRadius: (radius) => setState((s) => ({ ...s, radius })),
       setGlassIntensity: (glassIntensity) =>
         setState((s) => ({ ...s, glassIntensity: clampGlass(glassIntensity) })),
+      resetTheme: () => {
+        try {
+          localStorage.removeItem(STORAGE_KEY);
+        } catch {
+          /* ignore */
+        }
+        setState(defaults);
+      },
     }),
     [state],
   );

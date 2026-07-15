@@ -66,16 +66,24 @@ export function Modules() {
   }, [view, loadCatalog]);
 
   const installFromCatalog = async (entry: CatalogEntry) => {
+    const id = notify.progress("Installing module", entry.name);
+    const n = useNotify.getState();
     try {
+      n.update(id, { message: "Provisioning from catalog…", progress: 40 });
       await ipc.catalogInstall(entry.id);
-      await runInstallFlow(`Install ${entry.name}`, [
-        "Resolving catalog entry…",
-        "Provisioning module…",
-        "Wiring IPC surface…",
-      ]);
+      n.update(id, { message: "Activating module…", progress: 80 });
+      try {
+        await ipc.moduleEnsureActive(entry.id);
+      } catch {
+        /* activation is best-effort */
+      }
+      n.update(id, { progress: 100 });
+      notify.success("Module installed", entry.name);
       await Promise.all([refetch(), loadCatalog()]);
-    } catch {
-      /* toast already shown by runInstallFlow */
+    } catch (e) {
+      notify.error("Install failed", String(e instanceof Error ? e.message : e));
+    } finally {
+      setTimeout(() => n.dismiss(id), 700);
     }
   };
 
@@ -242,8 +250,7 @@ export function Modules() {
       const text = await file.text();
       const parsed = manifestSchema.parse(JSON.parse(text));
       n.update(id, { message: `Validated ${parsed.id}`, progress: 70 });
-      await new Promise((r) => setTimeout(r, 400));
-      setImported((p) => [...p, parsed.id]);
+      await ipc.moduleUpdateManifest(parsed.id, JSON.stringify(parsed));
       n.update(id, { progress: 100 });
       notify.success("Module imported", parsed.id);
       refetch();
@@ -663,6 +670,13 @@ function ModuleBuilderModal({
 
     const json = JSON.stringify(parsed.data, null, 2);
     await ipc.moduleUpdateManifest(id, json);
+    if (!initial) {
+      try {
+        await ipc.moduleEnsureActive(id);
+      } catch (e) {
+        notify.error("Failed to activate module", String(e instanceof Error ? e.message : e));
+      }
+    }
     notify.success(initial ? "Module updated" : "Module created", id);
     onSaved();
     onClose();

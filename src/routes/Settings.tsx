@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useConfig, useModules } from "@/hooks";
 import { useLicense, useActivateLicense } from "@/hooks/useLicense";
 import {
@@ -10,11 +10,13 @@ import {
 import { notify } from "@/stores/notifications";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ThemeSwitcher } from "@/components/theme/ThemeSwitcher";
+import { useTheme } from "@/components/theme/ThemeProvider";
 import { AppConfigPanel } from "@/components/settings/AppConfigPanel";
 import { ValidatedForm } from "@/components/data/ValidatedForm";
 import { type FieldSchema } from "@/components/data/validation";
-import { Palette, KeyRound, Sparkles, Boxes } from "lucide-react";
+import { Palette, KeyRound, Sparkles, Boxes, AlertTriangle } from "lucide-react";
 
 export function Settings() {
   const { query } = useConfig();
@@ -48,7 +50,68 @@ export function Settings() {
       <LicensePanel />
 
       <ModulesPanel />
+
+      <DangerZone />
     </div>
+  );
+}
+
+function DangerZone() {
+  const { resetTheme } = useTheme();
+  const qc = useQueryClient();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const resetThemeOnly = () => {
+    resetTheme();
+    notify.success("Theme reset", "Reverted to defaults");
+  };
+
+  const resetAll = async () => {
+    try {
+      await ipc.dbReset();
+      await ipc.configReset();
+      resetTheme();
+      await qc.invalidateQueries();
+      notify.success("Reset complete", "Everything restored to defaults");
+    } catch (e) {
+      notify.error("Reset failed", String(e instanceof Error ? e.message : e));
+    } finally {
+      setConfirmOpen(false);
+    }
+  };
+
+  return (
+    <Card padding="md">
+      <div className="mb-3 flex items-center gap-2">
+        <AlertTriangle className="h-4 w-4 text-rose-400" />
+        <h2 className="text-sm font-semibold text-[var(--text)]">Danger zone</h2>
+      </div>
+      <p className="mb-3 text-sm text-[var(--text-muted)]">
+        Reset parts of the app. These actions cannot be undone.
+      </p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          onClick={resetThemeOnly}
+          className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm hover:bg-[var(--ring)]"
+        >
+          Reset theme to default
+        </button>
+        <button
+          onClick={() => setConfirmOpen(true)}
+          className="rounded-md bg-rose-500/90 px-3 py-1.5 text-sm font-medium text-white hover:bg-rose-500"
+        >
+          Reset everything (start fresh)
+        </button>
+      </div>
+      <ConfirmDialog
+        open={confirmOpen}
+        title="Reset everything?"
+        message="This drops all dynamic tables, clears app config + module settings, and reverts the theme to defaults. This cannot be undone."
+        confirmLabel="Reset everything"
+        onConfirm={resetAll}
+        onCancel={() => setConfirmOpen(false)}
+      />
+    </Card>
   );
 }
 

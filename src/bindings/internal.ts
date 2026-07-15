@@ -682,6 +682,7 @@ export const ipc = {
   configGet: () => invoke<AppConfig>("config_get"),
   configSetFlag: (key: string, value: boolean) =>
     invoke<void>("config_set_flag", { key, value }),
+  configReset: () => invoke<void>("config_reset"),
   authLogin: (username: string, password: string) =>
     invoke<Session>("auth_login", { username, password }),
   authLogout: (token: string) => invoke<void>("auth_logout", { token }),
@@ -762,6 +763,7 @@ export const ipc = {
   dbCreateTable: (req: CreateTableRequest) =>
     invoke<void>("db_create_table", { req }),
   dbDropTable: (table: string) => invoke<void>("db_drop_table", { table }),
+  dbReset: () => invoke<number>("db_reset"),
   dbSelect: (table: string, limit?: number, offset?: number) =>
     invoke<QueryResult>("db_select", { table, limit, offset }),
   dbQuery: (req: QueryRequest) => invoke<QueryResult>("db_query", { req }),
