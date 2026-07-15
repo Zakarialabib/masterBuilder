@@ -25,10 +25,14 @@ import {
   useInsertRow,
   useUpdateRow,
   useDeleteRow,
+  useCreateTable,
+  useDropTable,
 } from "@/hooks/useDatabase";
+import { ipc, type CreateTableRequest, type ColumnDef as BindingColumnDef } from "@/bindings/internal";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { Modal } from "@/components/ui/Modal";
 import { DataTable, type ColumnDef } from "@/components/data/DataTable";
 import {
   PageTransition,
@@ -162,6 +166,183 @@ function TableSkeleton({ cols = 4, rows = 8 }: { cols?: number; rows?: number })
   );
 }
 
+type NewColumnState = {
+  name: string;
+  type: string;
+  nullable: boolean;
+  primary_key: boolean;
+  unique: boolean;
+};
+
+function CreateTableModal({
+  open,
+  onClose,
+  onCreated,
+}: {
+  open: boolean;
+  onClose: () => void;
+  onCreated: (name: string) => void;
+}) {
+  const [tableName, setTableName] = useState("");
+  const [columns, setColumns] = useState<NewColumnState[]>([
+    { name: "id", type: "INTEGER", nullable: false, primary_key: true, unique: true },
+  ]);
+
+  const snakeCase = /^[a-z][a-z0-9_]*$/;
+  const tableNameValid = snakeCase.test(tableName);
+  const columnsValid = columns.every((c) => c.name.trim().length > 0);
+  const hasPk = columns.some((c) => c.primary_key);
+  const valid = tableNameValid && columnsValid && hasPk;
+
+  const create = useCreateTable();
+
+  const reset = () => {
+    setTableName("");
+    setColumns([{ name: "id", type: "INTEGER", nullable: false, primary_key: true, unique: true }]);
+  };
+
+  const updateCol = (i: number, patch: Partial<NewColumnState>) =>
+    setColumns((prev) => prev.map((c, idx) => (idx === i ? { ...c, ...patch } : c)));
+
+  const removeCol = (i: number) =>
+    setColumns((prev) => (prev.length > 1 ? prev.filter((_, idx) => idx !== i) : prev));
+
+  const submit = async () => {
+    if (!valid) return;
+    const req: CreateTableRequest = {
+      name: tableName,
+      columns: columns.map((c) => ({
+        name: c.name,
+        type: c.type,
+        nullable: c.nullable,
+        primary_key: c.primary_key,
+        unique: c.unique,
+      })) as BindingColumnDef[],
+      drop_if_exists: false,
+    };
+    try {
+      await create.mutateAsync(req);
+      notify.success("Table created", tableName);
+      onCreated(tableName);
+      reset();
+      onClose();
+    } catch (e) {
+      notify.error("Could not create table", String(e));
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="New table">
+      <div className="space-y-3">
+        <label className="flex flex-col gap-1 text-sm">
+          <span className="opacity-70">Table name</span>
+          <input
+            value={tableName}
+            onChange={(e) => setTableName(e.target.value)}
+            placeholder="customers"
+            className="rounded border border-neutral-700 bg-neutral-950 px-2 py-1"
+          />
+          <span className="text-[11px] opacity-50">snake_case, e.g. customers</span>
+        </label>
+
+        <div className="space-y-2">
+          {columns.map((c, i) => (
+            <div key={i} className="flex flex-wrap items-center gap-2 rounded-md border border-neutral-800 bg-neutral-950/40 p-2">
+              <input
+                value={c.name}
+                onChange={(e) => updateCol(i, { name: e.target.value })}
+                placeholder="column"
+                className="w-32 rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm"
+              />
+              <select
+                value={c.type}
+                onChange={(e) => updateCol(i, { type: e.target.value })}
+                className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm"
+              >
+                {["INTEGER", "REAL", "TEXT", "BLOB", "BOOLEAN"].map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
+              <label className="flex items-center gap-1 text-xs opacity-80">
+                <input
+                  type="checkbox"
+                  checked={c.nullable}
+                  onChange={(e) => updateCol(i, { nullable: e.target.checked })}
+                />
+                nullable
+              </label>
+              <label className="flex items-center gap-1 text-xs opacity-80">
+                <input
+                  type="checkbox"
+                  checked={c.primary_key}
+                  onChange={(e) => updateCol(i, { primary_key: e.target.checked })}
+                />
+                pk
+              </label>
+              <label className="flex items-center gap-1 text-xs opacity-80">
+                <input
+                  type="checkbox"
+                  checked={c.unique}
+                  onChange={(e) => updateCol(i, { unique: e.target.checked })}
+                />
+                unique
+              </label>
+              <button
+                disabled={columns.length <= 1}
+                onClick={() => removeCol(i)}
+                className="ml-auto rounded border border-red-700/50 p-1 text-red-400 hover:bg-red-700/20 disabled:opacity-30"
+                title="Remove column"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ))}
+          <button
+            onClick={() =>
+              setColumns((prev) => [
+                ...prev,
+                { name: "", type: "TEXT", nullable: true, primary_key: false, unique: false },
+              ])
+            }
+            className="flex items-center gap-1 rounded border border-neutral-700 px-2 py-1 text-xs text-[var(--text-muted)] hover:border-neutral-500"
+          >
+            <Plus className="h-3.5 w-3.5" /> Add column
+          </button>
+        </div>
+
+        {!tableNameValid && tableName.length > 0 && (
+          <p className="text-xs text-red-400">Table name must be snake_case (e.g. customers).</p>
+        )}
+        {!columnsValid && (
+          <p className="text-xs text-red-400">Every column needs a name.</p>
+        )}
+        {!hasPk && (
+          <p className="text-xs text-red-400">At least one column must be a primary key.</p>
+        )}
+
+        <div className="flex justify-end gap-2 pt-1">
+          <button
+            onClick={onClose}
+            className="rounded bg-neutral-700 px-3 py-1 text-xs hover:bg-neutral-600"
+          >
+            Cancel
+          </button>
+          <button
+            disabled={!valid || create.isPending}
+            onClick={submit}
+            className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 text-xs hover:bg-emerald-500 disabled:opacity-50"
+          >
+            {create.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+            Create
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
 export function CrudBuilder() {
   const tables = useTables();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -195,6 +376,17 @@ export function CrudBuilder() {
     });
   }, []);
   const clearSelection = useCallback(() => setSelectedIds(new Set()), []);
+
+  // ---- Table structure management ----
+  const [createOpen, setCreateOpen] = useState(false);
+  const [structOpen, setStructOpen] = useState(true);
+  const [dropTableOpen, setDropTableOpen] = useState(false);
+  const [dropCol, setDropCol] = useState<{ name: string } | null>(null);
+  const [addColName, setAddColName] = useState("");
+  const [addColType, setAddColType] = useState("TEXT");
+  const [addColNullable, setAddColNullable] = useState(true);
+  const [addingCol, setAddingCol] = useState(false);
+  const dropTable = useDropTable();
 
   // ---- ⌘K / Ctrl+K inline table switcher (supersedes the global palette on this route) ----
   const [switcherOpen, setSwitcherOpen] = useState(false);
@@ -467,6 +659,13 @@ export function CrudBuilder() {
                   <h2 className="truncate text-lg font-semibold">{selected}</h2>
                   <div className="flex items-center gap-2">
                     <button
+                      onClick={() => setCreateOpen(true)}
+                      className="flex items-center gap-1 rounded bg-violet-600 px-3 py-1 text-xs hover:bg-violet-500"
+                      title="Create a new table"
+                    >
+                      <Table2 className="h-3.5 w-3.5" /> New Table
+                    </button>
+                    <button
                       onClick={() => setSwitcherOpen(true)}
                       className="flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2.5 py-1 text-xs text-[var(--text-muted)] transition-colors hover:border-[var(--ring)] hover:text-[var(--text)]"
                       title="Switch table (⌘K / Ctrl+K)"
@@ -483,6 +682,122 @@ export function CrudBuilder() {
                       <Plus className="h-3.5 w-3.5" /> New
                     </button>
                   </div>
+                </div>
+
+                {/* ---- Table structure panel ---- */}
+                <div className={`rounded-md border border-neutral-800 bg-neutral-950/40${glassCls}`}>
+                  <button
+                    onClick={() => setStructOpen((o) => !o)}
+                    className="flex w-full items-center justify-between gap-2 px-3 py-2 text-sm font-medium text-[var(--text)]"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Database className="h-4 w-4 opacity-60" /> Table structure
+                    </span>
+                    <span className="opacity-50">{structOpen ? "▾" : "▸"}</span>
+                  </button>
+                  {structOpen && (
+                    <div className="space-y-3 border-t border-neutral-800 px-3 py-3">
+                      <div className="space-y-1">
+                        {(info.data?.columns ?? []).map((col) => (
+                          <div
+                            key={col.name}
+                            className="flex items-center gap-2 rounded border border-neutral-800 bg-neutral-900/40 px-2 py-1.5 text-sm"
+                          >
+                            <span className="font-medium">{col.name}</span>
+                            <span className="text-[11px] opacity-50">{col.type}</span>
+                            {col.pk && (
+                              <span className="rounded bg-amber-600/20 px-1.5 py-0.5 text-[10px] text-amber-300">
+                                PK
+                              </span>
+                            )}
+                            {col.unique && (
+                              <span className="rounded bg-sky-600/20 px-1.5 py-0.5 text-[10px] text-sky-300">
+                                unique
+                              </span>
+                            )}
+                            <button
+                              onClick={() => setDropCol({ name: col.name })}
+                              className="ml-auto rounded border border-red-700/50 p-1 text-red-400 hover:bg-red-700/20"
+                              title={`Drop column ${col.name}`}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                        {(info.data?.columns.length ?? 0) === 0 && (
+                          <p className="text-xs text-[var(--text-muted)]">No columns.</p>
+                        )}
+                      </div>
+
+                      <div className="flex flex-wrap items-end gap-2 rounded border border-neutral-800 bg-neutral-900/40 p-2">
+                        <label className="flex flex-col gap-1 text-xs">
+                          <span className="opacity-70">Add column</span>
+                          <input
+                            value={addColName}
+                            onChange={(e) => setAddColName(e.target.value)}
+                            placeholder="column"
+                            className="w-32 rounded border border-neutral-700 bg-neutral-900 px-2 py-1"
+                          />
+                        </label>
+                        <select
+                          value={addColType}
+                          onChange={(e) => setAddColType(e.target.value)}
+                          className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-sm"
+                        >
+                          {["INTEGER", "REAL", "TEXT", "BLOB", "BOOLEAN"].map((t) => (
+                            <option key={t} value={t}>
+                              {t}
+                            </option>
+                          ))}
+                        </select>
+                        <label className="flex items-center gap-1 text-xs opacity-80">
+                          <input
+                            type="checkbox"
+                            checked={addColNullable}
+                            onChange={(e) => setAddColNullable(e.target.checked)}
+                          />
+                          nullable
+                        </label>
+                        <button
+                          disabled={!addColName.trim() || addingCol}
+                          onClick={async () => {
+                            if (!selected || !addColName.trim()) return;
+                            setAddingCol(true);
+                            try {
+                              await ipc.dbAddColumn(
+                                selected,
+                                addColName.trim(),
+                                addColType,
+                                addColNullable
+                              );
+                              notify.success("Column added", addColName.trim());
+                              setAddColName("");
+                              setAddColType("TEXT");
+                              setAddColNullable(true);
+                              info.refetch();
+                            } catch (e) {
+                              notify.error("Could not add column", String(e));
+                            } finally {
+                              setAddingCol(false);
+                            }
+                          }}
+                          className="flex items-center gap-1 rounded bg-emerald-600 px-3 py-1 text-xs hover:bg-emerald-500 disabled:opacity-50"
+                        >
+                          {addingCol ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Plus className="h-3.5 w-3.5" />}
+                          Add column
+                        </button>
+                      </div>
+
+                      <div className="flex justify-end border-t border-neutral-800 pt-3">
+                        <button
+                          onClick={() => setDropTableOpen(true)}
+                          className="flex items-center gap-1.5 rounded-md bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" /> Drop table
+                        </button>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <AnimatePresence>
@@ -799,6 +1114,56 @@ export function CrudBuilder() {
         confirmLabel="Delete"
         onConfirm={doBulkDelete}
         onCancel={() => setConfirmBulk(false)}
+      />
+
+      <CreateTableModal
+        open={createOpen}
+        onClose={() => setCreateOpen(false)}
+        onCreated={(t) => {
+          tables.refetch();
+          setSelected(t);
+        }}
+      />
+
+      <ConfirmDialog
+        open={dropCol !== null}
+        title={`Drop column "${dropCol?.name}"?`}
+        message={`This permanently removes the column "${dropCol?.name}" from "${selected}". Existing data in this column will be lost.`}
+        confirmLabel="Drop column"
+        onConfirm={async () => {
+          if (!selected || !dropCol) return;
+          try {
+            await ipc.dbDropColumn(selected, dropCol.name);
+            notify.success("Column dropped", dropCol.name);
+            info.refetch();
+          } catch (e) {
+            notify.error("Could not drop column", String(e));
+          } finally {
+            setDropCol(null);
+          }
+        }}
+        onCancel={() => setDropCol(null)}
+      />
+
+      <ConfirmDialog
+        open={dropTableOpen}
+        title={`Drop table "${selected}"?`}
+        message={`This permanently removes the entire table "${selected}" and all of its rows. This action cannot be undone.`}
+        confirmLabel="Drop table"
+        onConfirm={async () => {
+          if (!selected) return;
+          try {
+            await dropTable.mutateAsync(selected);
+            notify.success("Table dropped", selected);
+            tables.refetch();
+            setSelected(null);
+          } catch (e) {
+            notify.error("Could not drop table", String(e));
+          } finally {
+            setDropTableOpen(false);
+          }
+        }}
+        onCancel={() => setDropTableOpen(false)}
       />
     </PageTransition>
   );

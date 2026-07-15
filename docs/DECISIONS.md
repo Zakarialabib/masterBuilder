@@ -669,3 +669,15 @@ architectural rewrite so L starts from green.
 - **Verification — full gate on merged tree (orchestrator-confirmed):** `tsc --noEmit` 0; `vitest` **69/69**; `vite build` ok. Committed in 3 verified chunks (foundation → module pages → settings) and pushed to `origin/dev`.
 
 - **Status:** Phase 1 done. Next: Phase 2 module manager (builder/updater) + Phase 3 CRUD manager (builder/updater).
+
+## 55. Module manager + CRUD manager builder/updater (2026-07-15)
+
+- **Directive (user):** "… then jump on module manager (builder/updater) and crud manager (builder/updater)." After Phase 1 (validated forms + module config in Settings), make the two manager surfaces actual builders/updaters rather than read/row-only UIs.
+
+- **Decision — module manager builder/updater (`src/routes/Modules.tsx`).** Added a **New module** action + `ModuleBuilderModal` (schema-driven `ValidatedForm` in a `Modal`): fields `id` (required, snake_case pattern), `name` (required), `description` (textarea), `classification` (select), `capabilities` (comma-separated). On submit it builds a `ModuleManifest` (`{ id, name, description?, manifest_version:1, version:"0.1.0", classification, capabilities: string[] }`) and calls `ipc.moduleUpdateManifest(id, json)` inside try/catch + `notify`. Edit mode prefills from `ipc.moduleManifest(id)` and fixes the id. `ModuleCard` gained an optional `onEdit` prop (pencil button) wired to open the modal in edit mode. This closes the "backend stubbed" gap noted at the old line 480 — modules can now be created/updated from the UI.
+
+- **Decision — CRUD manager builder/updater (`src/routes/CrudBuilder.tsx`).** Previously only edited _rows_; now also manages _table structure_. Added: **New Table** modal (name + dynamic column rows with type/nullable/pk/unique, snake_case + at-least-one-pk validation) → `useCreateTable().mutateAsync`; a **Table structure** panel for the selected table with per-column **Drop** (`ipc.dbDropColumn` + `info.refetch()`) and an inline **Add column** form (`ipc.dbAddColumn`); and a **Drop table** danger action (`useDropTable()` + `tables.refetch()` + clear selection). All existing row CRUD (filters, ordering, inline edit, bulk delete, ⌘K switcher) preserved.
+
+- **Verification — full gate on merged tree (orchestrator-confirmed):** `tsc --noEmit` 0; `vitest` **69/69**; `vite build` ok. Committed in 2 verified chunks (module manager → CRUD manager) + this DECISIONS entry, pushed to `origin/dev`.
+
+- **Status:** Phase 1–3 done. Modules + CRUD are now real builders/updaters. Follow-ups (not done): nested sub-forms (Invoices `LineItem[]`), manifest validation against the SDK `ModuleManifest` schema on save, and spreading the schema-driven `ValidatedForm` into the module builder's `config_fields` editor.
