@@ -288,6 +288,11 @@ pub fn next_state(current: ModuleStatus, intent: Transition) -> Option<ModuleSta
         (Starting, Succeed) => Some(Active),
         (Starting, Fail) => Some(Failed),
         (Active, Stop) => Some(Stopping),
+        // Idempotent restart: an always_active module is marked Active at scan
+        // time, so `start_active` must be able to (re)run its `start()` without
+        // the state machine rejecting Active -> Starting. This is what makes
+        // always_active modules actually boot (provision schemas, etc.).
+        (Active, Start) => Some(Starting),
         (Stopping, Succeed) => Some(Stopped),
         (Stopping, Fail) => Some(Failed),
         (Stopped, Start) => Some(Starting),

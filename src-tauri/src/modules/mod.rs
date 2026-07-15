@@ -294,10 +294,10 @@ impl ModuleRegistry {
                         transport,
                         Arc::new(caps),
                     );
-                    let module: Arc<dyn Module> = if id == "crm" {
-                        Arc::new(CrmModule { id: id.clone() })
-                    } else {
-                        Arc::new(EmbeddedModule { id: id.clone() })
+                    let module: Arc<dyn Module> = match id.as_str() {
+                        "crm" => Arc::new(CrmModule { id: id.clone() }),
+                        "notes" => Arc::new(NotesModule { id: id.clone() }),
+                        _ => Arc::new(EmbeddedModule { id: id.clone() }),
                     };
                     entries.insert(
                         id.clone(),
@@ -692,6 +692,70 @@ impl Module for CrmModule {
         })?;
         // Announce readiness so automations can react (e.g. seed demo data).
         ctx.emit("crm.ready", serde_json::json!({ "module": "crm" }));
+        Ok(())
+    }
+    fn stop(&self, _ctx: &ModuleContext) -> Result<(), String> {
+        Ok(())
+    }
+}
+
+/// Notes module — a real, functional content module (the `notes` manifest in
+/// the catalog + an installed `notes.json`). On start it provisions its
+/// `notes` table and seeds a welcome row, then announces `notes.ready` so the
+/// UI / automations can react. Same capability-bus pattern as `CrmModule`;
+/// proves that non-CRM modules are first-class, not placeholders.
+struct NotesModule {
+    id: String,
+}
+
+impl Module for NotesModule {
+    fn id(&self) -> &str {
+        &self.id
+    }
+    fn start(&self, ctx: &ModuleContext) -> Result<(), String> {
+        ctx.request(ModuleRequest::ProvisionSchema(master_modules::model::TableSpec {
+            name: "notes".into(),
+            columns: vec![
+                master_modules::model::ColumnSpec {
+                    name: "body".into(),
+                    sql_type: "TEXT".into(),
+                    nullable: false,
+                    primary_key: false,
+                    unique: false,
+                },
+                master_modules::model::ColumnSpec {
+                    name: "created_at".into(),
+                    sql_type: "TEXT".into(),
+                    nullable: false,
+                    primary_key: false,
+                    unique: false,
+                },
+                master_modules::model::ColumnSpec {
+                    name: "updated_at".into(),
+                    sql_type: "TEXT".into(),
+                    nullable: false,
+                    primary_key: false,
+                    unique: false,
+                },
+            ],
+            drop_if_exists: false,
+        }))?;
+        // Seed a welcome note so the table is non-empty on first run.
+        let now = chrono::Utc::now().to_rfc3339();
+        let mut seed: std::collections::HashMap<String, serde_json::Value> =
+            std::collections::HashMap::new();
+        seed.insert("body".into(), serde_json::json!("Welcome to Notes — a real module. Edit me, add more, delete me."));
+        seed.insert("created_at".into(), serde_json::json!(now));
+        seed.insert("updated_at".into(), serde_json::json!(now));
+        ctx.request(ModuleRequest::DbInsert {
+            table: "notes".into(),
+            values: seed,
+        })?;
+        ctx.request(ModuleRequest::Log {
+            level: "info".into(),
+            message: "notes schema provisioned + seeded".into(),
+        })?;
+        ctx.emit("notes.ready", serde_json::json!({ "module": "notes" }));
         Ok(())
     }
     fn stop(&self, _ctx: &ModuleContext) -> Result<(), String> {

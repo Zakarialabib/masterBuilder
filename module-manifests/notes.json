@@ -1,0 +1,16 @@
+{
+  "id": "notes",
+  "name": "Notes",
+  "description": "A real, functional content module. Provisions a `notes` table on start, seeds a welcome note, and exposes a CRUD UI at /notes. Demonstrates end-to-end manifest → module → table → UI.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "app",
+  "capabilities": ["schema_provision", "db_read", "db_write", "emit"],
+  "tables": [{ "name": "notes", "description": "User notes", "shared": false }],
+  "events": [{ "name": "notes.ready", "description": "Notes module provisioned", "direction": "publishes" }],
+  "config_fields": [
+    { "key": "markdown", "label": "Enable markdown", "type": "boolean", "required": false, "default": true },
+    { "key": "api_key", "label": "Sync API key", "type": "secret", "required": false, "secret": true, "hint": "Optional key for syncing notes to a remote vault" }
+  ],
+  "always_active": true
+}

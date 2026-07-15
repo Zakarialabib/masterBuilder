@@ -4,7 +4,7 @@
 
 use master::modules::ModuleRegistry;
 use master_modules::manifest::{ManifestSignature, dev_keyring, dev_signing_key, sign_manifest};
-use master_modules::{Capability, ModuleClassification, ModuleManifest, ModuleStatus};
+use master_modules::{Capability, ModuleClassification, ModuleManifest, ModuleRequest, ModuleStatus};
 use std::sync::Arc;
 
 fn temp_db() -> master::db::DbPool {
@@ -129,4 +129,53 @@ fn dev_keyring_validates_signed_bytes() {
     let sig: ManifestSignature = sign_manifest(&bytes, &dev_signing_key(), "dev");
     assert!(ring.verify(&bytes, &sig));
     assert!(!ring.verify(b"{\"id\":\"tampered\"}", &sig));
+}
+
+/// Real module proof: the `notes` manifest is wired to `NotesModule`, which
+/// provisions + seeds its `notes` table on start. This asserts the table exists
+/// and holds the seeded welcome row — i.e. the module is functional, not a
+/// placeholder.
+#[test]
+fn notes_module_provisions_and_seeds_table() {
+    use master::db::dynamic::query;
+    use master_modules::query::QueryRequest;
+
+    let pool = temp_db();
+    let dir = std::env::temp_dir().join(format!("master_test_mods_notes_{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+
+    let mut m = base_manifest("notes");
+    m.name = "Notes".into();
+    m.always_active = true;
+    m.capabilities = vec![
+        Capability::SchemaProvision,
+        Capability::DbRead,
+        Capability::DbWrite,
+        Capability::Emit,
+    ];
+    write_manifest(&dir, "notes", &m, false);
+
+    let cfg = Arc::new(master::config::ConfigService::new(pool.clone()));
+    let lic = Arc::new(master::licensing::EntitlementEngine::new(pool.clone()));
+    cfg.set_flag("enforce_manifest_signing", false).unwrap();
+
+    let reg = ModuleRegistry::new(pool.clone(), cfg, lic);
+    reg.scan(&dir);
+    reg.start_active();
+    assert_eq!(reg.status("notes"), Some(ModuleStatus::Active), "notes module active");
+
+    // The table must now exist and contain the seeded welcome row.
+    let conn = pool.get().expect("pool");
+    let count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM notes", [], |r| r.get(0))
+        .expect("notes table exists + seeded");
+    assert!(count >= 1, "notes table seeded with at least one row");
+
+    // And we can read it back through the capability-bus query path.
+    let mut qconn = pool.get().expect("pool");
+    let res = query(&mut qconn, &QueryRequest { table: "notes".into(), filters: vec![], order_by: String::new(), desc: false, limit: 100, offset: 0 })
+        .expect("query notes");
+    assert!(!res.rows.is_empty(), "notes query returns rows");
+    let _ = std::fs::remove_dir_all(&dir);
 }
