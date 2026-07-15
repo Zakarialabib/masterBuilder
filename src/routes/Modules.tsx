@@ -1,9 +1,9 @@
 import { useRef, useState, useEffect, useCallback, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download, Network, ListOrdered, Play, Lock, Wrench } from "lucide-react";
+import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download, Network, ListOrdered, Play, Lock, Wrench, Pencil } from "lucide-react";
 import { ipc } from "@/bindings/internal";
-import type { CatalogEntry, ModuleClassification, ModuleInfo } from "@/bindings/internal";
+import type { CatalogEntry, ModuleClassification, ModuleInfo, ModuleDetail, ModuleManifest } from "@/bindings/internal";
 import { useModules, useEntitlement } from "@/hooks";
 import { notify, useNotify } from "@/stores/notifications";
 import { useSession } from "@/stores";
@@ -14,6 +14,9 @@ import { ModuleCard } from "@/components/modules/ModuleCard";
 import { SetupWizard } from "@/components/modules/SetupWizard";
 import { StaggerGroup, StaggerItem } from "@/components/ui/PageTransition";
 import { PageHeader } from "@/components/ui/PageHeader";
+import { Modal } from "@/components/ui/Modal";
+import { ValidatedForm } from "@/components/data/ValidatedForm";
+import type { FieldSchema } from "@/components/data/validation";
 
 /// Module id → required tier, mirroring the Rust `FEATURE_TIERS` map.
 const MODULE_TIER: Record<string, "pro" | "enterprise"> = {
@@ -33,6 +36,8 @@ export function Modules() {
   const navigate = useNavigate();
   const { data: modules, isLoading, refetch } = useModules();
   const [wizardOpen, setWizardOpen] = useState(false);
+  const [builderOpen, setBuilderOpen] = useState(false);
+  const [editingModule, setEditingModule] = useState<ModuleDetail | null>(null);
   const [imported, setImported] = useState<string[]>([]);
   const [paywall, setPaywall] = useState<{ feature: string; tier: "pro" | "enterprise" } | null>(null);
   const [query, setQuery] = useState("");
@@ -126,6 +131,16 @@ export function Modules() {
   const scaffold = async (id: string) => {
     await runLifecycle(id, id, "start");
     navigate(`/modules/${id}`);
+  };
+
+  const openBuilder = async (m: ModuleInfo) => {
+    try {
+      const d = await ipc.moduleManifest(m.id);
+      setEditingModule(d);
+      setBuilderOpen(true);
+    } catch (e) {
+      notify.error("Could not load module manifest", String(e));
+    }
   };
 
   // RBAC surfacing (module:control lock). The Rust `module_start`/`module_stop`
@@ -291,6 +306,15 @@ export function Modules() {
               <Wand2 className="h-4 w-4" /> Setup wizard
             </button>
             <button
+              onClick={() => {
+                setEditingModule(null);
+                setBuilderOpen(true);
+              }}
+              className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm hover:bg-[var(--ring)]"
+            >
+              <FilePlus2 className="h-4 w-4" /> New module
+            </button>
+            <button
               onClick={() => fileRef.current?.click()}
               className="flex items-center gap-1 rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-3 py-1.5 text-sm hover:bg-[var(--ring)]"
             >
@@ -444,6 +468,7 @@ export function Modules() {
                       onDetails={() => navigate(`/modules/${m.id}`)}
                       onRestart={() => runLifecycle(m.id, m.name, "restart")}
                       onStop={() => runLifecycle(m.id, m.name, "stop")}
+                      onEdit={() => openBuilder(m)}
                     />
                     {!canControl && (
                       <div
@@ -486,10 +511,124 @@ export function Modules() {
         )}
       </AnimatePresence>
 
+      <ModuleBuilderModal
+        open={builderOpen}
+        initial={editingModule}
+        onClose={() => {
+          setBuilderOpen(false);
+          setEditingModule(null);
+        }}
+        onSaved={() => refetch()}
+      />
+
       {paywall && (
         <Paywall feature={paywall.feature} requiredTier={paywall.tier} onClose={() => setPaywall(null)} />
       )}
     </div>
+  );
+}
+
+function ModuleBuilderModal({
+  open,
+  initial,
+  onClose,
+  onSaved,
+}: {
+  open: boolean;
+  initial?: ModuleDetail | null;
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const fields: FieldSchema[] = [
+    {
+      name: "id",
+      label: "Module id",
+      type: "text",
+      nullable: false,
+      help: "Stable module id (snake_case)",
+      validation: {
+        pattern: "^[a-z][a-z0-9_]*$",
+        patternMessage: "Use snake_case, e.g. my_module",
+      },
+    },
+    {
+      name: "name",
+      label: "Display name",
+      type: "text",
+      nullable: false,
+    },
+    {
+      name: "description",
+      label: "Description",
+      type: "textarea",
+      nullable: true,
+    },
+    {
+      name: "classification",
+      label: "Classification",
+      type: "select",
+      nullable: false,
+      options: [
+        { value: "infrastructure", label: "Infrastructure" },
+        { value: "optional", label: "Optional" },
+        { value: "app", label: "App" },
+      ],
+    },
+    {
+      name: "capabilities",
+      label: "Capabilities",
+      type: "text",
+      nullable: true,
+      help: "Comma-separated capability names, e.g. db:read, module:control",
+    },
+  ];
+
+  const initialValues: Record<string, unknown> | undefined = initial
+    ? {
+        id: initial.id,
+        name: initial.name,
+        description: initial.description ?? "",
+        classification: initial.classification,
+        capabilities: (initial.capabilities ?? []).join(", "),
+      }
+    : undefined;
+
+  const onSubmit = async (values: Record<string, unknown>) => {
+    try {
+      const id = initial ? initial.id : String(values.id);
+      const manifest: ModuleManifest = {
+        id,
+        name: String(values.name),
+        description: values.description ? String(values.description) : undefined,
+        manifest_version: 1,
+        version: "0.1.0",
+        classification: String(values.classification) as ModuleManifest["classification"],
+        capabilities: String(values.capabilities ?? "")
+          .split(",")
+          .map((s) => s.trim())
+          .filter(Boolean) as ModuleManifest["capabilities"],
+      };
+      const json = JSON.stringify(manifest, null, 2);
+      await ipc.moduleUpdateManifest(id, json);
+      notify.success(initial ? "Module updated" : "Module created", id);
+      onSaved();
+      onClose();
+    } catch (e) {
+      notify.error("Could not save module", String(e));
+      throw e;
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title={initial ? "Edit module" : "New module"}>
+      <ValidatedForm
+        fields={fields}
+        initial={initialValues}
+        onSubmit={onSubmit}
+        onCancel={onClose}
+        submitLabel={initial ? "Save changes" : "Create module"}
+      />
+    </Modal>
   );
 }
 

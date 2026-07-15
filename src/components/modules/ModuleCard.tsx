@@ -1,5 +1,5 @@
 import { motion } from "framer-motion";
-import { ShieldCheck, ShieldAlert, Lock, Wrench } from "lucide-react";
+import { ShieldCheck, ShieldAlert, Lock, Wrench, Pencil } from "lucide-react";
 import type { Capability, ModuleClassification, ModuleInfo } from "@/bindings/internal";
 
 const statusColor: Record<string, string> = {
@@ -28,13 +28,15 @@ export interface ModuleCardProps {
   onDetails?: () => void;
   /** Builder-only: provision the module's runtime (DB tables / events). Optional. */
   onScaffold?: () => void;
+  /** Open the module manifest editor (builder). Optional. */
+  onEdit?: () => void;
 }
 
 /**
  * Presentational module card. Glassmorphism surface, capability + signature
  * badges, and a status pill. Pure (no data fetching) so it is unit-testable.
  */
-export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop, onDetails, onScaffold }: ModuleCardProps) {
+export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop, onDetails, onScaffold, onEdit }: ModuleCardProps) {
   const isActive = m.status === "active";
   const isFailed = m.status === "failed";
   return (
@@ -99,6 +101,15 @@ export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop, onDet
           {classificationLabel[m.classification] ?? m.classification}
         </span>
         <div className="flex items-center gap-2">
+          {onEdit && (
+            <button
+              onClick={onEdit}
+              title="Edit manifest"
+              className="rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs font-medium text-neutral-200 transition hover:bg-white/10"
+            >
+              <Pencil className="h-3 w-3" />
+            </button>
+          )}
           {onDetails && (
             <button
               onClick={onDetails}
