@@ -681,3 +681,31 @@ architectural rewrite so L starts from green.
 - **Verification — full gate on merged tree (orchestrator-confirmed):** `tsc --noEmit` 0; `vitest` **69/69**; `vite build` ok. Committed in 2 verified chunks (module manager → CRUD manager) + this DECISIONS entry, pushed to `origin/dev`.
 
 - **Status:** Phase 1–3 done. Modules + CRUD are now real builders/updaters. Follow-ups (not done): nested sub-forms (Invoices `LineItem[]`), manifest validation against the SDK `ModuleManifest` schema on save, and spreading the schema-driven `ValidatedForm` into the module builder's `config_fields` editor.
+
+## §56 — Laravel-inspired core: event bus, models, artisan generator (2026-07-15)
+
+**Trigger:** User wanted to "get inspired by Laravel" (api broadcasting, events, commands, models/database, easy `make:*` generation) to improve Master's core — explicitly NOT to copy Laravel's architecture.
+
+**What shipped (all gate-green: tsc 0, vitest 82/82, vite build ok):**
+
+1. **Typed event bus — `src/lib/bus.ts`** (broadcasting/events). `on(event, handler)` / `once` / `off` / `emit(event, payload)`. Strict: emitting or subscribing to an event not declared in `MasterEventMap` (`src/lib/events.ts`) throws, so the event catalogue stays the single source of truth. Framework-agnostic (no React) -> unit-tested in Node (`src/lib/bus.test.ts`).
+
+2. **`defineModel` — `src/lib/model.ts`** (models/database). Binds a table name to a `FieldSchema[]` (the SAME schema the form engine uses) and returns validated CRUD (`ensureTable`, `create`, `update`, `remove`, `list`, `find`) over the existing dynamic DB layer (`ipc.db*`). Reuses `validateAll`/`coerceValue` from the form engine, so a model's rules == its form's rules. `create` validates all fields; `update` is a true partial update (only provided fields validated/coerced — a bug caught by tests where a full coerce was clobbering absent columns with `null`). Optional model events: when `${table}:created|updated|deleted` is registered in `MasterEventMap`, the model broadcasts it via the bus after each write. Tested with a mocked `ipc` (`src/lib/model.test.ts`).
+
+3. **Artisan-like generator — `scripts/master-make.mjs`** (commands). `npm run make <command> [args]`:
+   - `make:module <Name>` -> `modules/<kebab>/manifest.json` skeleton
+   - `make:model <Name> [f:type...]` -> `src/lib/models/<Name>.ts` (`defineModel` scaffold)
+   - `make:event <domain:action>` -> registers the event in `src/lib/events.ts`
+   - `make:table <module> <table>` -> appends a table to a module manifest
+   Pure Node, no deps. Added `"make": "node scripts/master-make.mjs"` to package.json scripts.
+
+**Decisions / rationale:**
+- Did NOT replicate Laravel's Eloquent/ServiceProvider/artisan-PHP arch. Reused Master's existing primitives (form `FieldSchema`, dynamic `ipc.db*`, static `MasterEventMap`) and extended them — one schema drives forms + models + validation.
+- Bus is strict-by-default (unknown events throw) to keep the event map authoritative, mirroring Laravel's explicit event registration.
+- Generator is a Node CLI (not PHP) because Master's frontend is TS; it scaffolds real, compilable TS/JSON.
+
+**Also completed (flagged follow-ups from prior phases):**
+- Invoices `LineItem[]` nested sub-form restored via the new `repeatable` field type (`src/components/data/validation.ts` + `ValidatedField.tsx` `RepeatableField`).
+- Module builder now validates the constructed manifest against `moduleManifestSchema` (`src/lib/manifest.ts`) before `ipc.moduleUpdateManifest`, and exposes a `config_fields` repeatable editor.
+
+**Follow-ups (not done):** wire `bus.emit` into existing record forms (e.g. emit `invoice:created` after save) once those events are registered; add a `useBus` React hook for component subscriptions; spread `defineModel` into the module/CRUD managers to replace ad-hoc `ipc.db*` calls.
