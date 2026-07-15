@@ -709,3 +709,9 @@ architectural rewrite so L starts from green.
 - Module builder now validates the constructed manifest against `moduleManifestSchema` (`src/lib/manifest.ts`) before `ipc.moduleUpdateManifest`, and exposes a `config_fields` repeatable editor.
 
 **Follow-ups (not done):** wire `bus.emit` into existing record forms (e.g. emit `invoice:created` after save) once those events are registered; add a `useBus` React hook for component subscriptions; spread `defineModel` into the module/CRUD managers to replace ad-hoc `ipc.db*` calls.
+**Expansion round (same session, §56 continued):**
+- `src/lib/useBus.ts` — `useBusEvent(event, handler)` (subscribes for component lifetime, always calls latest handler via ref) + `useBus()` API hook. Tested (`src/lib/useBus.test.tsx`).
+- Real broadcasting wired: registered `notes:created|updated|deleted` in `MasterEventMap` and `emit(...)` from `src/routes/Notes.tsx` after each DB op — proves the bus fires on real actions.
+- Generator gained `make:page <Name>` and `make:component <Name>` (scaffold `src/routes/<Name>.tsx` / `src/components/ui/<Name>.tsx` following repo conventions).
+- `src/lib/useModel.ts` — `useModel(table, fields)` React hook: reactive `rows`/`loading`/`error` + `create`/`update`/`remove` that re-fetch after mutation (Eloquent-meets-ReactQuery, adapted). Tested (`src/lib/useModel.test.tsx`).
+- Gate after expansion: tsc 0; vitest **90/90** (23 files); vite build ok. Committed in 3 chunks + pushed to `origin/dev`.
