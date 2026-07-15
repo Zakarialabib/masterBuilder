@@ -3,12 +3,13 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download, Network, ListOrdered, Play, Lock, Wrench, Pencil } from "lucide-react";
 import { ipc } from "@/bindings/internal";
-import type { CatalogEntry, ModuleClassification, ModuleInfo, ModuleDetail, ModuleManifest } from "@/bindings/internal";
+import type { CatalogEntry, ModuleClassification, ModuleInfo, ModuleDetail, ConfigField } from "@/bindings/internal";
 import { useModules, useEntitlement } from "@/hooks";
 import { notify, useNotify } from "@/stores/notifications";
 import { useSession } from "@/stores";
 import { topoOrder } from "@/lib/topoOrder";
 import { z } from "zod";
+import { moduleManifestSchema, formatZodError, type ModuleManifestOutput } from "@/lib/manifest";
 import { Paywall } from "@/components/Paywall";
 import { ModuleCard } from "@/components/modules/ModuleCard";
 import { SetupWizard } from "@/components/modules/SetupWizard";
@@ -539,6 +540,37 @@ function ModuleBuilderModal({
   onClose: () => void;
   onSaved: () => void;
 }) {
+  // Per-module config schema editor: a repeatable list of { key, label, type,
+  // required, hint } entries. Rendered by ValidatedForm's repeatable field with
+  // inline per-sub-field validation. The constructed manifest is later validated
+  // against `moduleManifestSchema` (which enforces the config_field shape).
+  const configFieldsField: FieldSchema = {
+    name: "config_fields",
+    label: "Config fields",
+    type: "repeatable",
+    nullable: true,
+    help: "Per-module configuration schema. Each entry: a snake_case key, label, type and optional required/hint.",
+    fields: [
+      { name: "key", label: "Key", type: "text", nullable: false, placeholder: "snake_case_key" },
+      { name: "label", label: "Label", type: "text", nullable: false },
+      {
+        name: "type",
+        label: "Type",
+        type: "select",
+        nullable: false,
+        options: [
+          { value: "string", label: "String" },
+          { value: "number", label: "Number" },
+          { value: "boolean", label: "Boolean" },
+          { value: "select", label: "Select" },
+          { value: "secret", label: "Secret" },
+        ],
+      },
+      { name: "required", label: "Required", type: "boolean", nullable: true },
+      { name: "hint", label: "Hint", type: "text", nullable: true },
+    ],
+  };
+
   const fields: FieldSchema[] = [
     {
       name: "id",
@@ -581,6 +613,7 @@ function ModuleBuilderModal({
       nullable: true,
       help: "Comma-separated capability names, e.g. db:read, module:control",
     },
+    configFieldsField,
   ];
 
   const initialValues: Record<string, unknown> | undefined = initial
@@ -590,33 +623,49 @@ function ModuleBuilderModal({
         description: initial.description ?? "",
         classification: initial.classification,
         capabilities: (initial.capabilities ?? []).join(", "),
+        config_fields: (initial.config_fields ?? []).map((c) => ({
+          key: c.key,
+          label: c.label,
+          type: c.type,
+          required: c.required ?? false,
+          hint: c.hint ?? "",
+        })),
       }
     : undefined;
 
   const onSubmit = async (values: Record<string, unknown>) => {
-    try {
-      const id = initial ? initial.id : String(values.id);
-      const manifest: ModuleManifest = {
-        id,
-        name: String(values.name),
-        description: values.description ? String(values.description) : undefined,
-        manifest_version: 1,
-        version: "0.1.0",
-        classification: String(values.classification) as ModuleManifest["classification"],
-        capabilities: String(values.capabilities ?? "")
-          .split(",")
-          .map((s) => s.trim())
-          .filter(Boolean) as ModuleManifest["capabilities"],
-      };
-      const json = JSON.stringify(manifest, null, 2);
-      await ipc.moduleUpdateManifest(id, json);
-      notify.success(initial ? "Module updated" : "Module created", id);
-      onSaved();
-      onClose();
-    } catch (e) {
-      notify.error("Could not save module", String(e));
-      throw e;
+    const id = initial ? initial.id : String(values.id);
+    const configFields = (Array.isArray(values.config_fields) ? values.config_fields : []) as ConfigField[];
+
+    // Build the manifest from the form values, then validate it against the
+    // canonical zod schema BEFORE persisting. Invalid manifests (bad id, missing
+    // name, malformed config_fields) are caught client-side with a clear message
+    // in the form's error banner instead of round-tripping to Rust.
+    const manifest: ModuleManifestOutput = {
+      id,
+      name: String(values.name),
+      description: values.description ? String(values.description) : undefined,
+      manifest_version: 1,
+      version: "0.1.0",
+      classification: String(values.classification) as ModuleClassification,
+      capabilities: String(values.capabilities ?? "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      config_fields: configFields,
+    };
+
+    const parsed = moduleManifestSchema.safeParse(manifest);
+    if (!parsed.success) {
+      // Surfaced by ValidatedForm's existing error banner (onSubmit rethrows).
+      throw new Error(formatZodError(parsed.error));
     }
+
+    const json = JSON.stringify(parsed.data, null, 2);
+    await ipc.moduleUpdateManifest(id, json);
+    notify.success(initial ? "Module updated" : "Module created", id);
+    onSaved();
+    onClose();
   };
 
   return (

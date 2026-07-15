@@ -17,7 +17,11 @@ export type FieldType =
   | "boolean"
   | "select"
   | "date"
-  | "textarea";
+  | "textarea"
+  // A list of objects, each described by `fields`. Powers nested structures
+  // like invoice line items or a module's config_fields — "all modules nearly
+  // the same" even when a record has repeated sub-records.
+  | "repeatable";
 
 export interface FieldOption {
   value: string;
@@ -44,6 +48,11 @@ export interface FieldSchema {
   placeholder?: string;
   help?: string;
   validation?: FieldValidation;
+  /** For `type: "repeatable"`: the schema of each item in the list. */
+  fields?: FieldSchema[];
+  /** For `type: "repeatable"`: min/max number of items. */
+  min?: number;
+  max?: number;
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -55,6 +64,23 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 export function validateFieldValue(field: FieldSchema, raw: unknown): string | null {
   const empty = raw === "" || raw === null || raw === undefined;
+
+  if (field.type === "repeatable") {
+    const items = Array.isArray(raw) ? raw : [];
+    if (!field.nullable && items.length === 0) return `${field.label} needs at least one entry`;
+    if (field.min !== undefined && items.length < field.min) {
+      return `${field.label} needs at least ${field.min} entries`;
+    }
+    if (field.max !== undefined && items.length > field.max) {
+      return `${field.label} can have at most ${field.max} entries`;
+    }
+    for (let i = 0; i < items.length; i++) {
+      const subErrors = validateAll(field.fields ?? [], items[i] as Record<string, unknown>);
+      const first = Object.values(subErrors)[0];
+      if (first) return `Entry ${i + 1}: ${first}`;
+    }
+    return null;
+  }
 
   if (empty) {
     return field.nullable ? null : `${field.label} is required`;
@@ -110,6 +136,16 @@ export function validateAll(
 
 /** Coerce a raw form value into its stored representation. */
 export function coerceValue(field: FieldSchema, raw: unknown): unknown {
+  if (field.type === "repeatable") {
+    const items = Array.isArray(raw) ? raw : [];
+    return items.map((it) => {
+      const out: Record<string, unknown> = {};
+      for (const sub of field.fields ?? []) {
+        out[sub.name] = coerceValue(sub, (it as Record<string, unknown>)[sub.name]);
+      }
+      return out;
+    });
+  }
   if (field.type === "number") {
     if (raw === "" || raw === null || raw === undefined) return field.nullable ? null : 0;
     const n = Number(raw);

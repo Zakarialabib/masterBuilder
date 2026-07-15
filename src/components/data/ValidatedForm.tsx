@@ -33,6 +33,8 @@ function initialValue(field: FieldSchema): unknown {
       return false;
     case "number":
       return field.nullable ? "" : 0;
+    case "repeatable":
+      return [];
     default:
       return "";
   }

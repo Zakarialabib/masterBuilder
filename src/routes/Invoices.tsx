@@ -85,6 +85,18 @@ const INVOICE_FIELDS: FieldSchema[] = [
       { value: "overdue", label: "Overdue" },
     ],
   },
+  {
+    name: "items",
+    label: "Line items",
+    type: "repeatable",
+    nullable: false,
+    min: 1,
+    fields: [
+      { name: "description", label: "Description", type: "text", nullable: false, placeholder: "Item description" },
+      { name: "qty", label: "Qty", type: "number", nullable: false, validation: { min: 1 } },
+      { name: "price", label: "Unit price", type: "number", nullable: false, validation: { min: 0 } },
+    ],
+  },
 ];
 
 export function Invoices() {
@@ -110,15 +122,22 @@ export function Invoices() {
 
   const handleSubmit = async (values: Record<string, unknown>) => {
     const record = values as Omit<Invoice, "id" | "number" | "items">;
+    const rawItems = (values.items as Array<{ description: string; qty: number; price: number }>) ?? [];
+    const items: LineItem[] = rawItems.map((li) => ({
+      id: `li_${counter++}`,
+      description: li.description,
+      qty: li.qty,
+      price: li.price,
+    }));
     try {
       if (editing) {
         setRows((r) =>
-          r.map((i) => (i.id === editing.id ? { ...editing, ...record } : i)),
+          r.map((i) => (i.id === editing.id ? { ...editing, ...record, items } : i)),
         );
         notify.success("Invoice updated", record.client);
       } else {
         const num = `INV-${numberSeq++}`;
-        setRows((r) => [{ id: nextId(), number: num, items: [], ...record }, ...r]);
+        setRows((r) => [{ id: nextId(), number: num, items, ...record }, ...r]);
         notify.success("Invoice added", record.client);
       }
       setFormOpen(false);
@@ -258,7 +277,7 @@ export function Invoices() {
         }}
         title={editing ? "Edit invoice" : "Add invoice"}
         fields={INVOICE_FIELDS}
-        initial={editing ? { client: editing.client, date: editing.date, status: editing.status } : undefined}
+        initial={editing ? { client: editing.client, date: editing.date, status: editing.status, items: editing.items } : undefined}
         onSubmit={handleSubmit}
         submitLabel={editing ? "Save changes" : "Add invoice"}
       />
