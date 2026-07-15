@@ -51,11 +51,15 @@ pub async fn log_recent(
     n: Option<usize>,
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<crate::logging::LogEntry>, AppError> {
+    require_feature(&state, &current_actor(&state), "logs:read")?;
     Ok(state.logs.recent(n.unwrap_or(100)))
 }
 
 #[tauri::command]
 pub fn log_clear(state: tauri::State<'_, AppState>) {
+    if require_feature(&state, &current_actor(&state), "logs:write").is_err() {
+        return;
+    }
     state.logs.clear();
 }
 
@@ -85,6 +89,7 @@ pub fn log_event(
 
 #[tauri::command]
 pub async fn config_get(state: tauri::State<'_, AppState>) -> Result<crate::config::AppConfig, AppError> {
+    require_feature(&state, &current_actor(&state), "config:read")?;
     state.config.load()
 }
 
@@ -94,6 +99,7 @@ pub async fn config_set_flag(
     value: bool,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "config:write")?;
     state.config.set_flag(&key, value)
 }
 
@@ -239,6 +245,7 @@ pub async fn user_set_role(
 
 #[tauri::command]
 pub async fn auth_force_change_required(state: tauri::State<'_, AppState>) -> Result<bool, AppError> {
+    require_feature(&state, &current_actor(&state), "auth:read")?;
     use crate::db::kv_get;
     let conn = match state.db.get() {
         Ok(c) => c,
@@ -260,6 +267,7 @@ pub async fn proxy_content(
     force: Option<bool>,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::network::ProxyContentResult, AppError> {
+    require_feature(&state, &current_actor(&state), "proxy:use")?;
     state.network.proxy_content(&url, max_age, force.unwrap_or(false)).await
 }
 
@@ -271,6 +279,7 @@ pub async fn queue_enqueue(
     payload: serde_json::Value,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::queue::Job, AppError> {
+    require_feature(&state, &current_actor(&state), "queue:write")?;
     Ok(state.queue.enqueue(&queue, payload))
 }
 
@@ -279,6 +288,7 @@ pub async fn queue_pending(
     queue: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<usize, AppError> {
+    require_feature(&state, &current_actor(&state), "queue:read")?;
     Ok(state.queue.pending(&queue))
 }
 
@@ -287,6 +297,7 @@ pub async fn queue_completed(
     queue: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<crate::queue::Job>, AppError> {
+    require_feature(&state, &current_actor(&state), "queue:read")?;
     Ok(state.queue.completed(&queue).into_iter().collect())
 }
 
@@ -294,6 +305,7 @@ pub async fn queue_completed(
 
 #[tauri::command]
 pub async fn modules_list(state: tauri::State<'_, AppState>) -> Result<Vec<ModuleInfo>, AppError> {
+    require_feature(&state, &current_actor(&state), "module:read")?;
     Ok(state.modules.list())
 }
 
@@ -322,6 +334,7 @@ pub async fn module_manifest(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<ModuleDetail, AppError> {
+    require_feature(&state, &current_actor(&state), "module:read")?;
     let manifest = state
         .modules
         .manifest(&id)
@@ -357,6 +370,7 @@ pub async fn module_status(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<Option<ModuleStatus>, AppError> {
+    require_feature(&state, &current_actor(&state), "module:read")?;
     Ok(state.modules.status(&id))
 }
 
@@ -364,6 +378,7 @@ pub async fn module_status(
 
 #[tauri::command]
 pub async fn model_list(state: tauri::State<'_, AppState>) -> Result<Vec<ModelDef>, AppError> {
+    require_feature(&state, &current_actor(&state), "model:read")?;
     state.models.list()
 }
 
@@ -372,6 +387,7 @@ pub async fn model_get(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<ModelDef, AppError> {
+    require_feature(&state, &current_actor(&state), "model:read")?;
     state.models.get(&id)
 }
 
@@ -380,6 +396,7 @@ pub async fn model_save(
     def: ModelDef,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "model:write")?;
     state.models.save(&def)
 }
 
@@ -389,6 +406,7 @@ pub async fn model_ensure_table(
     drop_if_exists: Option<bool>,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "model:write")?;
     state.models.ensure_table(&id, drop_if_exists.unwrap_or(false))
 }
 
@@ -397,6 +415,7 @@ pub async fn model_delete(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "model:write")?;
     state.models.delete(&id)
 }
 
@@ -406,6 +425,7 @@ pub async fn model_delete(
 pub async fn automation_rule_list(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<AutomationRule>, AppError> {
+    require_feature(&state, &current_actor(&state), "automation:read")?;
     state.automation.list_rules()
 }
 
@@ -414,6 +434,7 @@ pub async fn automation_rule_save(
     rule: AutomationRule,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "automation:write")?;
     state.automation.save_rule(&rule)
 }
 
@@ -422,6 +443,7 @@ pub async fn automation_rule_delete(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "automation:write")?;
     state.automation.delete_rule(&id)
 }
 
@@ -429,6 +451,7 @@ pub async fn automation_rule_delete(
 pub async fn webhook_list(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<WebhookEndpoint>, AppError> {
+    require_feature(&state, &current_actor(&state), "automation:read")?;
     state.automation.list_webhooks()
 }
 
@@ -437,6 +460,7 @@ pub async fn webhook_save(
     endpoint: WebhookEndpoint,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "automation:write")?;
     state.automation.save_webhook(&endpoint)
 }
 
@@ -445,6 +469,7 @@ pub async fn webhook_delete(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "automation:write")?;
     state.automation.delete_webhook(&id)
 }
 
@@ -454,6 +479,7 @@ pub async fn event_publish(
     payload: serde_json::Value,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "automation:write")?;
     state.modules.bus().publish(&name, payload);
     Ok(())
 }
@@ -463,6 +489,7 @@ pub async fn event_log(
     limit: Option<u32>,
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<(String, serde_json::Value, String)>, AppError> {
+    require_feature(&state, &current_actor(&state), "automation:read")?;
     state.automation.recent_events(limit.unwrap_or(100))
 }
 
@@ -471,7 +498,9 @@ pub async fn event_log(
 #[tauri::command]
 pub async fn module_sign(
     manifest: master_modules::ModuleManifest,
+    state: tauri::State<'_, AppState>,
 ) -> Result<master_modules::ManifestSignature, AppError> {
+    require_feature(&state, &current_actor(&state), "module:control")?;
     // Phase Q (dev): sign with the embedded dev key. Production must sign with
     // a real key ceremony key, never the dev key. Sign the canonical bytes
     // (signature field omitted) so verification against canonical_json matches.
@@ -487,7 +516,9 @@ pub async fn module_sign(
 pub async fn module_verify(
     manifest: master_modules::ModuleManifest,
     signature: master_modules::ManifestSignature,
+    state: tauri::State<'_, AppState>,
 ) -> Result<bool, AppError> {
+    require_feature(&state, &current_actor(&state), "module:read")?;
     let json = manifest.canonical_json();
     Ok(master_modules::manifest::dev_keyring().verify(&json, &signature))
 }
@@ -496,7 +527,8 @@ pub async fn module_verify(
 /// so the UI can read decisions/plans at runtime. Sandboxed to the docs dir
 /// (resolved dev + bundled). No path traversal — only basename is accepted.
 #[tauri::command]
-pub async fn docs_list() -> Result<Vec<String>, AppError> {
+pub async fn docs_list(state: tauri::State<'_, AppState>) -> Result<Vec<String>, AppError> {
+    require_feature(&state, &current_actor(&state), "docs:read")?;
     let dir = docs_dir();
     let mut out = Vec::new();
     if let Ok(entries) = std::fs::read_dir(&dir) {
@@ -513,7 +545,8 @@ pub async fn docs_list() -> Result<Vec<String>, AppError> {
 }
 
 #[tauri::command]
-pub async fn docs_read(name: String) -> Result<String, AppError> {
+pub async fn docs_read(name: String, state: tauri::State<'_, AppState>) -> Result<String, AppError> {
+    require_feature(&state, &current_actor(&state), "docs:read")?;
     // basename only — block traversal
     let base = std::path::Path::new(&name)
         .file_name()
@@ -546,6 +579,7 @@ pub async fn module_ensure_active(
     id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "module:control")?;
     state.modules.ensure_active(&id)
 }
 
@@ -581,6 +615,7 @@ pub async fn module_restart(
 
 #[tauri::command]
 pub async fn module_rescan(state: tauri::State<'_, AppState>) -> Result<usize, AppError> {
+    require_feature(&state, &current_actor(&state), "module:control")?;
     // Re-derive the manifests dir the same way boot does, then rescan + restart
     // always-active modules. Returns the number of manifests now registered.
     let dir = state.manifests_dir.clone();
@@ -607,6 +642,7 @@ pub async fn config_get_module(
     module_id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<std::collections::HashMap<String, String>, AppError> {
+    require_feature(&state, &current_actor(&state), "config:read")?;
     state.modules.get_module_config(&module_id)
 }
 
@@ -673,6 +709,7 @@ pub async fn window_create(
     height: Option<u32>,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::windows::WindowInfo, AppError> {
+    require_feature(&state, &current_actor(&state), "window:manage")?;
     state.windows.create(&label, &title, &route, width, height)
 }
 
@@ -681,6 +718,7 @@ pub async fn window_close(
     label: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "window:manage")?;
     state.windows.close(&label)
 }
 
@@ -688,6 +726,7 @@ pub async fn window_close(
 pub async fn window_list(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<crate::windows::WindowInfo>, AppError> {
+    require_feature(&state, &current_actor(&state), "window:manage")?;
     Ok(state.windows.list())
 }
 
@@ -696,6 +735,7 @@ pub async fn window_focus(
     label: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "window:manage")?;
     state.windows.focus(&label)
 }
 
@@ -705,6 +745,7 @@ pub async fn window_focus(
 pub async fn db_list_tables(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<String>, AppError> {
+    require_feature(&state, &current_actor(&state), "data:read")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::list_tables(&conn)
 }
@@ -714,6 +755,7 @@ pub async fn db_describe_table(
     table: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::db::TableInfo, AppError> {
+    require_feature(&state, &current_actor(&state), "data:read")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::describe_table(&conn, &table)
 }
@@ -740,12 +782,14 @@ pub async fn db_drop_table(
 
 #[tauri::command]
 pub async fn db_reset(state: tauri::State<'_, AppState>) -> Result<u32, AppError> {
+    require_feature(&state, &current_actor(&state), "system:admin")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::drop_all_tables(&conn)
 }
 
 #[tauri::command]
 pub async fn config_reset(state: tauri::State<'_, AppState>) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "config:write")?;
     state.config.reset()
 }
 
@@ -943,6 +987,7 @@ pub async fn db_add_index(
     unique: Option<bool>,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "data:schema")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::add_index(&conn, &table, &name, &columns, unique.unwrap_or(false))
 }
@@ -955,6 +1000,7 @@ pub async fn db_add_column(
     nullable: Option<bool>,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "data:schema")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::add_column(&conn, &table, &column, &r#type, nullable.unwrap_or(true))
 }
@@ -965,6 +1011,7 @@ pub async fn db_drop_column(
     column: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "data:schema")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::drop_column(&conn, &table, &column)
 }
@@ -977,6 +1024,7 @@ pub async fn db_add_foreign_key(
     ref_column: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "data:schema")?;
     let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::add_foreign_key(&conn, &table, &column, &ref_table, &ref_column)
 }
@@ -987,6 +1035,7 @@ pub async fn db_add_foreign_key(
 pub async fn license_status(
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::licensing::LicenseStatus, AppError> {
+    require_feature(&state, &current_actor(&state), "license:read")?;
     Ok(state.licensing.status())
 }
 
@@ -995,6 +1044,7 @@ pub async fn license_activate(
     key: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::licensing::LicenseStatus, AppError> {
+    require_feature(&state, &current_actor(&state), "license:write")?;
     state.licensing.activate(&key)
 }
 
@@ -1003,6 +1053,7 @@ pub async fn entitlement_check(
     feature: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<bool, AppError> {
+    require_feature(&state, &current_actor(&state), "license:read")?;
     Ok(state.licensing.check(&feature))
 }
 
@@ -1012,6 +1063,7 @@ pub async fn entitlement_check(
 pub async fn rbac_list_roles(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<crate::rbac::Role>, AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
     state.rbac.list_roles()
 }
 
@@ -1061,6 +1113,7 @@ pub async fn rbac_unassign_role(
     role_id: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
     state.rbac.unassign_role(&actor_id, &role_id)
 }
 
@@ -1070,5 +1123,6 @@ pub async fn rbac_check(
     feature: String,
     state: tauri::State<'_, AppState>,
 ) -> Result<bool, AppError> {
+    require_feature(&state, &current_actor(&state), "rbac:admin")?;
     state.rbac.check(&actor_id, &feature)
 }
