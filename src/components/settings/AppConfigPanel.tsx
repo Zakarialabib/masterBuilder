@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useConfig } from "@/hooks";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { Card } from "@/components/ui/Card";
+import { notify } from "@/stores/notifications";
 import { Flag, Boxes, Sparkles, Layers } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import type { ModuleInfo, ConfigField } from "@/bindings/internal";
@@ -13,10 +14,9 @@ import type { ModuleInfo, ConfigField } from "@/bindings/internal";
  *  - Active suite: read-only (no suite setter exists in the IPC contract).
  *  - Feature flags: interactive toggles via useConfig().setFlag.
  *  - Theme preset: read-only summary of the live theme (accent/surface/density).
- *  - Module configuration: read-only manifest `config_fields` schema per
- *    module, fetched from `ipc.modulesList()`. Values are NOT persisted — there
- *    is no per-module config-value store or setter IPC yet (DECISIONS §37/§38).
- *    The schema is shown purely as documentation/discovery for now.
+ *  - Module configuration: each module's manifest `config_fields` rendered as
+ *    editable inputs, persisted per-module via `config_set_module` /
+ *    `config_get_module` (the N3 value-persist follow-up, shipped §57).
  */
 export function AppConfigPanel() {
   const { query, setFlag } = useConfig();
@@ -112,7 +112,7 @@ export function AppConfigPanel() {
         </div>
       </Card>
 
-      {/* Module configuration — read-only manifest schema */}
+      {/* Module configuration — editable, persisted per-module */}
       <Card padding="md">
         <div className="mb-3 flex items-center gap-2">
           <Layers className="h-4 w-4 text-violet-400" />
@@ -126,8 +126,11 @@ export function AppConfigPanel() {
         <p className="mb-3 text-sm text-[var(--text-muted)]">
           Declared{" "}
           <code className="rounded bg-[var(--bg)] px-1">config_fields</code> per
-          module manifest. Read-only schema — saving per-module config values
-          arrives next.
+          module manifest. Values are saved per-module via{" "}
+          <code className="rounded bg-[var(--bg)] px-1">config_set_module</code>{" "}
+          and survive a factory reset (they live in the{" "}
+          <code className="rounded bg-[var(--bg)] px-1">module_config</code>{" "}
+          system table).
         </p>
 
         {modulesLoading ? (
@@ -141,24 +144,7 @@ export function AppConfigPanel() {
         ) : (
           <div className="space-y-4">
             {modulesWithSchema.map((mod) => (
-              <div
-                key={mod.id}
-                className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3"
-              >
-                <div className="mb-2 flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium text-[var(--text)]">
-                    {mod.name}
-                  </span>
-                  <span className="font-mono text-xs text-[var(--text-muted)]">
-                    {mod.id}
-                  </span>
-                </div>
-                <div className="space-y-2">
-                  {(mod.config_fields ?? []).map((field) => (
-                    <ModuleConfigFieldRow key={field.key} field={field} />
-                  ))}
-                </div>
-              </div>
+              <ModuleConfigCard key={mod.id} mod={mod} />
             ))}
           </div>
         )}
@@ -187,14 +173,95 @@ const TYPE_BADGE: Record<ConfigField["type"], string> = {
   secret: "bg-rose-400/15 text-rose-300",
 };
 
-function ModuleConfigFieldRow({ field }: { field: ConfigField }) {
+function ModuleConfigCard({ mod }: { mod: ModuleInfo }) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [loaded, setLoaded] = useState(false);
+  const [savingKey, setSavingKey] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setLoaded(false);
+    ipc
+      .configGetModule(mod.id)
+      .then((cfg) => {
+        if (!cancelled) setValues(cfg ?? {});
+      })
+      .catch(() => {
+        if (!cancelled) setValues({});
+      })
+      .finally(() => {
+        if (!cancelled) setLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [mod.id]);
+
+  const save = async (key: string, raw: string) => {
+    setSavingKey(key);
+    try {
+      await ipc.configSetModule(mod.id, key, raw);
+      setValues((v) => ({ ...v, [key]: raw }));
+      notify.success("Saved", `${mod.name} · ${key}`);
+    } catch (e) {
+      notify.error("Save failed", String(e instanceof Error ? e.message : e));
+    } finally {
+      setSavingKey(null);
+    }
+  };
+
+  return (
+    <div className="rounded-lg border border-[var(--border)] bg-[var(--bg)] p-3">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium text-[var(--text)]">{mod.name}</span>
+        <span className="font-mono text-xs text-[var(--text-muted)]">{mod.id}</span>
+      </div>
+      {!loaded ? (
+        <div className="text-xs text-[var(--text-muted)]">Loading saved values…</div>
+      ) : (
+        <div className="space-y-2">
+          {(mod.config_fields ?? []).map((field) => (
+            <ModuleConfigFieldEditor
+              key={field.key}
+              field={field}
+              value={values[field.key] ?? defaultToString(field.default)}
+              saving={savingKey === field.key}
+              onSave={(raw) => save(field.key, raw)}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function defaultToString(def: unknown): string {
+  if (def === undefined || def === null) return "";
+  if (typeof def === "boolean") return def ? "true" : "false";
+  return String(def);
+}
+
+function ModuleConfigFieldEditor({
+  field,
+  value,
+  saving,
+  onSave,
+}: {
+  field: ConfigField;
+  value: string;
+  saving: boolean;
+  onSave: (raw: string) => void;
+}) {
   const badge = TYPE_BADGE[field.type] ?? "bg-[var(--bg)] text-[var(--text-muted)]";
-  const displayDefault =
-    field.type === "secret"
-      ? "••••••••"
-      : field.default === undefined
-        ? ""
-        : String(field.default);
+  const [draft, setDraft] = useState(value);
+
+  // Keep local draft in sync when the saved value changes (e.g. after load).
+  useEffect(() => {
+    setDraft(value);
+  }, [value]);
+
+  const inputClass =
+    "mt-2 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-sm text-[var(--text)] focus:outline-none focus:ring-1 focus:ring-[var(--accent)]";
 
   return (
     <div className="rounded-md border border-[var(--border)] bg-[var(--surface)] p-2">
@@ -215,19 +282,46 @@ function ModuleConfigFieldRow({ field }: { field: ConfigField }) {
         >
           {field.type}
         </span>
+        {saving && (
+          <span className="text-[10px] text-[var(--text-muted)]">saving…</span>
+        )}
       </div>
       <div className="mt-1 font-mono text-xs text-[var(--text-muted)]">{field.key}</div>
       {field.hint && (
         <div className="mt-0.5 text-xs text-[var(--text-muted)]">{field.hint}</div>
       )}
-      <input
-        type={field.type === "secret" ? "password" : "text"}
-        disabled
-        value={displayDefault}
-        placeholder="schema only — saving per-module config arrives next"
-        aria-label={`${field.label} (read-only schema)`}
-        className="mt-2 w-full rounded-md border border-[var(--border)] bg-[var(--bg)] px-2 py-1 text-sm text-[var(--text-muted)] opacity-70"
-      />
+
+      {field.type === "boolean" ? (
+        <label className="mt-2 flex items-center gap-2 text-sm text-[var(--text)]">
+          <input
+            type="checkbox"
+            checked={draft === "true"}
+            onChange={(e) => {
+              const next = e.target.checked ? "true" : "false";
+              setDraft(next);
+              onSave(next);
+            }}
+            className="h-4 w-4"
+          />
+          {draft === "true" ? "enabled" : "disabled"}
+        </label>
+      ) : field.type === "number" ? (
+        <input
+          type="number"
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => draft !== value && onSave(draft)}
+          className={inputClass}
+        />
+      ) : (
+        <input
+          type={field.type === "secret" ? "password" : "text"}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => draft !== value && onSave(draft)}
+          className={inputClass}
+        />
+      )}
     </div>
   );
 }

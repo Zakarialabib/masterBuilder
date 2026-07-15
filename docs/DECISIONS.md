@@ -734,6 +734,7 @@ architectural rewrite so L starts from green.
 2. **Richer settings + theming.**
    - `src/components/theme/ThemeProvider.tsx` — added `resetTheme()` (reverts to defaults, clears persisted value).
    - `src/routes/Settings.tsx` — new **Danger zone** card: "Reset theme to default" (calls `resetTheme`) + "Reset everything (start fresh)" (calls `dbReset` + `configReset` + `resetTheme`, then invalidates all React-Query caches) behind a `ConfirmDialog`.
+   - `src/components/settings/AppConfigPanel.tsx` — module `config_fields` are now **editable + persisted** (the N3 value-persist follow-up). Each field renders as a real input (string/number/secret/boolean/select→text) and saves via `config_set_module`; saved values load from `config_get_module` and survive a factory reset (they live in the `module_config` system table).
 
 3. **Stabilized modules & catalog (the still-broken flows).**
    - `src-tauri/src/catalog.rs` — `catalog_list` / `catalog_install` now read the catalog dir from `AppState.catalog_dir` instead of a CWD-relative `catalog_dir_probe()`. `lib.rs` computes `catalog_dir` resource-aware (bundled via `tauri.conf.json` `bundle.resources` in release, CWD-probe fallback in dev) — **fixes the release bug where the catalog was empty**. Removed the now-unused `catalog_dir_probe` from `catalog.rs`.
