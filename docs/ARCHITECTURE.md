@@ -39,6 +39,12 @@ master/
 │       ├── error.rs           # AppError (thiserror) — mirrors errors.json variants
 │       ├── app_state.rs       # AppState (Tauri-managed)
 │       ├── logging.rs         # in-memory ring buffer + tracing layer
+│       ├── automation/        # AutomationEngine (workflow/trigger execution)
+│       ├── licensing/         # EntitlementEngine (license + entitlements)
+│       ├── rbac/              # roles + entitlements (rbac_check)
+│       ├── models/            # ModelRegistry (canonical data models)
+│       ├── catalog.rs         # local catalog + marketplace (catalog_fetch)
+│       ├── migrations/        # SQL migrations (top-level runner set)
 │       ├── db/                # pool (r2d2+rusqlite, WAL), migration runner, KV, migrations/*.sql
 │       ├── config/            # AppConfig service (KV-backed)
 │       ├── auth/             # LocalProvider (argon2id) + AuthProvider trait (OAuth-ready)
@@ -56,7 +62,7 @@ master/
 │   ├── hooks/                 # useHealth, useModules, useAuth, useLogs, useConfig
 │   ├── components/shell/      # AppShell, CommandPalette
 │   └── routes/                # Dashboard, Login, Modules, DatabaseStudio, BlockEditor, Logs, Settings
-├── module-manifests/          # 60+ module manifest stubs (catalog, see MODULE-CONTRACT.md)
+├── module-manifests/          # 62 module manifests (catalog, see MODULE-CONTRACT.md)
 ├── sdk/signage-source-sdk/    # reusable authoring SDK for signage channel sources
 └── docs/                      # this folder
 ```
@@ -78,18 +84,23 @@ Tauri setup:
 
 ## 4. Core Concerns (the "predefault" essentials)
 
-| Concern   | Rust                                  | Frontend                    | Notes |
-|-----------|----------------------------------------|-----------------------------|-------|
-| errors    | `error.rs` `AppError`                  | `bindings/internal.ts`      | variants mirror `errors.json` exactly |
-| logging   | `logging.rs` ring buffer + tracing     | `/logs` page, `lib/log.ts`  | 1000-entry cap, bridged to frontend |
-| db        | `db/` pool + migrations + KV + **`dynamic.rs` (live DDL/DML)** | `lib/db.ts` schema model | WAL; `db_create/select/insert/update/delete` wired to IPC |
-| config    | `config/` AppConfig                    | `useConfig`                 | feature flags mirror sibling FEATURE_FLAGS |
-| auth      | `auth/` LocalProvider + trait          | `useAuth`, `/login`         | argon2id; OAuth plugs in via trait |
-| network   | `network/` proxy_content               | `ipc.proxyContent`          | server-side fetch, ETag cache, CORS-free |
-| queue     | `queue/` in-process                    | `ipc.queue_*`               | module job workers (future) |
-| modules   | `modules/` registry                   | `useModules`, `/modules`, `/modules/:id` | scans manifests; real start/stop lifecycle + `CapabilityGate` |
-| windows   | `windows/` manager                     | `ipc.window_*`              | multi-window; Android falls back |
-| system    | `ipc` ping/version/health              | Dashboard health cards      | — |
+| Concern    | Rust                                                           | Frontend                                 | Notes                                                         |
+| ---------- | -------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- |
+| errors     | `error.rs` `AppError`                                          | `bindings/internal.ts`                   | variants mirror `errors.json` exactly                         |
+| logging    | `logging.rs` ring buffer + tracing                             | `/logs` page, `lib/log.ts`               | 1000-entry cap, bridged to frontend                           |
+| db         | `db/` pool + migrations + KV + **`dynamic.rs` (live DDL/DML)** | `lib/db.ts` schema model                 | WAL; `db_create/select/insert/update/delete` wired to IPC     |
+| config     | `config/` AppConfig                                            | `useConfig`                              | feature flags mirror sibling FEATURE_FLAGS                    |
+| auth       | `auth/` LocalProvider + trait                                  | `useAuth`, `/login`                      | argon2id; OAuth plugs in via trait                            |
+| network    | `network/` proxy_content                                       | `ipc.proxyContent`                       | server-side fetch, ETag cache, CORS-free                      |
+| queue      | `queue/` in-process                                            | `ipc.queue_*`                            | module job workers (future)                                   |
+| modules    | `modules/` registry                                            | `useModules`, `/modules`, `/modules/:id` | scans manifests; real start/stop lifecycle + `CapabilityGate` |
+| windows    | `windows/` manager                                             | `ipc.window_*`                           | multi-window; Android falls back                              |
+| automation | `automation/mod.rs` AutomationEngine                           | `src/routes/Automation.tsx`              | workflow/trigger execution                                    |
+| licensing  | `licensing/mod.rs` EntitlementEngine                           | `useLicense.ts`, `Paywall.tsx`           | license + entitlements gate                                   |
+| rbac       | `rbac/mod.rs`                                                  | `Roles.tsx`, `Users.tsx`                 | roles + actor_roles + `rbac_check`                            |
+| models     | `models/mod.rs` ModelRegistry                                  | `ModelBuilder.tsx`                       | canonical data models                                         |
+| catalog    | `catalog.rs`                                                   | `Catalog.tsx`                            | local catalog + marketplace (`catalog_fetch`)                 |
+| system     | `ipc` ping/version/health                                      | Dashboard health cards                   | —                                                             |
 
 ## 5. App-Specific / Optional Layers (deferred, slots ready)
 

@@ -6,7 +6,7 @@
 > **dev-mode toggle** to hide all the builder "secret sauce" and show your users only
 > the finished app.
 >
-> **Scope note:** Master is the *product*. The earlier "port this kernel into
+> **Scope note:** Master is the _product_. The earlier "port this kernel into
 > Simple-Signage / smeMaster" idea is dropped. The sibling repos on this machine
 > (`C:/laragon/www/Simple-Signage`, `C:/laragon/www/smeMaster`) are **read-only
 > reference** for component patterns — never copied in. See `docs/DECISIONS.md` §51.
@@ -28,27 +28,27 @@ cargo run dev
 npx tsc --noEmit      # 0 errors
 npx vitest run        # 69 tests / 19 files
 npx vite build        # must succeed (run it backgrounded — it's ~20s)
-cd src-tauri && cargo test   # 25 Rust tests (13 integration + 12 SDK)
+cd src-tauri && cargo test   # 28 Rust tests (14 integration + 14 SDK)
 ```
 
 > Tip: `npm run lint` is `eslint --max-warnings=0`. Two **pre-existing** warnings
 > live in files you didn't touch (`Dashboard.tsx`, `DatabaseStudio.tsx`) — they are
-> out of scope; don't chase them. Verify *your* file with `npx eslint <yourfile>`.
+> out of scope; don't chase them. Verify _your_ file with `npx eslint <yourfile>`.
 
 ---
 
 ## Where do I start reading?
 
-| You want to… | Read this |
-|---|---|
-| **Understand the architecture** | [ARCHITECTURE.md](./ARCHITECTURE.md) — three-layer model, boot sequence |
-| **See what's done & what's next (the live ledger)** | [ROADMAP.md](./ROADMAP.md) + [DECISIONS.md](./DECISIONS.md) (§47–§51 are the current frontier) |
-| **Build / extend the app** | [DEVELOPER-GUIDE.md](./DEVELOPER-GUIDE.md) — IPC contract, gotchas |
-| **Add or compose a module** | [modules/module-system.md](./modules/module-system.md) + [NAMING-CONVENTION.md](./NAMING-CONVENTION.md) |
-| **Run multi-agent sessions (our orchestration loop)** | [AGENTS.md](./AGENTS.md) — roles, file-ownership map, verification gate |
-| **See decisions + rationale** | [DECISIONS.md](./DECISIONS.md) — numbered ADRs |
-| **Browse UI primitives** | [COMPONENTS.md](./COMPONENTS.md) |
-| **Contribute** | [CONTRIBUTING.md](./CONTRIBUTING.md) |
+| You want to…                                          | Read this                                                                                               |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Understand the architecture**                       | [ARCHITECTURE.md](./ARCHITECTURE.md) — three-layer model, boot sequence                                 |
+| **See what's done & what's next (the live ledger)**   | [ROADMAP.md](./ROADMAP.md) + [DECISIONS.md](./DECISIONS.md) (§47–§51 are the current frontier)          |
+| **Build / extend the app**                            | [DEVELOPER-GUIDE.md](./DEVELOPER-GUIDE.md) — IPC contract, gotchas                                      |
+| **Add or compose a module**                           | [modules/module-system.md](./modules/module-system.md) + [NAMING-CONVENTION.md](./NAMING-CONVENTION.md) |
+| **Run multi-agent sessions (our orchestration loop)** | [AGENTS.md](./AGENTS.md) — roles, file-ownership map, verification gate                                 |
+| **See decisions + rationale**                         | [DECISIONS.md](./DECISIONS.md) — numbered ADRs                                                          |
+| **Browse UI primitives**                              | [COMPONENTS.md](./COMPONENTS.md)                                                                        |
+| **Contribute**                                        | [CONTRIBUTING.md](./CONTRIBUTING.md)                                                                    |
 
 > The `docs/platform/*` folder (convergence / sdk / monetization / …) is **SUPERSEDED
 > history** — it described the dropped "portable kernel" thesis. Read it only for context.
@@ -74,7 +74,7 @@ master/
 │       ├── modules/        # Module registry / lifecycle / capability gate
 │       └── automation/     # Event bus, rules, webhooks
 ├── crates/modules/         # Tauri-free reusable SDK (Module trait, ModuleManifest, EventBus)
-├── module-manifests/       # 60 JSON module manifests (crm.json, display.json, …)
+├── module-manifests/       # 62 JSON module manifests (crm.json, display.json, …)
 └── docs/                   # ← You are here
 ```
 
@@ -83,6 +83,7 @@ master/
 ## ✅ What's DONE (verified, pushed to `origin/dev`)
 
 **Core platform**
+
 - [x] **Manifest-driven runtime** — `crates/modules` SDK scans `module-manifests/`,
       starts modules in **topological order** (deps first), enforces a capability
       gate + Ed25519 **manifest signing** (dev keyring out-of-box).
@@ -99,6 +100,7 @@ master/
       `Catalog.tsx` + `ImportDropzone.tsx`.
 
 **UX spine (award-class, cross-wired)**
+
 - [x] **Four interdependent surfaces**: `ModulePage` (hub) · `Config` (aggregator) ·
       `Theming` (token layer) · `CrudBuilder` (table editor) — all deep-link to each other.
 - [x] **Liquid-glass theming** — `--glass-*` tokens + `Glass` primitive + dialable
@@ -107,10 +109,11 @@ master/
 - [x] **Observability** — `log_stats` IPC + Dashboard "recent errors" card.
 
 **The Builder-app pivot (§51 — the current north star)**
+
 - [x] **Dev-mode gate** — `useUi().devMode` (persisted) + `AppShell` filters
       dev-only nav when OFF; topbar **Builder toggle** + "ON" badge. End-users see
       only Dashboard + active module pages; the builder is hidden.
-- [x] **Onboarding** — `SetupWizard.tsx` (5 steps) scaffolds a suite, ensures dev
+- [x] **Onboarding** — `src/components/modules/SetupWizard.tsx` (5 steps) scaffolds a suite, ensures dev
       mode ON, lands you in `/modules` (builder hub).
 - [x] **Scaffold** — per-module + bulk "Scaffold" in `Modules.tsx`/`ModuleCard.tsx`
       (provisions runtime via `moduleStart`, then opens the module's builder page).
@@ -121,7 +124,8 @@ master/
       from Simple-Signage/smeMaster (no code copied).
 
 **Tests / CI**
-- [x] `vitest` **69/69** (19 files) · `cargo test` **25** · `tsc` 0 · `vite build` ok.
+
+- [x] `vitest` **69/69** (19 files) · `cargo test` **28** · `tsc` 0 · `vite build` ok.
 - [x] GitHub Actions: `ci.yml` runs tsc + vitest + lint on PRs.
 
 ---
@@ -129,9 +133,9 @@ master/
 ## ⏳ What's NOT done yet (the frontier)
 
 **Builder completeness**
-- [ ] **Writable manifest editor** — `ModulePage` manifest view is read-only +
-      copy. There is no `moduleUpdateManifest` IPC yet; add one to make authoring
-      persist.
+
+- [ ] **Writable manifest editor** — IPC (`module_update_manifest`) exists; the
+      `ModulePage` editor UI is still read-only (persist not wired to UI).
 - [ ] **Live component-library import** — the reference panel lists sibling blueprints
       (read-only). Composing them into a real module still means hand-writing the
       manifest + component.
@@ -141,22 +145,25 @@ master/
       "what you can build" gallery.
 
 **Security / multi-tenancy**
+
 - [ ] **Spread `require_feature` to ALL IPC** (currently only `module_start/stop/
-      restart` are gated). `db_query`, `catalog_install`, etc. are open.
+restart` are gated). `db_query`, `catalog_install`, etc. are open.
 - [ ] **Real user directory / workspaces** — non-admin actors still resolve to the
       superuser fallback; no per-tenant isolation yet.
 - [ ] **Manifest signing enforcement default** — `enforce_manifest_signing` is opt-in
       (default off so legacy unsigned manifests keep loading).
 
 **Runtime / scale**
-- [ ] **Full remote registry** — `catalog_fetch` is a single URL fetch; no versioning,
-      update/diff, or private registry yet.
+
+- [ ] **Full remote registry** — `catalog_fetch` exists (single-URL fetch works);
+      versioning/update/diff/private registry not yet done.
 - [ ] **Sidecar transport** — `ModuleTransport` exists but only `Embedded` is wired;
       sidecar (separate binary over stdio) is unproven in this repo.
 - [ ] **Mobile / PWA parity** — responsive sidebar shipped; native menu/gesture + PWA
       install not done.
 
 **Docs / DX**
+
 - [ ] **i18n** — only a partial harness exists (some surfaces still English-only).
 - [ ] **a11y pass** — focus/reduced-motion done; color-contrast + screen-reader audit
       remaining.

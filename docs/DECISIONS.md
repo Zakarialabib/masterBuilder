@@ -7,14 +7,14 @@ the earlier `foundation-skeleton-plan.md` (sub-project #1) and `modularized.md`.
 
 ## 1. Stack (OVERRIDES old plan)
 
-| Aspect | Old plan (`foundation-skeleton-plan.md`) | **Master decision** | Why |
-|--------|------------------------------------------|---------------------|-----|
-| React | 18 | **19** | matches Simple-Signage + smeMaster (portability) |
-| UI lib | Mantine v7 | **none (raw Tailwind 4)** | Mantine components don't transfer to siblings; raw Tailwind does |
-| Router | TanStack Router v1 | **react-router-dom v7** | Simple-Signage uses it; simpler; smeMaster needs a light wrapper only |
-| Tailwind | v3 (implied) | **v4** | matches siblings |
-| IPC types | tauri-specta codegen | **hand-maintained `bindings/internal.ts`** | full control, deterministic build, no generator lock-in |
-| DB | rusqlite + r2d2 (WAL) | **same** | unchanged — compatible |
+| Aspect    | Old plan (`foundation-skeleton-plan.md`) | **Master decision**                        | Why                                                                   |
+| --------- | ---------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
+| React     | 18                                       | **19**                                     | matches Simple-Signage + smeMaster (portability)                      |
+| UI lib    | Mantine v7                               | **none (raw Tailwind 4)**                  | Mantine components don't transfer to siblings; raw Tailwind does      |
+| Router    | TanStack Router v1                       | **react-router-dom v7**                    | Simple-Signage uses it; simpler; smeMaster needs a light wrapper only |
+| Tailwind  | v3 (implied)                             | **v4**                                     | matches siblings                                                      |
+| IPC types | tauri-specta codegen                     | **hand-maintained `bindings/internal.ts`** | full control, deterministic build, no generator lock-in               |
+| DB        | rusqlite + r2d2 (WAL)                    | **same**                                   | unchanged — compatible                                                |
 
 > The old plan was written before the portability goal was explicit. We overrode it because
 > building on React 18 + Mantine would have forced rewrites when moving code to/from the
@@ -105,6 +105,7 @@ the earlier `foundation-skeleton-plan.md` (sub-project #1) and `modularized.md`.
   boilerplate.
 - **Coercion rule:** form strings are coerced to the column's declared type (`INTEGER`/`REAL`→
   number, `BOOLEAN`→bool, else text) before `db_update`/`db_insert` — keeps the dynamic schema
+
 ## 13. Real module lifecycle (phase G) — added 2026-07-13
 
 - **When:** after CrudBuilder — phase G of PLAN.
@@ -138,8 +139,8 @@ the earlier `foundation-skeleton-plan.md` (sub-project #1) and `modularized.md`.
 
 ## Round-2 rebuild (2026-07-13) — making "module" mean behavior
 
-The phase-G lifecycle made module activation durable but the registry still holds *parsed
-manifests*, not *runnable modules*. The round-2 shift (PLAN phases K–N) turns a module into
+The phase-G lifecycle made module activation durable but the registry still holds _parsed
+manifests_, not _runnable modules_. The round-2 shift (PLAN phases K–N) turns a module into
 a behavior the host can call. The decisions below are the rationale; §20 is the correctness
 audit that surfaced the must-fix-first items.
 
@@ -153,7 +154,7 @@ audit that surfaced the must-fix-first items.
   [`app_state.rs`](file:///c:/laragon/www/master/src-tauri/src/app_state.rs) and every IPC
   command reaches into a concrete field. That is the seed of the smeMaster 773-command
   explosion [SDK-AND-INSPIRATION.md](./SDK-AND-INSPIRATION.md) warns about. A capability-bus
-  inverts the dependency: a module declares what it *needs*, the host injects it, and a new
+  inverts the dependency: a module declares what it _needs_, the host injects it, and a new
   module adds capability without touching `AppState` or the central IPC list.
 - **Why a trait, not just data:** transport modes (embedded / sidecar / standalone) all
   implement the same `Module` trait, so swapping sidecar in later changes one impl, not
@@ -209,7 +210,7 @@ audit that surfaced the must-fix-first items.
   entry (`../module-manifests`) in release, with the CWD probe kept only as a dev fallback.
 - **Why:** the current probes resolve against the process CWD. They work in `tauri dev`
   (run from the repo) and fail in an installed bundle where there is no repo on disk.
-  Fixing this *before* the round-2 boot rewrite means phase L lands on resource paths that
+  Fixing this _before_ the round-2 boot rewrite means phase L lands on resource paths that
   already work in a real build. (Note: `app.path().resolve_resource` is not available in this
   Tauri version, so the release path uses `bundle.resources` + read-from-installed-location.)
 
@@ -219,27 +220,27 @@ A full read of `src-tauri/src/*` + the IPC bindings surfaced the following. Each
 drift between docs and code or a release-build bug. Phase K ships these before the
 architectural rewrite so L starts from green.
 
-| # | Severity | File | Finding |
-|---|----------|------|---------|
-| 1 | **release-blocker** | [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs) | `manifests_dir()` + migration paths are CWD-relative → break in installed bundle. Bundled via §19. |
-| 2 | **release-blocker** | [`windows/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/windows/mod.rs) | `create()` hardcodes `http://localhost:1420` → new windows blank in production. Use `WebviewUrl::App`. |
-| 3 | **high** | [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs) | `license_status` / `license_activate` / `entitlement_check` are defined in [`ipc/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/ipc/mod.rs) but **not registered** in `generate_handler!`. Unreachable from frontend. Docs say phase I "next"; code already exists. Register or stub behind a feature flag. |
-| 4 | **high** | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs) | `add_column` uses `DEFAULT ''` for every non-nullable type — wrong for `INTEGER`/`REAL`/`BOOLEAN` (should be `0` / `0.0` / `0`). |
-| 5 | **medium** | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs) | `create_table` `drop_if_exists` runs `DROP; CREATE` via `execute_batch` with no transaction — non-atomic. Wrap in `tx`. |
-| 6 | **medium** | [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs) | `run_migrations(...).ok()` swallows errors; the `current_version == 0` fallback hides silent schema corruption. Propagate. |
-| 7 | **medium** | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs) | `validate_identifier` has no SQL reserved-word denylist — a table named `SELECT` passes. |
-| 8 | **medium** | [`ipc/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/ipc/mod.rs) | `auth_login` constructs a new `LocalProvider` per call; the `AuthProvider` trait is never stored, so the "OAuth plugs in with zero consumer change" claim isn't realizable. Store `Arc<dyn AuthProvider>`. |
-| 9 | **medium** | [`network/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/network/mod.rs) | `reqwest::Client::new()` has no timeout → `proxy_content` can hang forever. |
-| 10 | **low** | mixed | `std::sync::RwLock` (auth, licensing) vs `parking_lot::Mutex` (network, queue, logging) — inconsistent. Standardize on `parking_lot` (no poisoning). |
-| 11 | **low** | [`config/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/config/mod.rs) | `get_flag` re-reads + re-deserializes the whole config every call. Cache like `EntitlementEngine` does. |
-| 12 | **low** | [`licensing/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/licensing/mod.rs) | `required_tier` is a hardcoded `match` — not data-driven from manifests. Make feature→tier declarative so modules ship their own gating. |
-| 13 | **design gap** | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs) | `select_rows` has no `WHERE`/`ORDER BY`; `update`/`delete` filter only by `id`. CrudBuilder will hit this ceiling. Phase M adds a safe structured-query path (column-op-value triples, validated). |
-| 14 | **design gap** | [`queue/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/queue/mod.rs) | `dequeue` exists but nothing polls it; modules can't register a worker. Phase L/M wires module workers to queue names. |
-| 15 | **design gap** | [`app_state.rs`](file:///c:/laragon/www/master/src-tauri/src/app_state.rs) | `health` hardcodes `auth: true`; no real auth health check. Minor, but representative of the god-struct hand-wiring. |
+| #   | Severity            | File                                                                               | Finding                                                                                                                                                                                                                                                                                                           |
+| --- | ------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | **release-blocker** | [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs)                     | `manifests_dir()` + migration paths are CWD-relative → break in installed bundle. Bundled via §19.                                                                                                                                                                                                                |
+| 2   | **release-blocker** | [`windows/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/windows/mod.rs)     | `create()` hardcodes `http://localhost:1420` → new windows blank in production. Use `WebviewUrl::App`.                                                                                                                                                                                                            |
+| 3   | **high**            | [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs)                     | `license_status` / `license_activate` / `entitlement_check` are defined in [`ipc/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/ipc/mod.rs) but **not registered** in `generate_handler!`. Unreachable from frontend. Docs say phase I "next"; code already exists. Register or stub behind a feature flag. |
+| 4   | **high**            | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs)          | `add_column` uses `DEFAULT ''` for every non-nullable type — wrong for `INTEGER`/`REAL`/`BOOLEAN` (should be `0` / `0.0` / `0`).                                                                                                                                                                                  |
+| 5   | **medium**          | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs)          | `create_table` `drop_if_exists` runs `DROP; CREATE` via `execute_batch` with no transaction — non-atomic. Wrap in `tx`.                                                                                                                                                                                           |
+| 6   | **medium**          | [`lib.rs`](file:///c:/laragon/www/master/src-tauri/src/lib.rs)                     | `run_migrations(...).ok()` swallows errors; the `current_version == 0` fallback hides silent schema corruption. Propagate.                                                                                                                                                                                        |
+| 7   | **medium**          | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs)          | `validate_identifier` has no SQL reserved-word denylist — a table named `SELECT` passes.                                                                                                                                                                                                                          |
+| 8   | **medium**          | [`ipc/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/ipc/mod.rs)             | `auth_login` constructs a new `LocalProvider` per call; the `AuthProvider` trait is never stored, so the "OAuth plugs in with zero consumer change" claim isn't realizable. Store `Arc<dyn AuthProvider>`.                                                                                                        |
+| 9   | **medium**          | [`network/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/network/mod.rs)     | `reqwest::Client::new()` has no timeout → `proxy_content` can hang forever.                                                                                                                                                                                                                                       |
+| 10  | **low**             | mixed                                                                              | `std::sync::RwLock` (auth, licensing) vs `parking_lot::Mutex` (network, queue, logging) — inconsistent. Standardize on `parking_lot` (no poisoning).                                                                                                                                                              |
+| 11  | **low**             | [`config/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/config/mod.rs)       | `get_flag` re-reads + re-deserializes the whole config every call. Cache like `EntitlementEngine` does.                                                                                                                                                                                                           |
+| 12  | **low**             | [`licensing/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/licensing/mod.rs) | `required_tier` is a hardcoded `match` — not data-driven from manifests. Make feature→tier declarative so modules ship their own gating.                                                                                                                                                                          |
+| 13  | **design gap**      | [`dynamic.rs`](file:///c:/laragon/www/master/src-tauri/src/db/dynamic.rs)          | `select_rows` has no `WHERE`/`ORDER BY`; `update`/`delete` filter only by `id`. CrudBuilder will hit this ceiling. Phase M adds a safe structured-query path (column-op-value triples, validated).                                                                                                                |
+| 14  | **design gap**      | [`queue/mod.rs`](file:///c:/laragon/www/master/src-tauri/src/queue/mod.rs)         | `dequeue` exists but nothing polls it; modules can't register a worker. Phase L/M wires module workers to queue names.                                                                                                                                                                                            |
+| 15  | **design gap**      | [`app_state.rs`](file:///c:/laragon/www/master/src-tauri/src/app_state.rs)         | `health` hardcodes `auth: true`; no real auth health check. Minor, but representative of the god-struct hand-wiring.                                                                                                                                                                                              |
 
 ## 21. Entitlements gate `Module::start` (reorders phase I after L)
 
-- **When:** after phase L — was "next" in the round-1 roadmap, now explicitly *after* the
+- **When:** after phase L — was "next" in the round-1 roadmap, now explicitly _after_ the
   `Module` trait lands.
 - **Why:** once a module is a `Module`, entitlement gating is one call site
   (`EntitlementEngine::check` before `Module::start`) instead of a per-IPC-command check.
@@ -254,7 +255,7 @@ architectural rewrite so L starts from green.
   an `AppError::Module { id, phase, message }` variant (or reuse `SubsystemInactive` with a
   structured payload) so module lifecycle failures carry the module id + phase (`start`/`stop`).
 - **Why:** `parking_lot` avoids poisoning panics under Tauri's multi-window load; a structured
-  module error lets the frontend show *which* module failed and *where*, instead of a generic
+  module error lets the frontend show _which_ module failed and _where_, instead of a generic
   `Internal`. The `error` column from §17 pairs with this.
 
 ## 23. Asset pipeline uses a shared SDK `AssetBundle` (phase J)
@@ -264,7 +265,7 @@ architectural rewrite so L starts from green.
   (`AssetBundle`/`Template`/`Block` + `to_json`/`from_json` with dangling-child validation);
   [`src/lib/assets.ts`](file:///c:/laragon/www/master/src/lib/assets.ts) (zod schema + download/
   upload + progress/notify); wired into `BlockEditor` Import/Export.
-- **Why:** premium templates/blocks are portable JSON. Putting the *shape* in the shared SDK
+- **Why:** premium templates/blocks are portable JSON. Putting the _shape_ in the shared SDK
   (with round-trip + dangling-child tests) means a template authored in Master loads verbatim in
   Simple-Signage/smeMaster. Two SDK unit tests guard the contract.
 
@@ -292,7 +293,7 @@ architectural rewrite so L starts from green.
   async would add `.await` ceremony with no payoff. A module needing background work spawns its own
   thread (the queue worker is the precedent).
 - **Decision — JSON-manifest scan, not link-time `inventory`:** discovery stays runtime-editable so
-  the Modules page's install/import/upload flows are *real*, not recompiles. `inventory` would
+  the Modules page's install/import/upload flows are _real_, not recompiles. `inventory` would
   couple modules to the host's compile graph and block third-party runtime import (a stated goal).
 - **Why:** this is the seam `modularized.md` §3–§4 demanded — one trait, transport-swappable, with a
   real state machine that writes `module_status.error` on failure.
@@ -356,7 +357,7 @@ architectural rewrite so L starts from green.
   (`http_post`); [`src/routes/Automation.tsx`](file:///c:/laragon/www/master/src/routes/Automation.tsx);
   full design in [`docs/AUTOMATION.md`](file:///c:/laragon/www/master/docs/AUTOMATION.md).
 - **Decision — one bus, cross-cutting handlers.** `EventBus::publish` delivers to in-process
-  subscribers *and* fans out to registered `EventHandler`s. The automation engine attaches once,
+  subscribers _and_ fans out to registered `EventHandler`s. The automation engine attaches once,
   at boot, via `bus.add_handler(engine)` — so every event (from any module) hits webhooks + rules +
   log with zero changes at emit sites. Handler snapshot is taken under the subscriber lock then
   released, and each handler is `catch_unwind`-wrapped, so a re-entrant emit (event chaining) can't
@@ -368,7 +369,7 @@ architectural rewrite so L starts from green.
 - **Decision — non-blocking webhook delivery.** Outbound POSTs spawn on Tauri's async runtime
   (`tauri::async_runtime::spawn`); the bus publisher never awaits the network. The `reqwest` client
   inherits the 30s timeout (K9). Optional `secret` → `X-Webhook-Secret` header.
-- **Why:** turns a bag of modules into a *workflow* platform — `invoice.paid` can fire three systems
+- **Why:** turns a bag of modules into a _workflow_ platform — `invoice.paid` can fire three systems
   from one UI rule. Pairs naturally with phase Q (capability enforcement + signing) as its security
   companion, and event_log is the seed for phase T/EX replay + audit.
 
@@ -388,11 +389,11 @@ architectural rewrite so L starts from green.
 
 ## 31. Module-system infrastructure, test harness, and award-class UI/UX (2026-07-14)
 
-- **Decision — make the module system *alive*, not just discovered.** Before this, boot called `modules.scan()` but nothing started the modules, so the capability bus was inert. Now `ModuleRegistry::start_active()` runs at boot (and after `rescan`) and starts every `always_active` module plus any previously-`Active` one. The state machine makes repeated starts idempotent. A new `module_rescan` IPC re-reads `module-manifests/` and restarts active modules — useful after dropping a new manifest without a full app restart.
+- **Decision — make the module system _alive_, not just discovered.** Before this, boot called `modules.scan()` but nothing started the modules, so the capability bus was inert. Now `ModuleRegistry::start_active()` runs at boot (and after `rescan`) and starts every `always_active` module plus any previously-`Active` one. The state machine makes repeated starts idempotent. A new `module_rescan` IPC re-reads `module-manifests/` and restarts active modules — useful after dropping a new manifest without a full app restart.
 - **Decision — add a real test harness (Rust host + React).** The repo had SDK unit tests (8) but **zero** host-side Rust tests and no frontend tests. Added `src-tauri/tests/module_gate.rs` (deny-by-default `CapabilityGate`: undeclared cap rejected before the inner transport, declared allowed, `Can` reflects the set, `GrantAll`/`empty` behaviour) and `src-tauri/tests/registry.rs` (open mode loads unsigned; **enforced mode quarantines unsigned** as `Failed`; always-active modules reach `Active`). React side: `vitest` + `@testing-library` + `jsdom` with `src/bindings/internal.test.ts` (mock-fallback contract for the module surface) and `src/components/modules/ModuleCard.test.tsx` (capability chips + signed/unsigned + quarantined badges). All 12 React tests + full `cargo test` green.
 - **Decision — award-class UX via `framer-motion`.** Added `AnimatedRoutes` (location-keyed `AnimatePresence` page transitions: fade + blur + slide) and `PageTransition`/`StaggerGroup`/`StaggerItem` primitives. The Modules page was rebuilt as glassmorphism `ModuleCard`s (capability + signature surface, status pill, quarantined state) with a first-run **Setup Wizard** (`SetupWizard.tsx`): staged steps (Welcome → Suite → Modules → Review) with cross-fade transitions, a progress rail, and `onActivate` wired to the existing `module_start` IPC. No marketplace/remote-catalog, no demo modules — scoped to infrastructure + presentation per the user's directive.
 - **Rationale — testing + transitions are demo-winners.** The scorecard's three demo-winners are Dynamic Models (P), Event bus + Automation (S), and Convergence (CV). Reliable host tests de-risk the trust boundary (Phase Q) so it can be flipped on in CI, and polished, predictable transitions are what make a modular app feel "single-surface" rather than a tool-belt.
-- **Trade-offs — wizard activates locally, doesn't import remote code.** `SetupWizard` surfaces the *local* catalog and activates selections; it does not fetch from a registry (that's phase R). Keeping the wizard local now means the onboarding flow is real and shippable without the marketplace dependency.
+- **Trade-offs — wizard activates locally, doesn't import remote code.** `SetupWizard` surfaces the _local_ catalog and activates selections; it does not fetch from a registry (that's phase R). Keeping the wizard local now means the onboarding flow is real and shippable without the marketplace dependency.
 - **Verification — full gate green.** `cargo test` (SDK 8 + host integration), `cargo check`, `npx tsc --noEmit`, `npx vitest run` (12), `npm run lint`, `npx vite build` all pass.
 
 - **Correction — manifest verification must use canonical (signature-free) bytes.** The first signing pass signed the full on-disk JSON (including the `signature` field) but `scan` verified the raw file bytes, so a correctly-signed manifest still failed verification. Fixed by adding `ModuleManifest::canonical_json()` (serializes with `signature: None`) and using it in `sign_manifest` callers, the `module_sign`/`module_verify` IPC, the `sign_crm` example, and the host `scan` verify. Regenerated `module-manifests/crm.json` accordingly. The `tests/registry.rs` enforced-mode test now proves signed loads + unsigned quarantines.
@@ -497,6 +498,7 @@ architectural rewrite so L starts from green.
 - **Verification — docs-only commit; no code touched.** The verification gate (tsc/vitest/vite/cargo) is unaffected since only `.md` files moved. Committed as a single `docs:` chunk on `dev`.
 
   - Corrected the stack facts: **React 19 + Tailwind v4 + hand-maintained `src/bindings/internal.ts` contract**; **Tauri v2 + `sqlx` + `src-tauri/src/ipc/mod.rs`**; **`crates/modules` SDK**; **i18n scaffolded in `src/lib/i18n.ts` but NOT adopted** (no `t()` calls), **RTL NOT adopted**, design tokens are **raw hex CSS vars** consumed via `bg-[var(--surface)]` (not `hsl(var())`); **test counts: 59 frontend / 17 (vitest) and 21 Rust (13 integration in `src-tauri/tests/` + 8 unit in `crates/modules`)**.
+
 - **Verification — harness edits are doc-only; the referenced commands run clean** (`npx tsc --noEmit` 0; `npx vitest run` 59/17; `cargo test` 21). Committed as a docs-only chunk on `dev`.
 - **Verification — full gate green (orchestrator-confirmed):** `cargo check` ok; `npx tsc --noEmit` 0; `npx vitest run` **59** (17 files); `npx vite build` ok. `.trae/` left untracked (tooling folder, not part of the batch).
 - **DX track status:** V1 (backend + UI), V2, V3, V4, V5 now shipped. Remaining: V4 N3 (config_fields render — needs `ModuleInfo.config_fields` backend+binding), and the capstone **R** (remote catalog + marketplace). R should run after the DX track is fully green.
@@ -506,7 +508,7 @@ architectural rewrite so L starts from green.
 - **Decision — research-first corrected the roadmap.** ROADMAP.md still lists **Q** (signing) as the next priority, but research showed Phase Q already shipped: `crm.json` is a real Ed25519-signed manifest and `src-tauri/src/modules/mod.rs` has the `CapabilityGate` enforcing `capabilities[]` at the bus. So the actual next unbuilt phase is **T (RBAC)**, which is what the user directed ("start with rbac"). The roadmap table is now stale (Q done, T in progress) — flagged for a follow-up doc fix.
 - **Decision — RBAC slice 1 (serialized backend, single-writer).** New `src-tauri/src/rbac/mod.rs`: `RbacEngine` with `roles(id, name, entitlements[])` + `actor_roles(actor_id, role_id)` tables (plain `conn.execute_batch` init, mirroring `EntitlementEngine`). IPC: `rbac_list_roles`, `rbac_create_role`, `rbac_grant_entitlement`, `rbac_revoke_entitlement`, `rbac_assign_role`, `rbac_unassign_role`, `rbac_check`. Wired into `AppState` + `generate_handler!`. Binding `Role` + 7 `ipc.rbac*` methods + browser mocks. `rbac_check(actor, feature)` resolves actor → roles → entitlements. `cargo check`/`cargo test`/`tsc` green.
 - **Decision — RBAC UI leaf (disjoint owner).** New `src/routes/Roles.tsx` (`/roles`, sidebar `ShieldCheck`): list/create roles, grant/revoke entitlements (chips), assign roles to actors, and a live `rbac_check` proof. Toasts reuse `Modules.tsx`'s `runInstallFlow` pattern. Route/nav wired by the orchestrator (shared-file additive).
-- **Decision — catalog metadata (single-writer).** `CatalogEntry` extended with `tables`/`events`/`capabilities`/`config_keys` (string summaries from the manifest) so the marketplace shows *what a module provides* before install. The `Catalog.tsx` leaf renders these as a muted "Provides" section. Honest: the catalog demos are manifest-only (declarations) — they register + declare schema but don't auto-provision DB tables unless a `CrmModule`-style Rust impl ships (the convergence pilot pattern, CV2).
+- **Decision — catalog metadata (single-writer).** `CatalogEntry` extended with `tables`/`events`/`capabilities`/`config_keys` (string summaries from the manifest) so the marketplace shows _what a module provides_ before install. The `Catalog.tsx` leaf renders these as a muted "Provides" section. Honest: the catalog demos are manifest-only (declarations) — they register + declare schema but don't auto-provision DB tables unless a `CrmModule`-style Rust impl ships (the convergence pilot pattern, CV2).
 - **Decision — demo manifests + explainer.** Added `catalog/demo_tasks.json` + `catalog/demo_notes.json` (3 demos total with `sample_widget`). Wrote `docs/MODULE-DEMOS.md` — a plain-language manifest explainer + click-through walkthrough directly answering "I don't know about module manifests / how they help make demos + catalog + module." Ties `crm.json` (live pilot) to the catalog flow.
 - **Deferred (flagged, not silently skipped):** (1) **Enforcement at boundaries** — `rbac_check` exists but module/IPC access (e.g. `moduleStart`, `db_query`) is NOT yet gated by role; that's a follow-up serialized task that wraps the capability/entitlement path. (2) **Real user-directory / workspaces** — actors are simple string ids today; multi-tenant workspace scoping is later. (3) **Remote registry** (from §41) still pending. All three recorded so the next batch knows the T/R boundary.
 - **Orchestrator correction (policy held):** both UI leaves returned "green"; the orchestrator re-ran the FULL gate on the merged tree (`cargo test` + `tsc 0` + `vitest 64/64` + `vite build ok`) before commit. No leaf errors caught this time, but the gate was still re-run per AGENTS.md §2.
@@ -523,7 +525,7 @@ architectural rewrite so L starts from green.
 
 ## 44. Dashboard sidebar cleanup + Settings + module→DB→CRUD discoverability (2026-07-14)
 
-- **Directive pivot (user):** after the wiring/doc-drift loop, focus shifted to the *cleanest master builder* — app **dashboard sidebar**, **settings / themes / customization**, and the rule that **when a module is imported its database must be editable, its models discoverable, and CRUD editable**.
+- **Directive pivot (user):** after the wiring/doc-drift loop, focus shifted to the _cleanest master builder_ — app **dashboard sidebar**, **settings / themes / customization**, and the rule that **when a module is imported its database must be editable, its models discoverable, and CRUD editable**.
 - **Decision — clean the sidebar (orchestrator, `AppShell.tsx`).** Found a real defect: the nav array had the 5 module pages (Contacts/Tasks/Displays/Playlists/Invoices) listed **twice** (leftover from an earlier edit). Restructured `nav` into logical sections — **Workspace** (Dashboard/Modules/Catalog/Roles), **Data** (Database/Crud Builder/Model Builder), **Build** (Automation/Block Editor), **Modules** (the 5 example pages), **System** (Logs/Settings) — and rendered section headers when `sidebarCollapsed` is off. Active-state styling preserved.
 - **Decision — Settings is already a cohesive customization surface (no change needed).** `Settings.tsx` already composes V3 (ThemeSwitcher) + V4 (AppConfigPanel) + license/entitlement. Confirmed solid; left as-is.
 - **Decision — module tables were already editable; the gap was discoverability + deep-linking.** `useTables()` reads `sqlite_master`, so a provisioned module table (e.g. `crm_contacts`) already appears in CrudBuilder/DatabaseStudio. Added: (a) `module_manifest(id)` IPC (`ipc/mod.rs` + binding `ModuleDetail` + browser mock) returning a module's `tables`/`events`/`capabilities`/`config_fields`; (b) `src/routes/ModulePage.tsx` (`/modules/:id`) listing those, with each table deep-linking to `/crud?table=<name>`; (c) CrudBuilder now reads `?table=` so it opens on the linked table and keeps the URL in sync. This closes "models discoverable + CRUD editable" with a generic, manifest-driven path (no per-module page needed).
@@ -622,6 +624,29 @@ architectural rewrite so L starts from green.
   5. **E — Full remote registry.** ✅ `catalog_registry_fetch` (versioned index) + `catalog_install_remote`; `CatalogEntry.manifest_url`/version surfaced; Catalog "Remote registry" panel (fetch index + install by manifest_url). (`7f45ddb`)
   6. **F — Sidecar transport.** ✅ Host already spawns `master-module-<id>` by `mode`; added reference binary `crates/sidecar-example` (JSON-lines protocol, builds + smoke-tested) + `sidecar_demo.json` manifest + `ModuleDetail.mode`/badge. (`22cafbd`)
   7. **G — Mobile app (honest scope).** ✅ Responsive mobile bottom tab bar (<md) + `pb` content padding; installable PWA (`public/manifest.webmanifest` + `sw.js` + `icon.png` + theme-color + SW registration in `main.tsx`). Native `tauri android`/`ios` build path documented as the boundary (SDKs absent here). (this chunk)
-  8. **H — Block editor.** ✅ Block *persistence* layer built (user-owned `BlockEditor.tsx` left untouched): `blocks` table (0002_blocks.sql migration), `block_save`/`block_list` IPC (data:write/data:read), `BlockRecord` type + bindings + browserMock, and a separate `Blocks.tsx` route (list + save). His editor can call the same IPC to persist composition. (this chunk)
+  8. **H — Block editor.** ✅ Block _persistence_ layer built (user-owned `BlockEditor.tsx` left untouched): `blocks` table (0002_blocks.sql migration), `block_save`/`block_list` IPC (data:write/data:read), `BlockRecord` type + bindings + browserMock, and a separate `Blocks.tsx` route (list + save). His editor can call the same IPC to persist composition. (this chunk)
 - **Reference discipline:** Simple-Signage/smeMaster are READ-ONLY (patterns only). No porting.
 - **Status:** A–H shipped + verified on `dev`. Loop complete.
+
+## 53. Docs-to-code governance audit + remediation (2026-07-15)
+
+- **Directive (user):** "work on all tasks all tiers, work with agent orchestration subagent each specific tasks todo checklist meanwhile commit in chunks and push dont forget to update docs." Interpreted as: run a full **docs-to-code governance audit** on the Master monolith (Tauri v2 + Rust + React 19 + Tailwind 4), fix all drift across every tier via parallel subagents + one orchestrator-owned code fix, commit in verified chunks, push `origin/dev`, and keep docs updated.
+
+- **Decision — audit shape (two tiers).** Tier 1 = trust-repair (docs claiming things the code does/doesn't do); Tier 2 = hygiene (broken links, stale counts, mislabeled conventions, misplaced SUPERSEDED docs). The audit produced **12 findings (D1–D12) + G1 + DEP1 + K1–K4 + 2 gaps**. Highlights: README asserted `module_update_manifest` / `config_set_module` / `catalog_fetch` were "NOT done" when they already ship (§47/§52-A/C/E); SetupWizard path was wrong (`src/components/SetupWizard.tsx` → `src/components/modules/SetupWizard.tsx`); PLAN had 6 broken links + a `modular-comparison` link pointing at a moved file; NAMING-CONVENTION used a stale `LicenseTier` enum and omitted 5 real capabilities; ARCHITECTURE/ROADMAP under-counted modules (62) and Rust tests (28); `docs/platform/*` convergence/compatibility docs were SUPERSEDED by §51 but never moved/stamped; no single canonical event registry existed for the 62 manifests' declared events; no naming CI gate existed.
+
+- **Decision — parallel execution (10 subagents).** 7 `docs-curator` + 3 `general` agents ran concurrently over **disjoint doc files** (per AGENTS §3 single-owner map — `DECISIONS.md`/`PLAN.md`/`INDEX.md` stayed orchestrator-owned). Each returned a short summary; the orchestrator re-ran the full gate on the merged tree (AGENTS §2 — leaf self-reports not trusted). Concrete doc fixes:
+  - `docs/README.md`: removed false "NOT done" items; fixed SetupWizard path; counts 62 / 69 / 28.
+  - `docs/PLAN.md`: fixed 6 broken links + `modular-comparison` link → `docs/reference/`; added SUPERSEDED note for `platform/*`.
+  - `docs/NAMING-CONVENTION.md`: `LicenseTier` → `free|basic|pro|enterprise`; added 5 capabilities; closed NC-1; NC-3/§13 marked in-progress.
+  - `docs/ARCHITECTURE.md`: §2 + §4 added automation/licensing/rbac/models/catalog; count 62.
+  - `docs/AGENTS.md`: SetupWizard path + hooks/stores single-owner map updated.
+  - `docs/ROADMAP.md`: Rust counts → 28 (14 integration + 14 SDK).
+  - `docs/platform/convergence.md` + `compatibility.md` → moved to `docs/reference/` and stamped SUPERSEDED/DROPPED §51; `docs/INDEX.md` reconciled.
+
+- **Decision — orchestrator-owned code fix (D10 / §20 #1).** The one code change touched shared Rust state, so it was **not** delegated: `manifests_dir` is now **resource-aware** in release builds (`app.path().resource_dir()`) with a CWD-probe fallback in dev. `src-tauri/src/lib.rs` resolves it once at boot and stores it in `AppState.manifests_dir` (`app_state.rs`); `catalog.rs` (`install_manifest`) and `ipc/mod.rs` (`module_rescan`) now read `state.manifests_dir`. (Tauri v2 `#[tauri::command]` mis-handles an injector `app: tauri::AppHandle` param — avoided by storing the resolved dir in state instead.)
+
+- **Decision — additive governance tooling.** `src/lib/events.ts`: `MasterEventMap` (125 distinct events, conflict → `"both"`), `isKnownEvent`, `MasterEventNames` — the single canonical event registry (NC-3). `scripts/check_naming.mjs`: npm-style naming CI (snake_case manifest ids + capabilities; best-effort `internal.ts` drift) — runs green, 0 hard failures. `src-tauri/tauri.conf.json` bundles `../module-manifests` as a resource so the release path resolves.
+
+- **Verification — full gate on merged tree (orchestrator-confirmmed):** `tsc --noEmit` 0; `vitest` **69/69** (19 files); `vite build` ok; `cargo test --workspace` **28** (14 integration + 14 SDK). Committed in 3 verified chunks (docs remediation → Rust `manifests_dir` fix → governance tooling) and pushed to `origin/dev`.
+
+- **Status:** audit remediated; all tiers green; docs updated. Follow-up (not done this pass): promote `scripts/check_naming.mjs` into CI (EX governance), wire `MasterEventMap` assertions into a test, spread the event registry into module runtime.

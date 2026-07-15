@@ -11,6 +11,8 @@ signage SDK, the monetization roadmap) and the work done so far. It widens the l
 > state machine + an event bus. Phases K–N land that *before* entitlements, sidecars, or the
 > asset pipeline, because every later phase builds on the trait/context. See
 > [DECISIONS.md §15–§22](./DECISIONS.md) for the rationale and the audit that drove it.
+>
+> **Historical context:** The `docs/platform/*` docs (e.g. `monetization.md`, `self-learning.md`, `theming.md`) are **SUPERSEDED** — retained for historical context after the DECISIONS §51 pivot (Master is the product, not a portable kernel), not current instruction. They remain useful as background; for live guidance read `MASTER-CORE.md` + `DECISIONS.md`.
 
 ## 1. The three builders (the product surface)
 
@@ -116,7 +118,7 @@ can call. Five pieces, each landing in its own phase:
 - **signage-source-sdk** → the "author once, register many" pattern becomes the module pattern.
 - **modularized.md** → `ModuleStatus` enum + manifest schema are implemented verbatim.
 - **monetization roadmap** → entitlements expressed as optional `licensing` module + feature
-  flags, not hardcoded paywalls (see `docs/MONETIZATION.md`).
+  flags, not hardcoded paywalls (see `docs/platform/monetization.md`).
 - **Stremio/proxy** → `proxy_content` (ETag cache, CORS-free) reused for any feed.
 
 ## 4. Roadmap
@@ -139,19 +141,19 @@ can call. Five pieces, each landing in its own phase:
 | N | **Sidecar transport** behind the `Module` trait (`SidecarTransport` over JSON-lines stdio) | done |
 | O | **Cross-app shared `modules.db`** (same `ModuleRegistry` + `module_status` schema; point two apps at one DB path) | done |
 | P | **Dynamic Model abstraction** — one `ModelDef` yields DB table + auto CRUD form + query/insert API + permission hook (`crates/modules/src/model.rs`, `src-tauri/src/models/mod.rs`, `src/routes/ModelBuilder.tsx`) | done |
-| Q | **Capability enforcement + Ed25519 manifest signing** (deny-by-default `Can*` check at `Module::start`; unsigned manifests quarantined) — see `docs/MODULE-SIGNING.md` + DECISIONS §30 | done |
+| Q | **Capability enforcement + Ed25519 manifest signing** (deny-by-default `Can*` check at `Module::start`; unsigned manifests quarantined) — see `docs/modules/module-signing.md` + DECISIONS §30 | done |
 | IX | **Module-system infrastructure** — always-active modules auto-start at boot (`ModuleRegistry::start_active`); `module_rescan` IPC re-reads manifests + restarts active modules; trust anchor seeded only when `enforce_manifest_signing` is on | done |
 | IT | **Test harness** — SDK unit tests (signing/capability roundtrip) + host integration tests (`tests/module_gate.rs` deny-by-default gate; `tests/registry.rs` open-vs-enforced quarantine + always-active start) + React/Vitest (`src/bindings/internal.test.ts` mock contract; `ModuleCard.test.tsx` capability/signature surface) | done |
 | UX | **Award-class UI/UX** — `framer-motion` route/page transitions (`AnimatedRoutes` + `PageTransition`); glassmorphism `ModuleCard` with capability + signature badges; first-run **Setup Wizard** (`SetupWizard.tsx`) with staged step transitions; progress-rail onboarding; no marketplace/remote yet | done |
 | UX2 | **UX polish pass** — ⌘K `CommandPalette` (keyboard-first: ⌘K/Ctrl+K toggle, arrow-nav, Enter/Esc); first-run auto-wizard gated by persisted `useUi.firstRun`; `prefers-reduced-motion` honored across `PageTransition`/`Stagger*`; `Skeleton` loader primitive | done |
 | TH | **Customizable theming (smeMaster parity)** — CSS-var token system; `ThemeProvider` mirrors smeMaster `ThemePreference` (mode, 9 accent presets w/ custom hex, surface flat/glass, density, reduceMotion, radius). `ThemeSwitcher` in AppShell header. See `docs/platform/theming.md` | done |
-| SL | **Self-learning knowledge base** — `docs_list`/`docs_read` IPC (sandboxed to docs/) + `KnowledgeDrawer` (reads DECISIONS/PLAN at runtime; ⌘? to open). App "learns" from its own decisions/plans. See `docs/SELFLEARNING.md` | done |
-| DT | **Reusable editable DataTable + dynamic CRUD MVP** — `DataTable` (sort/edit/delete, themable) + `ModelTable` (binds to runtime table via db_* capability-bus). DatabaseStudio now uses `ModelTable`. See `docs/DATATABLE.md` | done |
-| EC | **Reusable `EditableCell` (inline edit)** — input + Enter/Esc commit/cancel, drives every editable DataTable column; parity with smeMaster/Simple-Signage ad-hoc pattern they recommend extracting. See `docs/DATATABLE.md` | done |
+| SL | **Self-learning knowledge base** — `docs_list`/`docs_read` IPC (sandboxed to docs/) + `KnowledgeDrawer` (reads DECISIONS/PLAN at runtime; ⌘? to open). App "learns" from its own decisions/plans. See `docs/platform/self-learning.md` | done |
+| DT | **Reusable editable DataTable + dynamic CRUD MVP** — `DataTable` (sort/edit/delete, themable) + `ModelTable` (binds to runtime table via db_* capability-bus). DatabaseStudio now uses `ModelTable`. See `docs/builders/datatable.md` | done |
+| EC | **Reusable `EditableCell` (inline edit)** — input + Enter/Esc commit/cancel, drives every editable DataTable column; parity with smeMaster/Simple-Signage ad-hoc pattern they recommend extracting. See `docs/builders/datatable.md` | done |
 | RC | **Reusable UI primitive library** — `Modal`+`ConfirmDialog`, `DataList`, `SegmentedControl`, `Card`, `EmptyState` (built by 3 parallel subagents, each Vitest-verified). Wired into Dashboard (Card/SegmentedControl/EmptyState) + DatabaseStudio (DataList table picker + ConfirmDialog drop) + ModelTable (Modal add + ConfirmDialog delete). See `docs/COMPONENTS.md` | done |
 | V5 | **Setup Wizard (stepper)** — modules contribute steps; wizard emits manifest+config; first-run + "add module" flows — see `src/components/modules/SetupWizard.tsx` (UX row) | done |
 | R | **Remote catalog + marketplace** (install-from-URL registry; `assets` module for premium delivery; billing wired to phase-I entitlements) | done (slice 1: local catalog, §41; remote registry deferred) |
-| S | **Event surface + automation engine** (outbound webhooks subscribe to EventBus; `AutomationRule` = trigger event + ordered actions [emit/webhook/db_insert/module_request]; event log + UI) — see `docs/AUTOMATION.md` | done |
+| S | **Event surface + automation engine** (outbound webhooks subscribe to EventBus; `AutomationRule` = trigger event + ordered actions [emit/webhook/db_insert/module_request]; event log + UI) — see `docs/modules/automation.md` | done |
 | T | **RBAC / workspaces / module migrations / i18n** (roles bound to modules+features; tenant isolation; per-module migration runner; per-module translations) | done (slice 1: `rbac_check` + Roles UI, §42; boundary enforcement deferred) |
 | U | **Observability + mobile parity** (per-module health + metrics; module mobile contract) | next |
 | CV1 | **Convergence** — shared-kernel extraction from smeMaster + Simple-Signage into Master; `active_suite` boot switch | DROPPED 2026-07-14 — Master is the product, not a portable kernel; see DECISIONS §51 |
@@ -198,7 +200,7 @@ wizard through the builders). All status notes below are code-verified.
   Editor) → Theme (V3) → App Config (V4) → Review & Activate, and *emits* a manifest + `AppConfig`
   + flags + theme. Every new module auto-surfaces its fields/events/steps in the wizard — the
   modular contract generates the onboarding. See
-  [MODULAR-COMPARISON-AND-ROADMAP.md Part 4](./MODULAR-COMPARISON-AND-ROADMAP.md) for the full
+  [MODULAR-COMPARISON-AND-ROADMAP.md Part 4](docs/reference/modular-comparison-and-roadmap.md) for the full
   design and award-scorecard rows.
 
 > **Cheap wins:** V1 and V2 mostly surface backend that already exists; V3/V4 are small (CSS vars +

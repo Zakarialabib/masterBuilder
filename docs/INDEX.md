@@ -59,8 +59,8 @@ dev-mode gate that hides the builder "secret sauce" from end-users.
 |------|----------------|
 | [theming.md](./platform/theming.md) | Design tokens, accent/dark/light/glass themes |
 | [monetization.md](./platform/monetization.md) | Entitlement model as optional modules |
-| [compatibility.md](./platform/compatibility.md) | Moving code between Simple-Signage / smeMaster / Master — **reference only (no porting; §51)** |
-| [convergence.md](./platform/convergence.md) | Convergence thesis (smeMaster + Simple-Signage → Master) — **DROPPED 2026-07-14, §51; archaeology only** |
+| [compatibility.md](./reference/compatibility.md) | ~~Moving code between Simple-Signage / smeMaster / Master~~ — **SUPERSEDED — DROPPED 2026-07-14, §51; historical reference (no porting)** |
+| [convergence.md](./reference/convergence.md) | ~~Convergence thesis (smeMaster + Simple-Signage → Master)~~ — **SUPERSEDED — DROPPED 2026-07-14, §51; historical reference (archaeology only)** |
 | [sdk.md](./platform/sdk.md) | signage-source-sdk |
 | [sdk-and-inspiration.md](./platform/sdk-and-inspiration.md) | SDK design + inspiration sources |
 | [packages.md](./platform/packages.md) | Asset pipeline / premium delivery |
@@ -92,7 +92,9 @@ dev-mode gate that hides the builder "secret sauce" from end-users.
 
 | File | Description |
 |------|-------------|
-| [foundation-skeleton-plan.md](./reference/foundation-skeleton-plan.md) | **Superseded** original sub-project #1 skeleton plan. Predates round-2. Read only for archaeology. |
+| [foundation-skeleton-plan.md](./reference/foundation-skeleton-plan.md) | **SUPERSEDED** original sub-project #1 skeleton plan. Predates round-2. Read only for archaeology. |
+| [compatibility.md](./reference/compatibility.md) | **SUPERSEDED — DROPPED 2026-07-14, §51.** Moving code between Simple-Signage / smeMaster / Master. Historical reference only; no porting per §51. |
+| [convergence.md](./reference/convergence.md) | **SUPERSEDED — DROPPED 2026-07-14, §51.** Convergence thesis (smeMaster + Simple-Signage → Master). Historical reference only; archaeology per §51. |
 
 ---
 

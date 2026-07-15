@@ -4,7 +4,7 @@
 > database object, event, TypeScript module, and SDK artifact in Master — and the
 > two sibling apps used as read-only reference patterns, **smeMaster** and **Simple-Signage**.
 >
-> This document is the single source of truth for *how things are named*. It was
+> This document is the single source of truth for _how things are named_. It was
 > synthesized from the live code of all three repositories and resolves the three
 > real naming conflicts found between them (see §14). Where code already disagrees
 > with this doc, **the code wins until it is refactored**; the doc states the target
@@ -21,14 +21,14 @@
    `master_modules::ModuleManifest::from_json` and is the only source of truth for a
    module's id, tables, events, config, and capabilities.
 3. **snake_case is the system default.** Rust, the DB, IPC, and manifests all use
-   `snake_case`. The *only* places that use another case are explicitly called out:
+   `snake_case`. The _only_ places that use another case are explicitly called out:
    TypeScript React files (`PascalCase.tsx`), and reverse-DNS SDK source ids
    (`com.vendor.feed`).
 4. **Namespaces prevent collisions.** Tables are prefixed by module
    (`crm_contacts`); events are dotted (`contact.created`); DB migrations carry a
    domain prefix/suffix; SDK sources use reverse-DNS.
 5. **No `tbl_` / `t_` prefixes.** Tables are bare `snake_case` plurals. The module
-   prefix *is* the namespace.
+   prefix _is_ the namespace.
 6. **Booleans and timestamps are predictable.** `is_*` / `enabled` for flags;
    `created_at` / `updated_at` / `deleted_at` for time; `INTEGER` unix-epoch or
    ISO-8601 string, never mixed within one module.
@@ -40,38 +40,38 @@
 
 ## 2. Module identity
 
-| Element | Convention | Example | Notes |
-|---------|------------|---------|-------|
-| Manifest file | `module-manifests/<id>.json` | `crm.json` | 60 manifests today, all `snake_case`. |
-| Manifest `id` | `snake_case` | `crm`, `camera`, `accounting` | **Must equal the file stem.** |
-| Human `name` | `Title Case` | `"CRM"` | Display only. |
-| ToolRegistry key (smeMaster) | `snake_case` == module id | `crm` | One id, reused as the tool id. |
-| Rust crate module | `snake_case` | `crate::modules::crm` | Mirrors the id. |
+| Element                      | Convention                   | Example                       | Notes                                 |
+| ---------------------------- | ---------------------------- | ----------------------------- | ------------------------------------- |
+| Manifest file                | `module-manifests/<id>.json` | `crm.json`                    | 60 manifests today, all `snake_case`. |
+| Manifest `id`                | `snake_case`                 | `crm`, `camera`, `accounting` | **Must equal the file stem.**         |
+| Human `name`                 | `Title Case`                 | `"CRM"`                       | Display only.                         |
+| ToolRegistry key (smeMaster) | `snake_case` == module id    | `crm`                         | One id, reused as the tool id.        |
+| Rust crate module            | `snake_case`                 | `crate::modules::crm`         | Mirrors the id.                       |
 
 **Decision — module id case = `snake_case`.**
 All 60 Master manifests, both siblings' live code, and Master's own SDK
 (`crates/modules/src/lib.rs` `ModuleManifest.id: String`) use `snake_case`. The only
 dissent is a prose comment in `docs/MODULE-SYSTEM.md` ("unique, kebab-case") and
-Simple-Signage's *unimplemented* `modularized.md` spec. The doc comment is wrong and
+Simple-Signage's _unimplemented_ `modularized.md` spec. The doc comment is wrong and
 is being corrected (see §14 / TODO NC-1). Do **not** introduce kebab-case module ids.
 
 ---
 
 ## 3. Database objects
 
-| Object | Convention | Example |
-|--------|------------|---------|
-| Table | `snake_case` plural, **module-prefixed** | `crm_contacts`, `crm_deals`, `playlist_items` |
-| Column | `snake_case` | `first_name`, `sent_at` |
-| Primary key | `id` (`TEXT` UUID *or* `INTEGER` autoincrement) | `id` |
-| Foreign key | `<table_singular>_id` | `contact_id`, `playlist_id` |
-| JSON blob | `<thing>_json` (smeMaster) / `metadata` / `elements` (signage) | `config_json`, `metadata` |
-| Boolean | `is_*` or `enabled` (stored `0`/`1` or bool) | `is_active`, `enabled` |
-| Created | `created_at` | `INTEGER` unixepoch or ISO-8601 |
-| Updated | `updated_at` | same |
-| Soft-delete | `deleted_at` (nullable) | `NULL` = live |
-| Pivot table | `<EntityA><EntityB>` or `<Entity>Pivot` | `ContactTag`, `UserRolePivot` |
-| KV config | `config_key` / `config_value` | signage `config` table |
+| Object      | Convention                                                     | Example                                       |
+| ----------- | -------------------------------------------------------------- | --------------------------------------------- |
+| Table       | `snake_case` plural, **module-prefixed**                       | `crm_contacts`, `crm_deals`, `playlist_items` |
+| Column      | `snake_case`                                                   | `first_name`, `sent_at`                       |
+| Primary key | `id` (`TEXT` UUID _or_ `INTEGER` autoincrement)                | `id`                                          |
+| Foreign key | `<table_singular>_id`                                          | `contact_id`, `playlist_id`                   |
+| JSON blob   | `<thing>_json` (smeMaster) / `metadata` / `elements` (signage) | `config_json`, `metadata`                     |
+| Boolean     | `is_*` or `enabled` (stored `0`/`1` or bool)                   | `is_active`, `enabled`                        |
+| Created     | `created_at`                                                   | `INTEGER` unixepoch or ISO-8601               |
+| Updated     | `updated_at`                                                   | same                                          |
+| Soft-delete | `deleted_at` (nullable)                                        | `NULL` = live                                 |
+| Pivot table | `<EntityA><EntityB>` or `<Entity>Pivot`                        | `ContactTag`, `UserRolePivot`                 |
+| KV config   | `config_key` / `config_value`                                  | signage `config` table                        |
 
 **Reserved words** (denied at the DDL boundary in
 `src-tauri/src/db/dynamic.rs`): `ORDER`, `GROUP`, `BY`, `LIMIT`, `OFFSET`, `AND`,
@@ -110,7 +110,7 @@ owned, never a module table).
   Tauri `listen()` transport namespace if needed.
 - **Direction:** `publishes` / `subscribes` / `both`
   (`EventDirection`, lowercase). A module declares `events: [{ "name": "contact.created",
-  "direction": "publishes" }]`.
+"direction": "publishes" }]`.
 - **Canonical registry:** there must be exactly **one** event-name registry
   (`MasterEventMap`) referenced by docs and CI. Simple-Signage references a
   `src/types/tauri-events.ts` (`TauriEventMap`) that does not exist — see §14 / TODO
@@ -123,18 +123,18 @@ owned, never a module table).
 
 ## 6. Manifest sub-objects (serde shapes — code-verified)
 
-| Field / enum | Serialized form | Example |
-|--------------|-----------------|---------|
-| `ModuleClassification` | lowercase | `infrastructure`, `optional`, `app` |
-| `ModuleMode` | lowercase | `embedded`, `sidecar`, `standalone` |
-| `EventDirection` | lowercase | `publishes`, `subscribes`, `both` |
-| `ModuleStatus` | lowercase | `registered`, `starting`, `active`, `stopping`, `stopped`, `failed` |
-| `Capability` | snake_case | `schema_provision`, `db_read`, `db_write`, `emit`, `entitlement`, `network_fetch` |
-| `Capability::All` | `"*"` | wildcard (infrastructure/core only) |
-| `feature_flags` (manifest) | snake_case array | `["enable_crm"]` |
-| `tool_types` (manifest) | snake_case array | `["crm"]` |
-| `config_fields[].key` | snake_case | `imap_host` |
-| `config_fields[].type` | `string\|number\|boolean\|select\|secret` | — |
+| Field / enum               | Serialized form                           | Example                                                                                                                                                                   |
+| -------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ModuleClassification`     | lowercase                                 | `infrastructure`, `optional`, `app`                                                                                                                                       |
+| `ModuleMode`               | lowercase                                 | `embedded`, `sidecar`, `standalone`                                                                                                                                       |
+| `EventDirection`           | lowercase                                 | `publishes`, `subscribes`, `both`                                                                                                                                         |
+| `ModuleStatus`             | lowercase                                 | `registered`, `starting`, `active`, `stopping`, `stopped`, `failed`                                                                                                       |
+| `Capability`               | snake_case                                | `schema_provision`, `db_read`, `db_write`, `config_read`, `config_write`, `emit`, `entitlement`, `network_fetch`, `filesystem_read`, `filesystem_write`, `module_request` |
+| `Capability::All`          | `"*"`                                     | wildcard (infrastructure/core only)                                                                                                                                       |
+| `feature_flags` (manifest) | snake_case array                          | `["enable_crm"]`                                                                                                                                                          |
+| `tool_types` (manifest)    | snake_case array                          | `["crm"]`                                                                                                                                                                 |
+| `config_fields[].key`      | snake_case                                | `imap_host`                                                                                                                                                               |
+| `config_fields[].type`     | `string\|number\|boolean\|select\|secret` | —                                                                                                                                                                         |
 
 > The manifest's `capabilities` array is **snake_case** (verified `crm.json` →
 > `["schema_provision","db_read","db_write","emit","entitlement"]`). This matches the
@@ -144,16 +144,16 @@ owned, never a module table).
 
 ## 7. Rust conventions (`src-tauri`, `crates/*`)
 
-| Element | Convention | Example |
-|---------|------------|---------|
-| Crate | `kebab-case` (Cargo) → `snake_case` path | `master-modules` → `master_modules` |
-| Module / file | `snake_case` | `db/dynamic.rs`, `modules/mod.rs` |
-| Type / struct / trait | `PascalCase` | `ModuleManifest`, `Module`, `EventBus` |
-| Enum | `PascalCase`, `rename_all` as needed | `Capability`, `ModuleStatus` |
-| Function / method | `snake_case` | `module_ensure_active`, `next_state` |
-| DTO (request) | `PascalCase` + `Request`, `rename_all="camelCase"` | `QueryRequest`, `DbInsert` |
-| Error enum | `PascalCase` + `thiserror` | `ModuleSdkError` |
-| Constants | `SCREAMING_SNAKE_CASE` | `MANIFEST_VERSION` |
+| Element               | Convention                                         | Example                                |
+| --------------------- | -------------------------------------------------- | -------------------------------------- |
+| Crate                 | `kebab-case` (Cargo) → `snake_case` path           | `master-modules` → `master_modules`    |
+| Module / file         | `snake_case`                                       | `db/dynamic.rs`, `modules/mod.rs`      |
+| Type / struct / trait | `PascalCase`                                       | `ModuleManifest`, `Module`, `EventBus` |
+| Enum                  | `PascalCase`, `rename_all` as needed               | `Capability`, `ModuleStatus`           |
+| Function / method     | `snake_case`                                       | `module_ensure_active`, `next_state`   |
+| DTO (request)         | `PascalCase` + `Request`, `rename_all="camelCase"` | `QueryRequest`, `DbInsert`             |
+| Error enum            | `PascalCase` + `thiserror`                         | `ModuleSdkError`                       |
+| Constants             | `SCREAMING_SNAKE_CASE`                             | `MANIFEST_VERSION`                     |
 
 Sidecar wire format: one JSON `ModuleRequest` per line → one JSON `ModuleResponse`
 per line (JSON-lines over stdio). Variants are `PascalCase` Rust enums serialized
@@ -163,18 +163,18 @@ with their default (variant-name) casing unless overridden.
 
 ## 8. TypeScript / React conventions (`src`, `sdk`)
 
-| Element | Convention | Example |
-|---------|------------|---------|
-| Feature folder | `src/features/<feature>/` | `src/features/crm/` |
-| Component file | `PascalCase.tsx` | `CrudBuilder.tsx`, `BlockEditor.tsx` |
-| Route file | `PascalCase.tsx` (lowercase ok) | `src/routes/DatabaseStudio.tsx` |
-| Hook | `useX` (camelCase) | `useDatabase`, `useModels`, `useAutomation` |
-| Store | `<domain>Store.ts` (Zustand) | `useUi`, `notifications` |
-| Constants | `camelCase.ts` | `themeTokens.ts` |
-| SDK source id | **reverse-DNS** | `com.signsync.cctv` |
-| Feature flag (config key) | `kebab-case` id as string | `"enable-crm"` (smeMaster) — see §14 NC-2 |
-| License tier (config) | `free\|professional\|enterprise` | smeMaster |
-| Entitlement key | `snake_case` | `email_sync`, `basic_crm` |
+| Element                   | Convention                      | Example                                     |
+| ------------------------- | ------------------------------- | ------------------------------------------- |
+| Feature folder            | `src/features/<feature>/`       | `src/features/crm/`                         |
+| Component file            | `PascalCase.tsx`                | `CrudBuilder.tsx`, `BlockEditor.tsx`        |
+| Route file                | `PascalCase.tsx` (lowercase ok) | `src/routes/DatabaseStudio.tsx`             |
+| Hook                      | `useX` (camelCase)              | `useDatabase`, `useModels`, `useAutomation` |
+| Store                     | `<domain>Store.ts` (Zustand)    | `useUi`, `notifications`                    |
+| Constants                 | `camelCase.ts`                  | `themeTokens.ts`                            |
+| SDK source id             | **reverse-DNS**                 | `com.signsync.cctv`                         |
+| Feature flag (config key) | `kebab-case` id as string       | `"enable-crm"` (smeMaster) — see §14 NC-2   |
+| License tier (config)     | `free\|basic\|pro\|enterprise`  | smeMaster                                   |
+| Entitlement key           | `snake_case`                    | `email_sync`, `basic_crm`                   |
 
 > Signage uses `src/core/**` (no UI imports) + `src/components/<feature>/` +
 > `src/pages/` and a **hexagonal** boundary: `*Port` interfaces + `*TauriAdapter`
@@ -191,20 +191,20 @@ with their default (variant-name) casing unless overridden.
   validated by a zod `channelSourceManifestSchema` (`superRefine` enforces every
   feed's `kind` is in `provides`).
 - **Feed kinds:** lower-case tokens — `video | audio | image | live | rss | weather |
-  web | playlist`.
+web | playlist`.
 - **Authoring:** `define.ts` builder + `serve.ts` dev manifest server (`serveManifest`).
 
 ---
 
 ## 10. Migrations
 
-| Aspect | Convention | Example |
-|--------|------------|---------|
-| File (Master/smeMaster) | `NNN_<domain>.sql` ordered array | `005_ai.sql`, `0001_init.sql` |
-| File (Simple-Signage) | `<YYYYMMDDHHMMSS>_<snake>.sql` (sqlx) | `20260509120000_add_playlists.sql` |
-| Runner (Master) | `run_migrations(&pool)` at boot | `src-tauri/src/db/migrations/` |
-| Tracking | `_schema_version` + `_migrations_applied` | framework tables |
-| Frontend import (V1) | dropzone reuses `run_migrations` executor | `.sql` / `.db` / `.json` |
+| Aspect                  | Convention                                | Example                            |
+| ----------------------- | ----------------------------------------- | ---------------------------------- |
+| File (Master/smeMaster) | `NNN_<domain>.sql` ordered array          | `005_ai.sql`, `0001_init.sql`      |
+| File (Simple-Signage)   | `<YYYYMMDDHHMMSS>_<snake>.sql` (sqlx)     | `20260509120000_add_playlists.sql` |
+| Runner (Master)         | `run_migrations(&pool)` at boot           | `src-tauri/src/db/migrations/`     |
+| Tracking                | `_schema_version` + `_migrations_applied` | framework tables                   |
+| Frontend import (V1)    | dropzone reuses `run_migrations` executor | `.sql` / `.db` / `.json`           |
 
 > smeMaster moved migrations to Rust (`migrations.ts` is now a no-op stub). Signage
 > uses **sqlx** timestamped files. Master standardizes on the simple `NNN_domain.sql`
@@ -215,7 +215,8 @@ with their default (variant-name) casing unless overridden.
 
 ## 11. Licensing & entitlements
 
-- **Tiers:** `free | professional | enterprise` (smeMaster) — **one** definition only
+- **Tiers:** `free | basic | pro | enterprise` (single `LicenseTier` def in
+  `src/bindings/internal.ts`) — **one** definition only
   (see §14 / TODO NC-2; signage currently duplicates `LicenseTier` in two files).
 - **Entitlement key:** `snake_case` (`email_sync`, `basic_crm`).
 - **Feature flag:** `snake_case` in signage (`EnableCctv` → `enable_cctv`, 27 flags,
@@ -236,21 +237,21 @@ source of truth), already carrying `feature_flags` / `tool_types` / `active_suit
 Naming aligns with the siblings as reference; the `master_modules` crate is Master's
 single source of truth.
 
-| Concept | smeMaster | Simple-Signage | Master (canonical) |
-|---------|-----------|----------------|--------------------|
-| Module id | `snake_case` | `snake_case` (live) | `snake_case` |
-| Tables | `snake_case` plural | `snake_case` plural | `snake_case` plural + module prefix |
-| IPC | `snake_case` `db_<v>_<n>` | `snake_case` 242 cmds | `snake_case` |
-| Events | `domain:action` | `db:show:saved` (Tauri) | `domain.event` (manifest) |
-| License tier | `free/prof/ent` | Basic/Pro/Ent (+Trial/Expired) | `free/prof/ent` (single def) |
-| SDK source id | — | reverse-DNS | reverse-DNS |
-| Migrations | `NNN_domain.sql` (Rust) | `<ts>_<snake>.sql` (sqlx) | `NNN_domain.sql` |
+| Concept       | smeMaster                 | Simple-Signage                 | Master (canonical)                       |
+| ------------- | ------------------------- | ------------------------------ | ---------------------------------------- |
+| Module id     | `snake_case`              | `snake_case` (live)            | `snake_case`                             |
+| Tables        | `snake_case` plural       | `snake_case` plural            | `snake_case` plural + module prefix      |
+| IPC           | `snake_case` `db_<v>_<n>` | `snake_case` 242 cmds          | `snake_case`                             |
+| Events        | `domain:action`           | `db:show:saved` (Tauri)        | `domain.event` (manifest)                |
+| License tier  | `free/prof/ent`           | Basic/Pro/Ent (+Trial/Expired) | `free/basic/pro/enterprise` (single def) |
+| SDK source id | —                         | reverse-DNS                    | reverse-DNS                              |
+| Migrations    | `NNN_domain.sql` (Rust)   | `<ts>_<snake>.sql` (sqlx)      | `NNN_domain.sql`                         |
 
 ---
 
 ## 13. Enforcement (recommended)
 
-1. **CI lint** (`cargo test` + a tiny `scripts/check_naming`):
+1. **CI lint** (`cargo test` + a tiny `scripts/check_naming` — **planned**, being added by governance task):
    - every `module-manifests/<id>.json` has `id == filename stem` and is `snake_case`;
    - every capability/feature_flag/table name matches its regex;
    - `internal.ts` command names match `#[tauri::command]` fns.
@@ -263,13 +264,13 @@ single source of truth.
 
 ## 14. Conflict resolution log
 
-| # | Conflict | Found in | Resolution | TODO |
-|---|----------|----------|------------|------|
-| NC-1 | Module id case: `kebab-case` (doc) vs `snake_case` (code) | `docs/MODULE-SYSTEM.md` comment vs 60 manifests + both siblings | **snake_case** is canonical (code-verified everywhere) | fix the comment in `MODULE-SYSTEM.md` |
-| NC-2 | `LicenseTier` defined twice with different variants | signage `config/feature_flags.rs` (Basic/Pro/Ent) vs `licensing_tier.rs` (Basic/Pro/Ent/Trial/Expired) | Pick **one** def: `free\|professional\|enterprise` (+ optional `trial`/`expired` as billing states, not tiers) | consolidate to a single `LicenseTier` |
-| NC-3 | Canonical event registry `TauriEventMap` referenced but file missing | signage `src/types/tauri-events.ts` (referenced by docs/CI) | Create `src/lib/events.ts` (`MasterEventMap`) as the single registry; update references | add `src/lib/events.ts` |
-| NC-4 | Feature flag case: `snake_case` (signage) vs `kebab-case` (smeMaster config) | both siblings | Manifest `feature_flags` = `snake_case` (`enable_crm`) | n/a (Master standard set in §11) |
-| NC-5 | Module id case in signage `modularized.md` spec says kebab | signage `modularized.md` | defers to live code: `snake_case` | n/a (spec is aspirational) |
+| #    | Conflict                                                                     | Found in                                                                                               | Resolution                                                                                                     | TODO                                                             |
+| ---- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| NC-1 | Module id case: `kebab-case` (doc) vs `snake_case` (code)                    | `docs/MODULE-SYSTEM.md` comment vs 60 manifests + both siblings                                        | **snake_case** is canonical (code-verified everywhere)                                                         | **RESOLVED** — comment already corrected (now says `snake_case`) |
+| NC-2 | `LicenseTier` defined twice with different variants                          | signage `config/feature_flags.rs` (Basic/Pro/Ent) vs `licensing_tier.rs` (Basic/Pro/Ent/Trial/Expired) | Pick **one** def: `free\|professional\|enterprise` (+ optional `trial`/`expired` as billing states, not tiers) | consolidate to a single `LicenseTier`                            |
+| NC-3 | Canonical event registry `TauriEventMap` referenced but file missing         | signage `src/types/tauri-events.ts` (referenced by docs/CI)                                            | Create `src/lib/events.ts` (`MasterEventMap`) as the single registry; update references                        | **IN PROGRESS** — being added by governance task                 |
+| NC-4 | Feature flag case: `snake_case` (signage) vs `kebab-case` (smeMaster config) | both siblings                                                                                          | Manifest `feature_flags` = `snake_case` (`enable_crm`)                                                         | n/a (Master standard set in §11)                                 |
+| NC-5 | Module id case in signage `modularized.md` spec says kebab                   | signage `modularized.md`                                                                               | defers to live code: `snake_case`                                                                              | n/a (spec is aspirational)                                       |
 
 ---
 
