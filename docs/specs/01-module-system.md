@@ -1,26 +1,28 @@
 # Spec — Module system
 
 > Component: `master-modules` SDK + `src-tauri/src/modules` host + `src/routes/Modules.tsx` UI.
-> One core, many apps: features ship as *modules* that plug into a single Tauri core.
+> One core, many apps: features ship as _modules_ that plug into a single Tauri core.
 > Status note: phases C/G/L/Q are **shipped** (C,G,L per §13–§25; Q capability enforcement + Ed25519 signing per §30).
 
 ---
 
 ## 1. Overview
 
-- **One-line purpose:** A module system where a module is *behavior* (a Rust trait), not just metadata, running embedded, sidecar, or standalone behind one `Module` trait.
+- **One-line purpose:** A module system where a module is _behavior_ (a Rust trait), not just metadata, running embedded, sidecar, or standalone behind one `Module` trait.
 - **Why it exists:** To own every feature without forking — Master provides a single core that sibling reference apps (Simple-Signage, SME-Master) also model, differing only in their app layer (`docs/MODULE-SYSTEM.md` §1). Phase L/§4 of `PLAN.md` delivers the runtime seam.
 - **Layer:** core SDK (`crates/modules`) + host registry (`src-tauri/src/modules`) + module UI (`src/routes/Modules.tsx`).
 
 ## 2. Scope
 
 **In scope**
+
 - Manifest-driven discovery (`module-manifests/<id>.json`) and type-safe registry.
 - The `Module` trait + capability bus (`ModuleContext`/`ModuleRequest`) + `EventBus`.
 - Lifecycle state machine (`next_state`) with a persisted `module_status` table.
 - Phase Q trust boundary: `CapabilityGate` (deny-by-default) + Ed25519 `signature`.
 
 **Out of scope** (locked per `PLAN.md §5`)
+
 - Dependency-ordered boot (topological sort) — next (Q).
 - Real sidecar/standalone binaries (`master-module-<id>`) — transport typed, binaries TBD.
 - Per-module config UI / cross-app shared data (`modules.db`) — planned later.
@@ -85,27 +87,27 @@ in-process (`subscribe`/`publish`) and fans every event to registered `EventHand
 ## 5. Todo (next)
 
 - [ ] **Q1** — Signing enforcement: flip `enforce_manifest_signing` on; seed a real
-  `KeyRing` in `ModuleRegistry::new` (`mod.rs:192`); signed/untrusted manifests must be
-  quarantined (`ModuleStatus::Failed`) at `scan` — done when unsigned manifests never start.
+      `KeyRing` in `ModuleRegistry::new` (`mod.rs:192`); signed/untrusted manifests must be
+      quarantined (`ModuleStatus::Failed`) at `scan` — done when unsigned manifests never start.
 - [ ] **Q2** — Quarantine surfaced in UI: `Modules.tsx` already renders `m.signed` (`:192`)
-  and `m.status`; confirm a `failed`/`quarantined` state is distinguishable in `statusColor`.
+      and `m.status`; confirm a `failed`/`quarantined` state is distinguishable in `statusColor`.
 - [ ] **Q3** — Dependency-ordered boot: topological sort over `ModuleManifest::dependencies`
-  (`lib.rs:84`) so required modules activate before dependents; done when `ensure_active`
-  fails fast if a dependency is `Registered`.
+      (`lib.rs:84`) so required modules activate before dependents; done when `ensure_active`
+      fails fast if a dependency is `Registered`.
 
 ## 6. Technical sheet
 
-| Kind | Name (convention) | Notes |
-|------|-------------------|-------|
-| Module id | `snake_case` | `module-manifests/<id>.json` (e.g. `crm.json` → id `crm`) |
-| Manifest file | `module-manifests/<id>.json` | 60 manifests; `id` == file stem (`NAMING-CONVENTION.md` §2) |
-| IPC commands | `snake_case` `<domain>_<verb>` | `modules_list`, `module_status`, `module_ensure_active`, `module_start`, `module_stop`, `module_restart`, `module_sign`, `module_verify` (`src-tauri/src/ipc/mod.rs`) |
-| Capabilities | `snake_case` enum | `schema_provision`, `db_read`, `db_write`, `emit`, `entitlement`, `network_fetch`, `*` (`Capability`, `module.rs:22`) |
-| Tables | `snake_case` plural, `<mod>_`-prefixed | `crm_contacts`, `crm_deals`; framework table `module_status` (`mod.rs:27`) |
-| Events | `domain.event` | `crm.ready`, `contact.created` (declared in manifest `events[]`, `NAMING-CONVENTION.md` §5) |
-| Rust types | `PascalCase` | `Module`, `ModuleContext`, `ModuleRequest`, `CapabilitySet`, `EventBus`, `SidecarTransport` |
-| Rust fns | `snake_case` | `next_state`, `module_ensure_active`, `from_json` |
-| Signing | Ed25519 over canonical bytes | `ManifestSignature { key_id, signature }`; verify via `KeyRing` (`manifest.rs`) |
+| Kind          | Name (convention)                      | Notes                                                                                                                                                                 |
+| ------------- | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Module id     | `snake_case`                           | `module-manifests/<id>.json` (e.g. `crm.json` → id `crm`)                                                                                                             |
+| Manifest file | `module-manifests/<id>.json`           | 62 manifests; `id` == file stem (`NAMING-CONVENTION.md` §2)                                                                                                           |
+| IPC commands  | `snake_case` `<domain>_<verb>`         | `modules_list`, `module_status`, `module_ensure_active`, `module_start`, `module_stop`, `module_restart`, `module_sign`, `module_verify` (`src-tauri/src/ipc/mod.rs`) |
+| Capabilities  | `snake_case` enum                      | `schema_provision`, `db_read`, `db_write`, `emit`, `entitlement`, `network_fetch`, `*` (`Capability`, `module.rs:22`)                                                 |
+| Tables        | `snake_case` plural, `<mod>_`-prefixed | `crm_contacts`, `crm_deals`; framework table `module_status` (`mod.rs:27`)                                                                                            |
+| Events        | `domain.event`                         | `crm.ready`, `contact.created` (declared in manifest `events[]`, `NAMING-CONVENTION.md` §5)                                                                           |
+| Rust types    | `PascalCase`                           | `Module`, `ModuleContext`, `ModuleRequest`, `CapabilitySet`, `EventBus`, `SidecarTransport`                                                                           |
+| Rust fns      | `snake_case`                           | `next_state`, `module_ensure_active`, `from_json`                                                                                                                     |
+| Signing       | Ed25519 over canonical bytes           | `ManifestSignature { key_id, signature }`; verify via `KeyRing` (`manifest.rs`)                                                                                       |
 
 ## 7. References
 

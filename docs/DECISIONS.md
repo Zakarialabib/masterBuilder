@@ -697,21 +697,54 @@ architectural rewrite so L starts from green.
    - `make:model <Name> [f:type...]` -> `src/lib/models/<Name>.ts` (`defineModel` scaffold)
    - `make:event <domain:action>` -> registers the event in `src/lib/events.ts`
    - `make:table <module> <table>` -> appends a table to a module manifest
-   Pure Node, no deps. Added `"make": "node scripts/master-make.mjs"` to package.json scripts.
+     Pure Node, no deps. Added `"make": "node scripts/master-make.mjs"` to package.json scripts.
 
 **Decisions / rationale:**
+
 - Did NOT replicate Laravel's Eloquent/ServiceProvider/artisan-PHP arch. Reused Master's existing primitives (form `FieldSchema`, dynamic `ipc.db*`, static `MasterEventMap`) and extended them — one schema drives forms + models + validation.
 - Bus is strict-by-default (unknown events throw) to keep the event map authoritative, mirroring Laravel's explicit event registration.
 - Generator is a Node CLI (not PHP) because Master's frontend is TS; it scaffolds real, compilable TS/JSON.
 
 **Also completed (flagged follow-ups from prior phases):**
+
 - Invoices `LineItem[]` nested sub-form restored via the new `repeatable` field type (`src/components/data/validation.ts` + `ValidatedField.tsx` `RepeatableField`).
 - Module builder now validates the constructed manifest against `moduleManifestSchema` (`src/lib/manifest.ts`) before `ipc.moduleUpdateManifest`, and exposes a `config_fields` repeatable editor.
 
 **Follow-ups (not done):** wire `bus.emit` into existing record forms (e.g. emit `invoice:created` after save) once those events are registered; add a `useBus` React hook for component subscriptions; spread `defineModel` into the module/CRUD managers to replace ad-hoc `ipc.db*` calls.
 **Expansion round (same session, §56 continued):**
+
 - `src/lib/useBus.ts` — `useBusEvent(event, handler)` (subscribes for component lifetime, always calls latest handler via ref) + `useBus()` API hook. Tested (`src/lib/useBus.test.tsx`).
 - Real broadcasting wired: registered `notes:created|updated|deleted` in `MasterEventMap` and `emit(...)` from `src/routes/Notes.tsx` after each DB op — proves the bus fires on real actions.
 - Generator gained `make:page <Name>` and `make:component <Name>` (scaffold `src/routes/<Name>.tsx` / `src/components/ui/<Name>.tsx` following repo conventions).
 - `src/lib/useModel.ts` — `useModel(table, fields)` React hook: reactive `rows`/`loading`/`error` + `create`/`update`/`remove` that re-fetch after mutation (Eloquent-meets-ReactQuery, adapted). Tested (`src/lib/useModel.test.tsx`).
 - Gate after expansion: tsc 0; vitest **90/90** (23 files); vite build ok. Committed in 3 chunks + pushed to `origin/dev`.
+
+## §57 — Reset / start-fresh, richer settings + theming, stabilized modules & catalog (2026-07-15)
+
+**Trigger:** User: "is the core enough? are docs all updated/reflecting the project? settings and theming should have more + reset DB to start fresh. make sure modules/catalog work — they're still not fixed/improved/stabilized." So: deepen settings/theming, add a factory reset, and fix the still-broken modules/catalog flows.
+
+**What shipped (gate-green: tsc 0; vitest 90/90; vite build ok; `cargo check` ok):**
+
+1. **Factory reset (Rust + IPC + UI).**
+   - `src-tauri/src/db/dynamic.rs` — `drop_all_tables(conn)`: drops every user table (skips `sqlite_*` + the `system_*` tables: `users`, `roles`, `actors`, `actor_roles`, `sessions`, `capabilities`, `module_config`, `app_config`, `audit_log`, `migrations`) so the app boots clean but stays operable.
+   - `src-tauri/src/config/mod.rs` — `ConfigService::reset()`: restores `app_config` defaults + `DELETE FROM module_config`.
+   - `src-tauri/src/ipc/mod.rs` — new `db_reset` (returns dropped count) + `config_reset` commands; registered in `lib.rs` invoke handler.
+   - `src/bindings/internal.ts` — `dbReset()`, `configReset()`.
+
+2. **Richer settings + theming.**
+   - `src/components/theme/ThemeProvider.tsx` — added `resetTheme()` (reverts to defaults, clears persisted value).
+   - `src/routes/Settings.tsx` — new **Danger zone** card: "Reset theme to default" (calls `resetTheme`) + "Reset everything (start fresh)" (calls `dbReset` + `configReset` + `resetTheme`, then invalidates all React-Query caches) behind a `ConfirmDialog`.
+
+3. **Stabilized modules & catalog (the still-broken flows).**
+   - `src-tauri/src/catalog.rs` — `catalog_list` / `catalog_install` now read the catalog dir from `AppState.catalog_dir` instead of a CWD-relative `catalog_dir_probe()`. `lib.rs` computes `catalog_dir` resource-aware (bundled via `tauri.conf.json` `bundle.resources` in release, CWD-probe fallback in dev) — **fixes the release bug where the catalog was empty**. Removed the now-unused `catalog_dir_probe` from `catalog.rs`.
+   - `src/routes/Modules.tsx` — `importFile` now **actually persists** the manifest via `ipc.moduleUpdateManifest(parsed.id, JSON.stringify(parsed))` (was a fake validate-and-show-success that never wrote the file). New modules created via `ModuleBuilderModal` now call `ipc.moduleEnsureActive(id)` so they're activated (best-effort). `installFromCatalog` now does real work — `catalogInstall` + `moduleEnsureActive` + refetch — instead of a fake `runInstallFlow` progress animation.
+
+**Decisions / rationale:**
+
+- Reset is deliberately scoped to _user_ data: system tables (auth, config, capabilities, module_config, audit) survive so the app remains usable after a reset (no re-seed/login dead-end). This matches "start fresh" without bricking the install.
+- Catalog path fix mirrors the already-correct `manifests_dir` resolution (resource-dir-first, CWD-fallback) so release builds behave like dev.
+- The `runInstallFlow` fake-progress helper is retained only for lifecycle start/stop/restart (real IPC work happens around it); install/import now show progress tied to real awaits.
+
+**Verification:** tsc 0; vitest 90/90 (23 files); vite build ok; `cargo check` ok (1 pre-existing unrelated `pid` warning in `ipc/mod.rs:875`). Not yet committed — pending orchestrator commit + push to `origin/dev`.
+
+**Docs note:** surface docs (README, ARCHITECTURE, DEVELOPER-GUIDE, ROADMAP, PLAN, MASTER-CORE, NAMING-CONVENTION, AGENTS) already reflect §54–§56 and current counts (90 tests / 62 manifests); the earlier drift audit over-reported. This §57 records the reset/settings/catalog work.

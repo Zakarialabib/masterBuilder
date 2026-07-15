@@ -15,11 +15,13 @@
 ## 2. Scope
 
 **In scope**
+
 - Read `db_describe_table`, render table picker, list, inline edit/insert form, delete.
 - `like` filter on a single column + `order_by`/`desc` toggle.
 - Reuse `useInsertRow` / `useUpdateRow` / `useDeleteRow` mutations (progress + try-catch toast contract).
 
 **Out of scope** (locked per `PLAN.md §5`)
+
 - Multi-filter (and/or, operator) UI — that is V2.
 - Pagination controls (`limit`/`offset`) in the list — that is V2.
 - `ModelDef`/permission hook wiring — phase P (`ModelBuilder.tsx`).
@@ -32,6 +34,7 @@
 - [x] **F** — single-column `like` filter + `order_by`/`desc` wired via `useQueryRows` (`CrudBuilder.tsx:115-118`).
 - [x] **F** — insert/update/delete mutations reuse `useDatabase` hooks with toast contract (`CrudBuilder.tsx:41-52`, `255`).
 - [x] **V2** — `useQueryRows` `limit`/`offset` pagination wired into the list (§37); multi-filter UI also landed (§37).
+- [x] **§55** — table-structure builder: New Table modal (`useCreateTable`) plus a table-structure panel with add/drop column (`dbAddColumn` / `dbDropColumn`) and drop table (`useDropTable`), all wired in `src/routes/CrudBuilder.tsx`.
 
 ## 4. Architecture & contract
 
@@ -40,20 +43,27 @@
 
 ```tsx
 // src/routes/CrudBuilder.tsx:115-118 — current single-column filter, no pagination
-const filters = filterCol && filterVal
-  ? [{ column: filterCol, op: "like", value: `%${filterVal}%` }]
-  : undefined;
-const rows = useQueryRows(selected, { filters, order_by: orderBy || undefined, desc });
+const filters =
+  filterCol && filterVal
+    ? [{ column: filterCol, op: "like", value: `%${filterVal}%` }]
+    : undefined;
+const rows = useQueryRows(selected, {
+  filters,
+  order_by: orderBy || undefined,
+  desc,
+});
 ```
 
 ```ts
 // src/hooks/useDatabase.ts:28-43 — useQueryRows opts today carry no limit/offset
 export function useQueryRows(
   name: string | null,
-  opts: { filters?; order_by?; desc? } = {}
+  opts: { filters?; order_by?; desc? } = {},
 ) {
-  return useQuery({ queryKey: ["db", "query", name, JSON.stringify(opts)],
-    queryFn: () => ipc.dbQuery({ table: name, filters, order_by, desc }) });
+  return useQuery({
+    queryKey: ["db", "query", name, JSON.stringify(opts)],
+    queryFn: () => ipc.dbQuery({ table: name, filters, order_by, desc }),
+  });
 }
 ```
 
@@ -87,15 +97,15 @@ params.push(SqlValue::Integer(req.offset as i64));
 
 Single source of truth for identifiers. Mirror `docs/NAMING-CONVENTION.md`.
 
-| Kind | Name (convention) | Notes |
-|------|-------------------|-------|
-| IPC commands | `snake_case` | `db_<verb>_<noun>` — `db_query`, `db_describe_table`, `db_insert`, `db_update`, `db_delete` |
-| Tables | `snake_case` plural, `<mod>_`-prefixed | `crm_contacts`, `crm_invoices` |
-| Events | `domain.event` | declared in manifest `events[]` (e.g. `db:change`) |
-| Rust types | `PascalCase` | `QueryRequest`, `Filter`; fns `snake_case` |
-| TS files | `PascalCase.tsx` | `CrudBuilder.tsx`, `ModelBuilder.tsx` |
-| Hooks | `useX` | `useQueryRows`, `useTable`, `useInsertRow` |
-| Filter ops | validated | `= != > < >= <= like` (`dynamic.rs:74-78`) |
+| Kind         | Name (convention)                      | Notes                                                                                       |
+| ------------ | -------------------------------------- | ------------------------------------------------------------------------------------------- |
+| IPC commands | `snake_case`                           | `db_<verb>_<noun>` — `db_query`, `db_describe_table`, `db_insert`, `db_update`, `db_delete` |
+| Tables       | `snake_case` plural, `<mod>_`-prefixed | `crm_contacts`, `crm_invoices`                                                              |
+| Events       | `domain.event`                         | declared in manifest `events[]` (e.g. `db:change`)                                          |
+| Rust types   | `PascalCase`                           | `QueryRequest`, `Filter`; fns `snake_case`                                                  |
+| TS files     | `PascalCase.tsx`                       | `CrudBuilder.tsx`, `ModelBuilder.tsx`                                                       |
+| Hooks        | `useX`                                 | `useQueryRows`, `useTable`, `useInsertRow`                                                  |
+| Filter ops   | validated                              | `= != > < >= <= like` (`dynamic.rs:74-78`)                                                  |
 
 ## 7. References
 

@@ -26,7 +26,7 @@ cargo run dev
 
 # 3. Verification gate (run before you commit anything)
 npx tsc --noEmit      # 0 errors
-npx vitest run        # 69 tests / 19 files
+npx vitest run        # 90 tests / 23 files
 npx vite build        # must succeed (run it backgrounded — it's ~20s)
 cd src-tauri && cargo test   # 28 Rust tests (14 integration + 14 SDK)
 ```
@@ -119,13 +119,25 @@ master/
       (provisions runtime via `moduleStart`, then opens the module's builder page).
 - [x] **Discover / Import** — master-class `Catalog.tsx` + `ImportDropzone.tsx`
       with **Ed25519 signed/unsigned badges**; "Open in builder" after install.
-- [x] **Manifest authoring** — `ModulePage.tsx`: Scaffold action, read-only manifest
-      JSON editor, and a **read-only component-library** referencing proven patterns
-      from Simple-Signage/smeMaster (no code copied).
+- [x] **Manifest authoring** — `ModulePage.tsx`: Scaffold action + a **writable
+      `ModuleBuilderModal`** (create/edit manifest, `config_fields` repeatable editor,
+      zod-validated before `moduleUpdateManifest`), plus a **read-only component-library**
+      referencing proven patterns from Simple-Signage/smeMaster (no code copied).
+
+**Schema-driven builder core (§54–§56)**
+
+- [x] **Laravel-inspired core** — typed `bus.ts` (strict against `MasterEventMap`),
+      `defineModel` / `useModel` validated CRUD over `ipc.db*`, `useBus` hooks, zod
+      `manifest.ts`, and an artisan-like `npm run make` generator
+      (`make:module|model|event|table|page|component`).
+- [x] **Schema-driven forms** — `validation.ts` `FieldSchema`/`FieldType` (incl. `repeatable`)
+      powers `ValidatedForm` / `ValidatedField` / `ModuleRecordForm`; used by every module page + the Settings ModulesPanel. Invoices use `repeatable` for line items.
+- [x] **CrudBuilder table structure** — New Table modal + table-structure panel (add/drop
+      column, drop table) on top of the dynamic DB engine.
 
 **Tests / CI**
 
-- [x] `vitest` **69/69** (19 files) · `cargo test` **28** · `tsc` 0 · `vite build` ok.
+- [x] `vitest` **90/90** (23 files) · `cargo test` **28** · `tsc` 0 · `vite build` ok.
 - [x] GitHub Actions: `ci.yml` runs tsc + vitest + lint on PRs.
 
 ---
@@ -134,8 +146,6 @@ master/
 
 **Builder completeness**
 
-- [ ] **Writable manifest editor** — IPC (`module_update_manifest`) exists; the
-      `ModulePage` editor UI is still read-only (persist not wired to UI).
 - [ ] **Live component-library import** — the reference panel lists sibling blueprints
       (read-only). Composing them into a real module still means hand-writing the
       manifest + component.

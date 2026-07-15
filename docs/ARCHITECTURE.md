@@ -57,11 +57,11 @@ master/
 │   ├── bindings/internal.ts   # hand-maintained typed IPC (mock fallback in browser)
 │   ├── main.tsx, App.tsx
 │   ├── styles/globals.css     # Tailwind 4 entry
-│   ├── lib/                   # db.ts (schema model), i18n.ts, log.ts
+│   ├── lib/                   # db.ts (schema model), i18n.ts, log.ts, bus.ts (typed event bus), model.ts (defineModel CRUD), useModel.ts / useBus.ts (React bindings), manifest.ts (zod manifest schema)
 │   ├── stores/                # zustand: session, ui
 │   ├── hooks/                 # useHealth, useModules, useAuth, useLogs, useConfig
 │   ├── components/shell/      # AppShell, CommandPalette
-│   └── routes/                # Dashboard, Login, Modules, DatabaseStudio, BlockEditor, Logs, Settings
+│   └── routes/                # Dashboard, Login, Modules, ModulePage, CrudBuilder, Catalog, Theming, Config, Contacts, Tasks, Displays, Playlists, Invoices, Notes, DatabaseStudio, BlockEditor, Logs, Settings
 ├── module-manifests/          # 62 module manifests (catalog, see MODULE-CONTRACT.md)
 ├── sdk/signage-source-sdk/    # reusable authoring SDK for signage channel sources
 └── docs/                      # this folder
@@ -84,23 +84,25 @@ Tauri setup:
 
 ## 4. Core Concerns (the "predefault" essentials)
 
-| Concern    | Rust                                                           | Frontend                                 | Notes                                                         |
-| ---------- | -------------------------------------------------------------- | ---------------------------------------- | ------------------------------------------------------------- |
-| errors     | `error.rs` `AppError`                                          | `bindings/internal.ts`                   | variants mirror `errors.json` exactly                         |
-| logging    | `logging.rs` ring buffer + tracing                             | `/logs` page, `lib/log.ts`               | 1000-entry cap, bridged to frontend                           |
-| db         | `db/` pool + migrations + KV + **`dynamic.rs` (live DDL/DML)** | `lib/db.ts` schema model                 | WAL; `db_create/select/insert/update/delete` wired to IPC     |
-| config     | `config/` AppConfig                                            | `useConfig`                              | feature flags mirror sibling FEATURE_FLAGS                    |
-| auth       | `auth/` LocalProvider + trait                                  | `useAuth`, `/login`                      | argon2id; OAuth plugs in via trait                            |
-| network    | `network/` proxy_content                                       | `ipc.proxyContent`                       | server-side fetch, ETag cache, CORS-free                      |
-| queue      | `queue/` in-process                                            | `ipc.queue_*`                            | module job workers (future)                                   |
-| modules    | `modules/` registry                                            | `useModules`, `/modules`, `/modules/:id` | scans manifests; real start/stop lifecycle + `CapabilityGate` |
-| windows    | `windows/` manager                                             | `ipc.window_*`                           | multi-window; Android falls back                              |
-| automation | `automation/mod.rs` AutomationEngine                           | `src/routes/Automation.tsx`              | workflow/trigger execution                                    |
-| licensing  | `licensing/mod.rs` EntitlementEngine                           | `useLicense.ts`, `Paywall.tsx`           | license + entitlements gate                                   |
-| rbac       | `rbac/mod.rs`                                                  | `Roles.tsx`, `Users.tsx`                 | roles + actor_roles + `rbac_check`                            |
-| models     | `models/mod.rs` ModelRegistry                                  | `ModelBuilder.tsx`                       | canonical data models                                         |
-| catalog    | `catalog.rs`                                                   | `Catalog.tsx`                            | local catalog + marketplace (`catalog_fetch`)                 |
-| system     | `ipc` ping/version/health                                      | Dashboard health cards                   | —                                                             |
+| Concern          | Rust                                                           | Frontend                                                                                           | Notes                                                                                                           |
+| ---------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| errors           | `error.rs` `AppError`                                          | `bindings/internal.ts`                                                                             | variants mirror `errors.json` exactly                                                                           |
+| logging          | `logging.rs` ring buffer + tracing                             | `/logs` page, `lib/log.ts`                                                                         | 1000-entry cap, bridged to frontend                                                                             |
+| db               | `db/` pool + migrations + KV + **`dynamic.rs` (live DDL/DML)** | `lib/db.ts` schema model                                                                           | WAL; `db_create/select/insert/update/delete` wired to IPC                                                       |
+| config           | `config/` AppConfig                                            | `useConfig`                                                                                        | feature flags mirror sibling FEATURE_FLAGS                                                                      |
+| auth             | `auth/` LocalProvider + trait                                  | `useAuth`, `/login`                                                                                | argon2id; OAuth plugs in via trait                                                                              |
+| network          | `network/` proxy_content                                       | `ipc.proxyContent`                                                                                 | server-side fetch, ETag cache, CORS-free                                                                        |
+| queue            | `queue/` in-process                                            | `ipc.queue_*`                                                                                      | module job workers (future)                                                                                     |
+| modules          | `modules/` registry                                            | `useModules`, `/modules`, `/modules/:id`                                                           | scans manifests; real start/stop lifecycle + `CapabilityGate`                                                   |
+| windows          | `windows/` manager                                             | `ipc.window_*`                                                                                     | multi-window; Android falls back                                                                                |
+| automation       | `automation/mod.rs` AutomationEngine                           | `src/routes/Automation.tsx`                                                                        | workflow/trigger execution                                                                                      |
+| licensing        | `licensing/mod.rs` EntitlementEngine                           | `useLicense.ts`, `Paywall.tsx`                                                                     | license + entitlements gate                                                                                     |
+| rbac             | `rbac/mod.rs`                                                  | `Roles.tsx`, `Users.tsx`                                                                           | roles + actor_roles + `rbac_check`                                                                              |
+| models           | `models/mod.rs` ModelRegistry                                  | `ModelBuilder.tsx`                                                                                 | canonical data models                                                                                           |
+| catalog          | `catalog.rs`                                                   | `Catalog.tsx`                                                                                      | local catalog + marketplace (`catalog_fetch`)                                                                   |
+| forms/validation | —                                                              | `components/data/validation.ts`, `ValidatedForm.tsx`, `ValidatedField.tsx`, `ModuleRecordForm.tsx` | schema-driven `FieldSchema`; `repeatable` field type for nested sub-records (invoice line items, config_fields) |
+| laravel-core     | — (Rust host owns DB/events)                                   | `lib/bus.ts`, `lib/model.ts`, `lib/useModel.ts`, `lib/useBus.ts`, `lib/manifest.ts`                | typed event bus + validated CRUD models over `ipc.db*`; `npm run make` artisan-like generator                   |
+| system           | `ipc` ping/version/health                                      | Dashboard health cards                                                                             | —                                                                                                               |
 
 ## 5. App-Specific / Optional Layers (deferred, slots ready)
 

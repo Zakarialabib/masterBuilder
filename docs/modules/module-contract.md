@@ -14,23 +14,23 @@ scans this folder at boot.
 
 ### Schema (v1)
 
-| Field             | Type            | Required | Notes |
-|-------------------|-----------------|----------|-------|
-| `id`              | string          | yes      | stable slug, unique |
-| `name`            | string          | yes      | human label |
-| `manifest_version`| integer         | no       | defaults to `1`; max supported `1` |
-| `version`         | string          | no       | semver, default `0.1.0` |
-| `description`     | string          | no       | |
-| `classification`  | enum            | no       | `infrastructure` \| `optional` \| `app` |
-| `dependencies`    | Dependency[]    | no       | other module ids |
-| `tables`          | Table[]         | no       | owned DB tables (shared modules.db) |
-| `events`          | Event[]         | no       | published/subscribed events |
-| `config_fields`   | ConfigField[]   | no       | user-configurable settings |
-| `always_active`   | boolean         | no       | if true, registry marks it `active` at scan |
-| `capabilities`    | string[]        | no       | deny-by-default allowlist (Phase Q). Values: `schema_provision`, `db_read`, `db_write`, `config_read`, `config_write`, `emit`, `entitlement`, `network_fetch`, `filesystem_read`, `filesystem_write`, `module_request`, or `*` (grant-all, infra only). Parsed case-insensitively (`db_read`/`db-read`/`DbRead` all accepted); canonical form is snake_case. |
-| `mode`            | enum            | no       | `embedded` (default, in-process) \| `sidecar` (separate `master-module-<id>` binary) \| `standalone` |
-| `signature`       | object          | no       | `{ "key_id": "...", "signature": "..." }` Ed25519 signature over canonical bytes (Phase Q). Absent/unverifiable → quarantined when `enforce_manifest_signing` is on. |
-| `component_library` | ComponentRef[] | no       | blueprints this module exposes for the builder's live component library (Phase B). |
+| Field               | Type           | Required | Notes                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------- | -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `id`                | string         | yes      | stable slug, unique                                                                                                                                                                                                                                                                                                                                          |
+| `name`              | string         | yes      | human label                                                                                                                                                                                                                                                                                                                                                  |
+| `manifest_version`  | integer        | no       | defaults to `1`; max supported `1`                                                                                                                                                                                                                                                                                                                           |
+| `version`           | string         | no       | semver, default `0.1.0`                                                                                                                                                                                                                                                                                                                                      |
+| `description`       | string         | no       |                                                                                                                                                                                                                                                                                                                                                              |
+| `classification`    | enum           | no       | `infrastructure` \| `optional` \| `app`                                                                                                                                                                                                                                                                                                                      |
+| `dependencies`      | Dependency[]   | no       | other module ids                                                                                                                                                                                                                                                                                                                                             |
+| `tables`            | Table[]        | no       | owned DB tables (shared modules.db)                                                                                                                                                                                                                                                                                                                          |
+| `events`            | Event[]        | no       | published/subscribed events                                                                                                                                                                                                                                                                                                                                  |
+| `config_fields`     | ConfigField[]  | no       | user-configurable settings                                                                                                                                                                                                                                                                                                                                   |
+| `always_active`     | boolean        | no       | if true, registry marks it `active` at scan                                                                                                                                                                                                                                                                                                                  |
+| `capabilities`      | string[]       | no       | deny-by-default allowlist (Phase Q). Values: `schema_provision`, `db_read`, `db_write`, `config_read`, `config_write`, `emit`, `entitlement`, `network_fetch`, `filesystem_read`, `filesystem_write`, `module_request`, or `*` (grant-all, infra only). Parsed case-insensitively (`db_read`/`db-read`/`DbRead` all accepted); canonical form is snake_case. |
+| `mode`              | enum           | no       | `embedded` (default, in-process) \| `sidecar` (separate `master-module-<id>` binary) \| `standalone`                                                                                                                                                                                                                                                         |
+| `signature`         | object         | no       | `{ "key_id": "...", "signature": "..." }` Ed25519 signature over canonical bytes (Phase Q). Absent/unverifiable → quarantined when `enforce_manifest_signing` is on.                                                                                                                                                                                         |
+| `component_library` | ComponentRef[] | no       | blueprints this module exposes for the builder's live component library (Phase B).                                                                                                                                                                                                                                                                           |
 
 > **Extra keys are tolerated.** `ModuleManifest` has no `deny_unknown_fields`,
 > so source manifests may carry additional keys (e.g. `feature_flags`,
@@ -67,6 +67,7 @@ The SDK defines (no Tauri deps, so it compiles in sidecars too):
 ## 3. Registry Behavior (current)
 
 `ModuleRegistry`:
+
 - `scan(dir)` — reads every `<id>.json`, parses, registers as `registered`
   (or `active` if `always_active`).
 - `list()` — returns `ModuleInfo[]` (powers `/modules` UI + `useModules`).
@@ -79,16 +80,16 @@ next phase and reuses this same `ModuleStatus` enum + manifest schema.
 
 ## 4. Catalog (what exists today)
 
-`module-manifests/` contains 60 manifests across the three tiers. Representative:
+`module-manifests/` contains 62 manifests across the three tiers. Representative:
 
 Infrastructure: `db`, `errors`, `error_reporter`, `logging`, `state`, `bootstrap`,
 `orchestrator`, `events`, `native_events`, `platform`, `device`, `hardware`, `android`,
 `mobile`, `network` (note: `database`, `error`, `config`, `system`, `queue` are
-cited in some older docs but are *(unverified — not present in current manifest set)*).
+cited in some older docs but are _(unverified — not present in current manifest set)_).
 
 Optional: `ai`, `deliverability`, `oauth`, `licensing`, `compliance`, `pairing`,
 `autonomous`, `background`, `auto_launch`, `data_cache` (note: `ai_gateway`,
-`ai_local`, `rag`, `auth` are *(unverified — not present in current manifest set)*).
+`ai_local`, `rag`, `auth` are _(unverified — not present in current manifest set)_).
 
 App suites: `crm`, `contacts`, `campaigns`, `calendar`, `invoicing`, `composer`,
 `channel`, `playlist`, `display`, `media`, `camera`, `assets`, `export`, `dns`,

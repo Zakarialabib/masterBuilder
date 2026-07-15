@@ -17,6 +17,17 @@ component with zero re-render of the components themselves.
   runtime table through the `db_*` capability-bus; "Add row" opens `ModelForm`.
 - `ModelForm` (`components/data/ModelForm.tsx`) — create/edit form auto-built
   from a `ModelDef` (required + numeric validation, type coercion).
+- `validation` (`components/data/validation.ts`) — schema-driven validation engine:
+  `FieldSchema` / `FieldType` (incl. `repeatable` for nested sub-records like invoice line
+  items or a module's `config_fields`), plus `validateAll` / `validateFieldValue` /
+  `coerceValue`. Single source of truth for every record form.
+- `ValidatedForm` (`components/data/ValidatedForm.tsx`) — canonical schema-driven record form;
+  inline per-field + top banner errors, try/catch onSubmit.
+- `ValidatedField` (`components/data/ValidatedField.tsx`) — single control with inline validation
+  feedback; renders `repeatable` sub-records via `RepeatableField` (add/remove items, live
+  per-sub-field errors).
+- `ModuleRecordForm` (`components/data/ModuleRecordForm.tsx`) — add/edit-record modal wrapping
+  `ValidatedForm` in `Modal` chrome; shared by every module page.
 
 ## UI primitives
 

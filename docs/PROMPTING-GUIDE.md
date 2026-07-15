@@ -8,15 +8,15 @@
 
 ## 1. What you have
 
-| Asset | Location | What it gives you |
-|-------|----------|-------------------|
-| **60 module manifests** | `module-manifests/*.json` | Each has `id`, `name`, `tables`, `events`, `config_fields`, `dependencies`, `feature_flags` — enough to scaffold a full page |
-| **Tauri-free SDK** | `crates/modules/src/` | Module trait, capability bus, event bus, state machine, query engine, manifest loader |
-| **IPC contract** | `src/bindings/internal.ts` | Every `ipc.*` call the frontend can make (typed) |
-| **UI primitives** | `src/components/ui/` | `PageHeader`, `Card`, `Modal`, `SegmentedControl`, `DataList`, `EmptyState`, `ConfirmDialog`, `Toaster` |
-| **Hooks** | `src/hooks/` | `useDatabase` (tables/rows/insert/update/delete), `useModules`, `useAutomation`, `useModels`, `useHealth`, `useConfig` |
-| **Routes** | `src/routes/` | One file per page — Dashboard, Modules, DatabaseStudio, CrudBuilder, ModelBuilder, Automation, BlockEditor, Logs, Settings |
-| **Sibling apps (read-only reference)** | `/c/laragon/www/smemaster/` (CRM/mail/invoicing), `/c/laragon/www/simple-signage/` (displays/playlists/cameras) | Real-world UX patterns (read-only reference — do not port code back) |
+| Asset                                  | Location                                                                                                        | What it gives you                                                                                                            |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| **62 module manifests**                | `module-manifests/*.json`                                                                                       | Each has `id`, `name`, `tables`, `events`, `config_fields`, `dependencies`, `feature_flags` — enough to scaffold a full page |
+| **Tauri-free SDK**                     | `crates/modules/src/`                                                                                           | Module trait, capability bus, event bus, state machine, query engine, manifest loader                                        |
+| **IPC contract**                       | `src/bindings/internal.ts`                                                                                      | Every `ipc.*` call the frontend can make (typed)                                                                             |
+| **UI primitives**                      | `src/components/ui/`                                                                                            | `PageHeader`, `Card`, `Modal`, `SegmentedControl`, `DataList`, `EmptyState`, `ConfirmDialog`, `Toaster`                      |
+| **Hooks**                              | `src/hooks/`                                                                                                    | `useDatabase` (tables/rows/insert/update/delete), `useModules`, `useAutomation`, `useModels`, `useHealth`, `useConfig`       |
+| **Routes**                             | `src/routes/`                                                                                                   | One file per page — Dashboard, Modules, DatabaseStudio, CrudBuilder, ModelBuilder, Automation, BlockEditor, Logs, Settings   |
+| **Sibling apps (read-only reference)** | `/c/laragon/www/smemaster/` (CRM/mail/invoicing), `/c/laragon/www/simple-signage/` (displays/playlists/cameras) | Real-world UX patterns (read-only reference — do not port code back)                                                         |
 
 ---
 
@@ -99,13 +99,13 @@ Show a toast on success/failure.
 
 These five showcase every suite and every builder pattern:
 
-| # | Module | Manifest | Suite | What it demonstrates |
-|---|--------|----------|-------|---------------------|
-| 1 | **Contacts** | `contacts.json` | CRM | DataTable CRUD + search + edit/remove/reset per row |
-| 2 | **Tasks** | `tasks.json` | CRM | Kanban board (drag between columns) + edit/remove/reset |
-| 3 | **Display** | `display.json` | Signage | Grid of display cards + status + edit/remove/reset |
-| 4 | **Playlist** | `playlist.json` | Signage | Drag-drop content scheduler + edit/remove/reset |
-| 5 | **Invoicing** | `invoicing.json` | CRM | Invoice builder (line items + totals) + edit/remove/reset |
+| #   | Module        | Manifest         | Suite   | What it demonstrates                                      |
+| --- | ------------- | ---------------- | ------- | --------------------------------------------------------- |
+| 1   | **Contacts**  | `contacts.json`  | CRM     | DataTable CRUD + search + edit/remove/reset per row       |
+| 2   | **Tasks**     | `tasks.json`     | CRM     | Kanban board (drag between columns) + edit/remove/reset   |
+| 3   | **Display**   | `display.json`   | Signage | Grid of display cards + status + edit/remove/reset        |
+| 4   | **Playlist**  | `playlist.json`  | Signage | Drag-drop content scheduler + edit/remove/reset           |
+| 5   | **Invoicing** | `invoicing.json` | CRM     | Invoice builder (line items + totals) + edit/remove/reset |
 
 Each follows Pattern A above.
 
@@ -113,18 +113,18 @@ Each follows Pattern A above.
 
 ## 4. Block editor components to add
 
-| Block type | Icon | Props | Preview renders |
-|------------|------|-------|-----------------|
-| `heading` | Heading | text, level (h1-h6) | `<h1-h6>{text}</h1-h6>` |
-| `text` | Type | text, align | `<p class="align">{text}</p>` |
-| `image` | Image | src, alt, rounded | `<img>` with object-fit |
-| `button` | Square | text, href, variant | `<a>` styled button |
-| `divider` | Minus | style (solid/dashed) | `<hr>` |
-| `spacer` | MoveVertical | height (px) | empty div with height |
-| `card` | SquareStack | title, body, image | composed card layout |
-| `video` | Video | src, poster | `<video>` element |
-| `columns` | Columns | count (2/3) | responsive grid |
-| `stat` | BarChart | label, value, icon | metric card |
+| Block type | Icon         | Props                | Preview renders               |
+| ---------- | ------------ | -------------------- | ----------------------------- |
+| `heading`  | Heading      | text, level (h1-h6)  | `<h1-h6>{text}</h1-h6>`       |
+| `text`     | Type         | text, align          | `<p class="align">{text}</p>` |
+| `image`    | Image        | src, alt, rounded    | `<img>` with object-fit       |
+| `button`   | Square       | text, href, variant  | `<a>` styled button           |
+| `divider`  | Minus        | style (solid/dashed) | `<hr>`                        |
+| `spacer`   | MoveVertical | height (px)          | empty div with height         |
+| `card`     | SquareStack  | title, body, image   | composed card layout          |
+| `video`    | Video        | src, poster          | `<video>` element             |
+| `columns`  | Columns      | count (2/3)          | responsive grid               |
+| `stat`     | BarChart     | label, value, icon   | metric card                   |
 
 Every block has: edit (inline), remove (trash), reset (revert), duplicate (copy).
 
@@ -135,11 +135,11 @@ Every block has: edit (inline), remove (trash), reset (revert), duplicate (copy)
 Every entity in Master (rows, blocks, rules, webhooks, tables, modules, config
 flags) must expose three actions:
 
-| Action | Icon | Behavior |
-|--------|------|----------|
-| **Edit** | ✏️ Pencil | Opens inline edit or Modal form; saves via `useUpdateRow`/`useSave*` |
-| **Remove** | 🗑️ Trash | Shows `ConfirmDialog`; deletes via `useDeleteRow`/`useDelete*` |
-| **Reset** | ↺ RotateCcw | Reverts to default state (clears local state, or restores defaults) |
+| Action     | Icon        | Behavior                                                             |
+| ---------- | ----------- | -------------------------------------------------------------------- |
+| **Edit**   | ✏️ Pencil   | Opens inline edit or Modal form; saves via `useUpdateRow`/`useSave*` |
+| **Remove** | 🗑️ Trash    | Shows `ConfirmDialog`; deletes via `useDeleteRow`/`useDelete*`       |
+| **Reset**  | ↺ RotateCcw | Reverts to default state (clears local state, or restores defaults)  |
 
 For collections (all blocks, all rows), add a **Reset All** button in the
 PageHeader actions that clears everything after confirmation.
