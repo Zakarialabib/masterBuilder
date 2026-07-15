@@ -650,3 +650,22 @@ architectural rewrite so L starts from green.
 - **Verification — full gate on merged tree (orchestrator-confirmmed):** `tsc --noEmit` 0; `vitest` **69/69** (19 files); `vite build` ok; `cargo test --workspace` **28** (14 integration + 14 SDK). Committed in 3 verified chunks (docs remediation → Rust `manifests_dir` fix → governance tooling) and pushed to `origin/dev`.
 
 - **Status:** audit remediated; all tiers green; docs updated. Follow-up (not done this pass): promote `scripts/check_naming.mjs` into CI (EX governance), wire `MasterEventMap` assertions into a test, spread the event registry into module runtime.
+
+## 54. Validated module forms + module configurability in Settings (2026-07-15)
+
+- **Directive (user):** "improve some of the ui and validation of forms in modules and make module configurable in settings … modal in contact has a weird forms no validation … this kind of crud or db should be improved, either required null or based on column in table, error validation inside input and error validation when creating, always try catch, all modules nearly same."
+
+- **Decision — one shared validation engine, not N bespoke forms.** The module pages (Contacts/Tasks/Displays/Playlists/Invoices) were custom in-memory forms that bypassed the existing DB-backed `ModelForm`/`ModelTable` and had **no validation** (silent `if (!x) return`), no try/catch, no inline errors. Built a single schema-driven layer so every record form validates identically:
+  - `src/components/data/validation.ts`: `validateFieldValue` / `validateAll` / `coerceValue` + `modelFieldToSchema`. Validation is derived from a `FieldSchema` that mirrors a column — `nullable:false` ⇒ required, `type` ⇒ format (number/email/boolean), plus optional `min`/`max`/`minLength`/`maxLength`/`pattern`.
+  - `src/components/data/ValidatedField.tsx`: input primitive with **inline error** (red border + message under the field).
+  - `src/components/data/ValidatedForm.tsx`: schema-driven form; inline per-field errors **and** a top banner on submit; submit wrapped in **try/catch** (throws surface as the banner); `isPending` disables submit.
+  - `src/components/data/ModuleRecordForm.tsx`: Modal wrapper so every module shares one add/edit surface.
+  - **Enhanced `ModelForm.tsx`** (DB CRUD) to use the same engine + inline errors — DB and module forms now validate consistently.
+
+- **Decision — applied to all module pages (parallel leaf agents, disjoint files).** Contacts rewritten by the orchestrator as the reference; Tasks/Displays/Playlists/Invoices converted by 4 parallel agents mirroring Contacts: each defines a `<X>_FIELDS: FieldSchema[]` schema and swaps its custom `<Modal>` form for `<ModuleRecordForm>`, with `handleSubmit` doing the in-memory update inside try/catch + `notify.success/error`. Settings gained a **ModulesPanel** (`useModules` + `ipc.configGetModule/SetModule`) rendering each module's `config_fields` as a validated form + Start/Stop — modules are now configurable from Settings.
+
+- **Known limitation (flagged, not fixed this pass):** `FieldSchema` is flat, so the Invoices nested `LineItem[]` editor was dropped from the create form (list/totals/remove preserved). Nested sub-forms need a custom field type — candidate for the CRUD-manager phase.
+
+- **Verification — full gate on merged tree (orchestrator-confirmed):** `tsc --noEmit` 0; `vitest` **69/69**; `vite build` ok. Committed in 3 verified chunks (foundation → module pages → settings) and pushed to `origin/dev`.
+
+- **Status:** Phase 1 done. Next: Phase 2 module manager (builder/updater) + Phase 3 CRUD manager (builder/updater).
