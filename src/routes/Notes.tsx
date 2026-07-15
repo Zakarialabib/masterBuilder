@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NotebookPen, Plus, Save, Trash2 } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import { notify } from "@/stores/notifications";
+import { emit } from "@/lib/bus";
 import { Card } from "@/components/ui/Card";
 import { PageHeader } from "@/components/ui/PageHeader";
 
@@ -73,13 +74,15 @@ export function Notes() {
           body: draft,
           updated_at: new Date().toISOString(),
         });
+        emit("notes:updated", { id: editing.id });
         notify.success("Saved", "Note updated.");
       } else {
-        await ipc.dbInsert("notes", {
+        const id = await ipc.dbInsert("notes", {
           body: draft,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         });
+        emit("notes:created", { id });
         notify.success("Saved", "Note added.");
       }
       cancel();
@@ -94,6 +97,7 @@ export function Notes() {
   const remove = async (id: number) => {
     try {
       await ipc.dbDelete("notes", id);
+      emit("notes:deleted", { id });
       notify.success("Deleted", "Note removed.");
       load();
     } catch (e) {

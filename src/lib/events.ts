@@ -142,6 +142,9 @@ export const MasterEventMap: Record<string, EventDirection> = {
   "window:focused": "publishes",
   "window:kiosk-changed": "publishes",
   "workflow:rule-triggered": "subscribes",
+  "notes:created": "both",
+  "notes:updated": "both",
+  "notes:deleted": "both",
 };
 
 export const MasterEventNames = Object.keys(MasterEventMap);
