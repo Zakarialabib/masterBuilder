@@ -30,10 +30,17 @@ use std::sync::Arc;
 use tauri::Manager;
 use tracing_subscriber::prelude::*;
 
-/// Path to the module manifests. In release builds they are bundled via
-/// `tauri.conf.json` `bundle.resources`; for `tauri dev` the CWD-probe
-/// chain (workspace-root then repo-root) resolves them.
-fn manifests_dir(_app: &tauri::AppHandle) -> std::path::PathBuf {
+/// Resolve the module-manifests directory. In release builds they are bundled
+/// via `tauri.conf.json` `bundle.resources` into the resource dir; resolve
+/// from there first. Falls back to the `tauri dev` CWD-probe chain
+/// (workspace-root then repo-root) so dev keeps working.
+fn manifests_dir(app: &tauri::AppHandle) -> std::path::PathBuf {
+    if let Ok(res) = app.path().resource_dir() {
+        let bundled = res.join("module-manifests");
+        if bundled.exists() {
+            return bundled;
+        }
+    }
     manifests_dir_probe()
 }
 
@@ -125,8 +132,9 @@ pub fn run() {
 
             // Modules (registry + trait-based module scan). Needs config +
             // licensing for the host capability transport.
+            let manifests_dir = manifests_dir(&handle);
             let modules = Arc::new(ModuleRegistry::new(db.clone(), config.clone(), licensing.clone()));
-            modules.scan(&manifests_dir(&handle));
+            modules.scan(&manifests_dir);
             // Bring always-active / previously-active modules online so the
             // module system is live at boot (not just discovered).
             modules.start_active();
@@ -173,6 +181,7 @@ pub fn run() {
                 windows,
                 licensing,
                 rbac,
+                manifests_dir,
                 admin_user_id,
             });
 

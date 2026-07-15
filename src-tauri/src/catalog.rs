@@ -116,7 +116,7 @@ fn install_manifest(
     let manifest = ModuleManifest::from_json(bytes)
         .map_err(|e| AppError::Serialization(format!("invalid manifest: {e}")))?;
     let id = manifest.id.clone();
-    let manifests_dir = crate::manifests_dir_probe();
+    let manifests_dir = state.manifests_dir.clone();
     std::fs::create_dir_all(&manifests_dir)
         .map_err(|e| AppError::Io(format!("create manifests dir: {e}")))?;
     let dest = manifests_dir.join(format!("{id}.json"));

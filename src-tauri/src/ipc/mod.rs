@@ -583,7 +583,7 @@ pub async fn module_restart(
 pub async fn module_rescan(state: tauri::State<'_, AppState>) -> Result<usize, AppError> {
     // Re-derive the manifests dir the same way boot does, then rescan + restart
     // always-active modules. Returns the number of manifests now registered.
-    let dir = crate::manifests_dir_probe();
+    let dir = state.manifests_dir.clone();
     state.modules.rescan(&dir);
     state.modules.start_active();
     Ok(state.modules.list().len())

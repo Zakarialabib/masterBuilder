@@ -28,6 +28,9 @@ pub struct AppState {
     pub windows: Arc<WindowManager>,
     pub licensing: Arc<EntitlementEngine>,
     pub rbac: Arc<RbacEngine>,
+    /// Resolved `module-manifests/` directory (resource-aware in release
+    /// builds, CWD-probe fallback in `tauri dev`). Computed once at boot.
+    pub manifests_dir: std::path::PathBuf,
     /// Id of the seeded default admin user. Treated as a superuser by the
     /// RBAC boundary guard so the initial operator is never locked out once
     /// session-actor enforcement is on (see `ipc::require_feature`).
