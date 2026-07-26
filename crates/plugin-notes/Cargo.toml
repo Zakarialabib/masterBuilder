@@ -1,0 +1,15 @@
+[package]
+name = "plugin-notes"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description = "Notes plugin crate — Gate 3 pilot for the crates/plugin-<name> convention."
+
+[lib]
+name = "plugin_notes"
+
+[dependencies]
+master-modules = { path = "../modules" }
+serde_json.workspace = true
+chrono.workspace = true

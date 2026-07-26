@@ -35,6 +35,12 @@ fn main() {
             Capability::Entitlement,
         ],
         signature: None,
+        architecture: None,
+        events_io: None,
+        feature_flags: vec![],
+        tool_types: vec![],
+        suites: vec![],
+        protocol_version: None,
     };
 
     // Canonical JSON (signature omitted), then sign with the dev key. The host

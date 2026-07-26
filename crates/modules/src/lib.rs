@@ -12,8 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 pub use manifest::{KeyRing, ManifestSignature, dev_keyring, dev_signing_key, sign_manifest};
-pub use module::{Capability, CapabilitySet, EventBus, EventHandler, Module, ModuleContext, ModuleRequest, ModuleResponse, ModuleTransport, SidecarTransport, Transition, next_state, topo_order};
-
+pub use module::{Capability, CapabilitySet, EventBus, EventHandler, Module, ModuleContext, ModuleRequest, ModuleResponse, ModuleTransport, SidecarTransport, Transition, next_state, topo_order, SIDECAR_PROTOCOL_VERSION};
 pub mod assets;
 pub mod manifest;
 pub mod model;
@@ -107,6 +106,32 @@ pub enum EventDirection {
     Both,
 }
 
+/// Gate 4 (spec 11): where a plugin's code executes. Superset of `ModuleMode`
+/// — adds the WASM and frontend-only architectures planned for later gates.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PluginArchitecture {
+    /// Compiled into the host binary (default; maps from `ModuleMode::Embedded`
+    /// and `ModuleMode::Standalone`).
+    Embedded,
+    /// Separate binary speaking the JSON-lines sidecar protocol.
+    Sidecar,
+    /// WASM component sandbox (Gate 6, not yet hosted).
+    Wasm,
+    /// Frontend-only bundle, no backend code (Gate 7).
+    Frontend,
+}
+
+/// Gate 4 (spec 11): explicit emitted/consumed event names. Additive — the
+/// legacy `events: Vec<ModuleEvent>` field is untouched.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct EventsIo {
+    #[serde(default)]
+    pub emits: Vec<String>,
+    #[serde(default)]
+    pub consumes: Vec<String>,
+}
+
 /// The on-disk module manifest (`module-manifests/<id>.json`).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ModuleManifest {
@@ -143,6 +168,30 @@ pub struct ModuleManifest {
     /// unverifiable → the host quarantines the module at scan time.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub signature: Option<ManifestSignature>,
+    /// Gate 4: optional explicit architecture. When absent, defaults from
+    /// `mode` via [`ModuleManifest::architecture`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub architecture: Option<PluginArchitecture>,
+    /// Gate 4: optional explicit emitted/consumed event lists (JSON key
+    /// `events_io`; the legacy `events` array is unchanged).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub events_io: Option<EventsIo>,
+    /// Gate 4: sidecar/wasm protocol version the plugin speaks (see
+    /// `SIDECAR_PROTOCOL_VERSION`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol_version: Option<u32>,
+    /// Loop 2 (manifest consolidation): feature flags a module gates on.
+    /// Promoted from a silently-dropped dialect key present in Master's own
+    /// manifests — see docs/modules/manifest-consolidation.md §a.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feature_flags: Vec<String>,
+    /// Loop 2: tool-type tags (same promotion as `feature_flags`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tool_types: Vec<String>,
+    /// Loop 2: which app suites a module serves (e.g. ["signage","sme"]).
+    /// Aligns with the `AppConfig.active_suite` concept (docs/ARCHITECTURE.md §5).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suites: Vec<String>,
 }
 
 fn default_manifest_version() -> u32 {
@@ -176,6 +225,16 @@ impl ModuleManifest {
         m.signature = None;
         serde_json::to_vec(&m).expect("manifest serializes")
     }
+
+    /// Effective plugin architecture: the explicit `architecture` field when
+    /// present, otherwise derived from the legacy `mode` (Embedded/Standalone
+    /// → Embedded, Sidecar → Sidecar).
+    pub fn architecture(&self) -> PluginArchitecture {
+        self.architecture.unwrap_or(match self.mode {
+            ModuleMode::Sidecar => PluginArchitecture::Sidecar,
+            ModuleMode::Embedded | ModuleMode::Standalone => PluginArchitecture::Embedded,
+        })
+    }
 }
 
 /// Lifecycle state — identical to the state machine in `modularized.md` §4.1.
@@ -188,6 +247,21 @@ pub enum ModuleStatus {
     Stopping,
     Stopped,
     Failed,
+}
+
+/// Runtime health of a module, reported by `Module::health_check`. Serialized
+/// as an internally-tagged enum so the frontend gets a stable, discriminated
+/// shape (`{ "status": "healthy" }`, `{ "status": "degraded", "message": ".." }`,
+/// `{ "status": "unhealthy", "message": ".." }`).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "status", rename_all = "lowercase")]
+pub enum HealthStatus {
+    /// The module is fully operational.
+    Healthy,
+    /// The module is running but impaired; carries a human-readable reason.
+    Degraded { message: String },
+    /// The module is not operational; carries a human-readable reason.
+    Unhealthy { message: String },
 }
 
 /// Summary the frontend consumes (stable shape from day one).
@@ -209,6 +283,22 @@ pub struct ModuleInfo {
     /// config-value store + setter IPC lands).
     #[serde(default)]
     pub config_fields: Vec<ConfigField>,
+    /// Gate 4: effective plugin architecture (explicit field or derived from
+    /// `mode`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub architecture: Option<PluginArchitecture>,
+    /// Gate 4: declared protocol version, if any.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub protocol_version: Option<u32>,
+    /// Loop 2: feature flags declared by the manifest (empty when none).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub feature_flags: Vec<String>,
+    /// Loop 2: tool-type tags declared by the manifest.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tool_types: Vec<String>,
+    /// Loop 2: app suites the module serves (e.g. ["signage","sme"]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub suites: Vec<String>,
 }
 
 /// Errors produced by this SDK.
@@ -295,5 +385,120 @@ mod tests {
         assert_eq!(m.id, "demo_notes");
         assert_eq!(m.capabilities, vec![Capability::DbRead, Capability::DbWrite]);
         assert_eq!(m.config_fields.len(), 1);
+    }
+
+    #[test]
+    fn old_manifest_without_gate4_fields_parses_and_defaults() {
+        // Pre-Gate-4 manifest: no architecture / events_io / protocol_version.
+        let m = ModuleManifest::from_json(
+            br#"{"id":"legacy","name":"Legacy","mode":"sidecar"}"#,
+        )
+        .expect("old manifest parses");
+        assert!(m.architecture.is_none());
+        assert!(m.events_io.is_none());
+        assert!(m.protocol_version.is_none());
+        // architecture() derives from mode.
+        assert_eq!(m.architecture(), PluginArchitecture::Sidecar);
+
+        let m2 = ModuleManifest::from_json(br#"{"id":"legacy2","name":"L2"}"#).unwrap();
+        assert_eq!(m2.architecture(), PluginArchitecture::Embedded);
+
+        // Serialization must not emit the absent optional fields (additive).
+        let json = serde_json::to_string(&m).unwrap();
+        assert!(!json.contains("architecture"));
+        assert!(!json.contains("events_io"));
+        assert!(!json.contains("protocol_version"));
+    }
+
+    #[test]
+    fn new_manifest_with_gate4_fields_round_trips() {
+        let json = r#"{
+            "id": "modern",
+            "name": "Modern",
+            "mode": "embedded",
+            "architecture": "wasm",
+            "events_io": { "emits": ["modern.ready"], "consumes": ["db.ready"] },
+            "protocol_version": 1
+        }"#;
+        let m = ModuleManifest::from_json(json.as_bytes()).expect("new manifest parses");
+        // Explicit architecture wins over mode-derived default.
+        assert_eq!(m.architecture(), PluginArchitecture::Wasm);
+        let io = m.events_io.clone().unwrap();
+        assert_eq!(io.emits, vec!["modern.ready"]);
+        assert_eq!(io.consumes, vec!["db.ready"]);
+        assert_eq!(m.protocol_version, Some(1));
+
+        // Round-trip preserves the fields.
+        let back: ModuleManifest =
+            serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
+        assert_eq!(back.architecture, Some(PluginArchitecture::Wasm));
+        assert_eq!(back.events_io, m.events_io);
+        assert_eq!(back.protocol_version, Some(1));
+    }
+
+    #[test]
+    fn manifest_with_loop2_fields_round_trips() {
+        // Loop 2 (manifest consolidation): feature_flags / tool_types / suites
+        // are first-class optional fields, no longer silently dropped.
+        let json = r#"{
+            "id": "loop2",
+            "name": "Loop Two",
+            "feature_flags": ["beta_ui", "ai"],
+            "tool_types": ["exporter"],
+            "suites": ["signage", "sme"]
+        }"#;
+        let m = ModuleManifest::from_json(json.as_bytes()).expect("loop2 manifest parses");
+        assert_eq!(m.feature_flags, vec!["beta_ui", "ai"]);
+        assert_eq!(m.tool_types, vec!["exporter"]);
+        assert_eq!(m.suites, vec!["signage", "sme"]);
+
+        // Round-trip preserves the fields.
+        let back: ModuleManifest =
+            serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
+        assert_eq!(back.feature_flags, m.feature_flags);
+        assert_eq!(back.tool_types, m.tool_types);
+        assert_eq!(back.suites, m.suites);
+    }
+
+    #[test]
+    fn manifest_without_loop2_fields_parses_and_omits_on_serialize() {
+        let m = ModuleManifest::from_json(br#"{"id":"plain","name":"Plain"}"#).unwrap();
+        assert!(m.feature_flags.is_empty());
+        assert!(m.tool_types.is_empty());
+        assert!(m.suites.is_empty());
+        // Empty vecs must not be emitted (additive / signature-stable).
+        let json = serde_json::to_string(&m).unwrap();
+        assert!(!json.contains("feature_flags"));
+        assert!(!json.contains("tool_types"));
+        assert!(!json.contains("suites"));
+    }
+
+    #[test]
+    fn all_repo_manifests_parse() {
+        // Loop 2 validate-all gate: every module-manifests/*.json in the repo
+        // must deserialize with the current schema. Lists every offender.
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../module-manifests");
+        assert!(dir.is_dir(), "module-manifests dir not found at {dir:?}");
+        let mut failures = Vec::new();
+        let mut count = 0usize;
+        for entry in std::fs::read_dir(&dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().and_then(|e| e.to_str()) != Some("json") {
+                continue;
+            }
+            count += 1;
+            let bytes = std::fs::read(&path).unwrap();
+            if let Err(e) = ModuleManifest::from_json(&bytes) {
+                failures.push(format!("{}: {e}", path.file_name().unwrap().to_string_lossy()));
+            }
+        }
+        assert!(count > 0, "no manifests found in {dir:?}");
+        assert!(
+            failures.is_empty(),
+            "{} manifest(s) failed to parse:\n{}",
+            failures.len(),
+            failures.join("\n")
+        );
     }
 }

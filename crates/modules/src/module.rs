@@ -11,7 +11,14 @@ use std::sync::{Arc, Mutex};
 
 use serde::{Deserialize, Serialize};
 
-use crate::{ModuleInfo, ModuleManifest, ModuleStatus};
+use crate::{HealthStatus, ModuleInfo, ModuleManifest, ModuleStatus};
+
+/// Gate 2 — sidecar wire protocol version. Bumped when the JSON-lines
+/// `ModuleRequest`/`ModuleResponse` contract changes in a way sidecars must
+/// negotiate. A sidecar that answers `Ping` with `Pong { protocol_version }`
+/// declares which version it speaks; a legacy sidecar that ignores `Ping`
+/// (never replies `Pong`) is treated as protocol **v0**.
+pub const SIDECAR_PROTOCOL_VERSION: u32 = 1;
 
 /// A capability a module may be granted. The host enforces these denylist-style:
 /// a module may only perform an action if its `CapabilitySet` contains the
@@ -110,6 +117,13 @@ pub enum ModuleRequest {
     Emit { name: String, payload: serde_json::Value },
     /// Pre-check a capability (deny-by-default; host returns `Allowed`).
     Can(Capability),
+    /// Gate 2 (sidecar protocol v1): liveness/handshake probe. The host sends
+    /// this to a sidecar to check it is alive and learn its protocol version.
+    /// A sidecar that answers `Pong` speaks v1+; one that doesn't understand
+    /// `Ping` (legacy v0) may ignore it — the host treats absence of a `Pong`
+    /// reply as protocol v0. Additive: unrelated to the capability bus, so it
+    /// requires no capability grant.
+    Ping,
 }
 
 /// The host's reply to a `ModuleRequest`.
@@ -121,6 +135,10 @@ pub enum ModuleResponse {
     Ok,
     Allowed(bool),
     Unit,
+    /// Gate 2 (sidecar protocol v1): reply to `Ping`. Carries the sidecar's
+    /// supported protocol version. Sidecars built against this SDK answer with
+    /// `SIDECAR_PROTOCOL_VERSION`.
+    Pong { protocol_version: u32 },
 }
 
 /// Capability bus handed to every module. Cheap to clone (Arc inside).
@@ -177,11 +195,31 @@ pub trait Module: Send + Sync {
     /// Human-readable id (must match the manifest `id`).
     fn id(&self) -> &str;
 
+    /// One-time initialization, run **before** `start`. Use it to validate
+    /// config/dependencies and prepare resources. Default is a no-op so
+    /// existing modules stay source-compatible (non-breaking). Sync by design
+    /// — this crate has no async trait dependency.
+    fn init(&self, _ctx: &ModuleContext) -> Result<(), String> {
+        Ok(())
+    }
+
     /// One-time setup; receives the capability bus. Must not block long.
     fn start(&self, ctx: &ModuleContext) -> Result<(), String>;
 
     /// Tear down; release resources, stop background work.
     fn stop(&self, ctx: &ModuleContext) -> Result<(), String>;
+
+    /// Report runtime health. Default assumes `Healthy`; modules with real
+    /// dependencies (DB, sockets, sidecars) override this. Non-breaking default.
+    fn health_check(&self, _ctx: &ModuleContext) -> HealthStatus {
+        HealthStatus::Healthy
+    }
+
+    /// Whether a failure of this module should be treated as critical by the
+    /// host (e.g. block boot / surface an alert). Default `false`.
+    fn is_critical(&self) -> bool {
+        false
+    }
 }
 
 /// Cross-cutting event handler. The host attaches these to the `EventBus` so
@@ -288,6 +326,9 @@ pub fn next_state(current: ModuleStatus, intent: Transition) -> Option<ModuleSta
         (Starting, Succeed) => Some(Active),
         (Starting, Fail) => Some(Failed),
         (Active, Stop) => Some(Stopping),
+        // Gate 2: a sidecar module can crash while Active (its child process
+        // dies). The heartbeat marks it Failed directly, so allow this edge.
+        (Active, Fail) => Some(Failed),
         // Idempotent restart: an always_active module is marked Active at scan
         // time, so `start_active` must be able to (re)run its `start()` without
         // the state machine rejecting Active -> Starting. This is what makes
@@ -321,6 +362,11 @@ pub fn info(manifest: &ModuleManifest, status: ModuleStatus) -> ModuleInfo {
         capabilities: manifest.capabilities.clone(),
         signed: manifest.signature.is_some(),
         config_fields: manifest.config_fields.clone(),
+        architecture: Some(manifest.architecture()),
+        protocol_version: manifest.protocol_version,
+        feature_flags: manifest.feature_flags.clone(),
+        tool_types: manifest.tool_types.clone(),
+        suites: manifest.suites.clone(),
     }
 }
 
@@ -420,6 +466,12 @@ mod tests {
             mode: ModuleMode::Embedded,
             capabilities: vec![],
             signature: None,
+            architecture: None,
+            events_io: None,
+            feature_flags: vec![],
+            tool_types: vec![],
+            suites: vec![],
+            protocol_version: None,
         }
     }
 
@@ -470,6 +522,90 @@ mod tests {
         assert!(order.contains(&"b".to_string()));
         assert!(order.contains(&"c".to_string()));
     }
+
+    /// A minimal `Module` that only implements the required methods, exercising
+    /// the non-breaking default impls of `init` / `health_check` / `is_critical`.
+    struct DummyModule;
+    impl Module for DummyModule {
+        fn id(&self) -> &str {
+            "dummy"
+        }
+        fn start(&self, _ctx: &ModuleContext) -> Result<(), String> {
+            Ok(())
+        }
+        fn stop(&self, _ctx: &ModuleContext) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    fn dummy_ctx() -> ModuleContext {
+        struct NoopTransport;
+        impl ModuleTransport for NoopTransport {
+            fn dispatch(&self, _req: ModuleRequest) -> Result<ModuleResponse, String> {
+                Ok(ModuleResponse::Unit)
+            }
+        }
+        let manifest = Arc::new(manifest_with_config("dummy", vec![]));
+        ModuleContext::new(
+            manifest,
+            EventBus::new(),
+            Arc::new(NoopTransport),
+            Arc::new(CapabilitySet::new()),
+        )
+    }
+
+    #[test]
+    fn module_trait_defaults_are_healthy_and_init_ok() {
+        let m = DummyModule;
+        let ctx = dummy_ctx();
+        assert_eq!(m.init(&ctx), Ok(()));
+        assert_eq!(m.health_check(&ctx), HealthStatus::Healthy);
+        assert!(!m.is_critical());
+    }
+
+    #[test]
+    fn ping_pong_round_trips_over_json_lines() {
+        // Gate 2: the sidecar wire protocol serializes ModuleRequest/Response as
+        // one JSON object per line. Ping/Pong must round-trip unchanged.
+        let req = ModuleRequest::Ping;
+        let line = serde_json::to_string(&req).unwrap();
+        assert_eq!(line, r#""Ping""#);
+        let back: ModuleRequest = serde_json::from_str(&line).unwrap();
+        assert!(matches!(back, ModuleRequest::Ping));
+
+        let resp = ModuleResponse::Pong {
+            protocol_version: SIDECAR_PROTOCOL_VERSION,
+        };
+        let line = serde_json::to_string(&resp).unwrap();
+        assert_eq!(line, r#"{"Pong":{"protocol_version":1}}"#);
+        let back: ModuleResponse = serde_json::from_str(&line).unwrap();
+        match back {
+            ModuleResponse::Pong { protocol_version } => {
+                assert_eq!(protocol_version, SIDECAR_PROTOCOL_VERSION);
+            }
+            other => panic!("expected Pong, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn existing_variants_still_deserialize_additively() {
+        // Additive-only guarantee: variants that predate Gate 2 must keep
+        // parsing exactly as before (no tag/shape drift).
+        let ok: ModuleResponse = serde_json::from_str(r#""Ok""#).unwrap();
+        assert!(matches!(ok, ModuleResponse::Ok));
+        let log: ModuleRequest =
+            serde_json::from_str(r#"{"Log":{"level":"info","message":"hi"}}"#).unwrap();
+        assert!(matches!(log, ModuleRequest::Log { .. }));
+    }
+
+    #[test]
+    fn active_can_fail_on_sidecar_crash() {
+        // Gate 2: a crashed sidecar transitions Active -> Failed.
+        assert_eq!(
+            next_state(ModuleStatus::Active, Transition::Fail),
+            Some(ModuleStatus::Failed)
+        );
+    }
 }
 
 /// Transport that runs a module as a separate binary (`ModuleMode::Sidecar`).
@@ -498,6 +634,32 @@ impl SidecarTransport {
         Ok(Self {
             child: Mutex::new(child),
         })
+    }
+
+    /// Gate 2 — send a `Ping` and expect a `Pong { protocol_version }`.
+    ///
+    /// Returns the sidecar's declared protocol version on success. A legacy
+    /// (v0) sidecar that does not understand `Ping` will either not reply, reply
+    /// with something other than `Pong`, or fail to parse; **all of those cases
+    /// are treated as an error** (`Err`) so the caller can decide whether to
+    /// fall back to v0 or mark the module unhealthy. A live v1 sidecar returns
+    /// `Ok(SIDECAR_PROTOCOL_VERSION)` (or whatever version it declares).
+    pub fn ping(&self) -> Result<u32, String> {
+        match self.dispatch(ModuleRequest::Ping)? {
+            ModuleResponse::Pong { protocol_version } => Ok(protocol_version),
+            other => Err(format!("unexpected reply to Ping: {other:?}")),
+        }
+    }
+
+    /// Gate 2 — non-blocking liveness check. Returns `true` if the child
+    /// process has **not** exited (still running), `false` if it has exited or
+    /// its status can't be read. Uses `try_wait`, so it never blocks.
+    pub fn is_alive(&self) -> bool {
+        let mut child = match self.child.lock() {
+            Ok(c) => c,
+            Err(_) => return false,
+        };
+        matches!(child.try_wait(), Ok(None))
     }
 }
 
