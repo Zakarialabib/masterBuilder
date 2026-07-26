@@ -374,6 +374,17 @@ pub async fn module_status(
     Ok(state.modules.status(&id))
 }
 
+/// Gate 1 (SDK lifecycle parity): per-module health map (module id ->
+/// `HealthStatus`). Gated read-only like the sibling `module_status` /
+/// `modules_list` commands.
+#[tauri::command]
+pub async fn module_health(
+    state: tauri::State<'_, AppState>,
+) -> Result<std::collections::HashMap<String, master_modules::HealthStatus>, AppError> {
+    require_feature(&state, &current_actor(&state), "module:read")?;
+    Ok(state.modules.health())
+}
+
 // ── Phase P: Dynamic Models ──────────────────────────────────────────────
 
 #[tauri::command]

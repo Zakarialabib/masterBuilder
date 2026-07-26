@@ -38,6 +38,26 @@ export const moduleManifestSchema = z.object({
   config_fields: z.array(configFieldSchema).optional(),
   tables: z.array(z.string()).optional(),
   events: z.array(z.string()).optional(),
+  // Gate 4 (spec 11) additive plugin fields — all optional so pre-Gate-4
+  // manifests keep validating. `architecture` defaults from `mode` when absent
+  // (embedded/standalone → "embedded", sidecar → "sidecar") — see
+  // docs/modules/module-contract.md.
+  architecture: z.enum(["embedded", "sidecar", "wasm", "frontend"]).optional(),
+  events_io: z
+    .object({
+      emits: z.array(z.string()).default([]),
+      consumes: z.array(z.string()).default([]),
+    })
+    .optional(),
+  protocol_version: z.number().int().positive().optional(),
+  // Loop 2 (manifest consolidation) additive fields — promoted from
+  // silently-dropped dialect keys present in all three repos' manifests
+  // (see docs/modules/manifest-consolidation.md §a). All optional.
+  feature_flags: z.array(z.string()).optional(),
+  tool_types: z.array(z.string()).optional(),
+  // Which app suites a module serves (e.g. ["signage","sme"]); aligns with
+  // AppConfig.active_suite (docs/ARCHITECTURE.md §5).
+  suites: z.array(z.string()).optional(),
   component_library: z
     .array(
       z.object({

@@ -111,6 +111,13 @@ export type ModuleStatus =
   | "stopped"
   | "failed";
 
+/** Gate 1 (SDK lifecycle parity): runtime health of a single module. Internally-tagged
+ * discriminated union matching the Rust `HealthStatus` (serde tag = "status"). */
+export type ModuleHealth =
+  | { status: "healthy" }
+  | { status: "degraded"; message: string }
+  | { status: "unhealthy"; message: string };
+
 export type LicenseTier = "free" | "basic" | "pro" | "enterprise";
 
 export interface LicenseStatus {
@@ -132,6 +139,18 @@ export interface ModuleInfo {
   config_fields?: ConfigField[];
   /** UI-only dependency graph for boot-order display; Rust topo_order is authoritative. */
   depends_on?: string[];
+  /** Gate 4 (spec 11): effective plugin architecture (explicit manifest field
+   * or derived from `mode`; embedded/standalone → "embedded"). */
+  architecture?: "embedded" | "sidecar" | "wasm" | "frontend";
+  /** Gate 4 (spec 11): declared sidecar/wasm protocol version, if any. */
+  protocol_version?: number;
+  /** Loop 2 (manifest consolidation): feature flags declared by the manifest.
+   * Absent/empty when none (Rust skips serializing empty vecs). */
+  feature_flags?: string[];
+  /** Loop 2: tool-type tags declared by the manifest. */
+  tool_types?: string[];
+  /** Loop 2: app suites the module serves (e.g. ["signage","sme"]). */
+  suites?: string[];
 }
 
 /// Module manifest `config_fields[]` shape (SDK `ConfigField`).
@@ -402,6 +421,8 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
       return Promise.resolve({ db: false, auth: false, modules: 0 } as unknown as T);
     case "modules_list":
       return Promise.resolve([] as unknown as T);
+    case "module_health":
+      return Promise.resolve({} as unknown as T);
     case "module_manifest":
       // Browser mock: no manifest store; return a generic detail so the
       // module detail page can be exercised without Tauri.
@@ -715,6 +736,7 @@ export const ipc = {
   configGetModule: (moduleId: string) =>
     invoke<ModuleConfig>("config_get_module", { module_id: moduleId }),
   moduleStatus: (id: string) => invoke<ModuleStatus | null>("module_status", { id }),
+  moduleHealth: () => invoke<Record<string, ModuleHealth>>("module_health"),
   moduleEnsureActive: (id: string) => invoke<void>("module_ensure_active", { id }),
   moduleStart: (id: string) => invoke<void>("module_start", { id }),
   moduleStop: (id: string) => invoke<void>("module_stop", { id }),

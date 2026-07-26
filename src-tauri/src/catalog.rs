@@ -10,7 +10,47 @@
 
 use crate::error::AppError;
 use crate::ipc::{current_actor, require_feature};
+use master_modules::manifest::{dev_keyring, KeyRing};
 use master_modules::{ModuleInfo, ModuleManifest};
+
+/// Gate 5: pure signature-enforcement gate for the catalog install path.
+///
+/// Verifies a catalog manifest's `ManifestSignature` against a keyring before it
+/// is written into `module-manifests/`. Kept Tauri-free (takes plain args) so it
+/// is unit-testable. Rules:
+///   (a) signed + valid signature → `Ok(())` (install proceeds);
+///   (b) unsigned OR invalid signature → `Err("unsigned manifest rejected: <id>")`
+///       (rejected in the normal, non-dev path);
+///   (c) dev-mode exception (`dev_mode = true`) → unsigned/invalid is allowed
+///       with a `tracing::warn!`, so local authoring against the dev keyring is
+///       frictionless. The caller passes the backend `dev_mode` feature flag
+///       (mirrors the frontend `useUi.devMode`).
+///
+/// The signature is verified over the *canonical* manifest bytes
+/// (`ModuleManifest::canonical_json`), exactly as `sign_manifest` produced it.
+pub fn verify_catalog_manifest(
+    manifest: &ModuleManifest,
+    keyring: &KeyRing,
+    dev_mode: bool,
+) -> Result<(), String> {
+    let id = &manifest.id;
+    let valid = manifest
+        .signature
+        .as_ref()
+        .map(|sig| keyring.verify(&manifest.canonical_json(), sig))
+        .unwrap_or(false);
+    if valid {
+        return Ok(());
+    }
+    if dev_mode {
+        tracing::warn!(
+            "dev-mode: allowing unsigned/invalid manifest '{}' (signature not verified against keyring)",
+            id
+        );
+        return Ok(());
+    }
+    Err(format!("unsigned manifest rejected: {id}"))
+}
 
 /// A catalog entry: a manifest available to install.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
@@ -99,6 +139,13 @@ fn install_manifest(
 ) -> Result<ModuleInfo, AppError> {
     let manifest = ModuleManifest::from_json(bytes)
         .map_err(|e| AppError::Serialization(format!("invalid manifest: {e}")))?;
+    // Gate 5: enforce the manifest signature before it ever lands in
+    // `module-manifests/`. The `dev_mode` feature flag (mirrors the frontend
+    // `useUi.devMode`) opens the dev exception; otherwise unsigned/invalid
+    // manifests are rejected outright.
+    let dev_mode = state.config.get_flag("dev_mode").unwrap_or(false);
+    verify_catalog_manifest(&manifest, &dev_keyring(), dev_mode)
+        .map_err(AppError::Forbidden)?;
     let id = manifest.id.clone();
     let manifests_dir = state.manifests_dir.clone();
     std::fs::create_dir_all(&manifests_dir)
@@ -272,4 +319,55 @@ pub async fn catalog_registry_fetch(
         .collect::<Vec<_>>();
     out.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use master_modules::manifest::{dev_signing_key, sign_manifest};
+
+    fn base_manifest() -> ModuleManifest {
+        ModuleManifest::from_json(
+            br#"{"id":"notes","name":"Notes","version":"1.0.0","capabilities":["db_read"]}"#,
+        )
+        .expect("parse test manifest")
+    }
+
+    fn dev_sign(manifest: &mut ModuleManifest) {
+        let sig = sign_manifest(&manifest.canonical_json(), &dev_signing_key(), "dev");
+        manifest.signature = Some(sig);
+    }
+
+    #[test]
+    fn valid_dev_signed_manifest_passes_gate() {
+        let mut m = base_manifest();
+        dev_sign(&mut m);
+        // Rule (a): signed + valid → install (non-dev path).
+        assert!(verify_catalog_manifest(&m, &dev_keyring(), false).is_ok());
+    }
+
+    #[test]
+    fn unsigned_manifest_rejected_in_non_dev() {
+        let m = base_manifest();
+        // Rule (b): unsigned + not dev-mode → rejected with a clear message.
+        let err = verify_catalog_manifest(&m, &dev_keyring(), false).unwrap_err();
+        assert_eq!(err, "unsigned manifest rejected: notes");
+    }
+
+    #[test]
+    fn tampered_signature_rejected_in_non_dev() {
+        let mut m = base_manifest();
+        dev_sign(&mut m);
+        // Tamper the manifest after signing → canonical bytes change → invalid.
+        m.name = "Tampered".into();
+        let err = verify_catalog_manifest(&m, &dev_keyring(), false).unwrap_err();
+        assert_eq!(err, "unsigned manifest rejected: notes");
+    }
+
+    #[test]
+    fn dev_mode_allows_unsigned() {
+        let m = base_manifest();
+        // Rule (c): dev-mode exception allows unsigned (with tracing warning).
+        assert!(verify_catalog_manifest(&m, &dev_keyring(), true).is_ok());
+    }
 }

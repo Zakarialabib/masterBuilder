@@ -17,7 +17,7 @@ use master_modules::module::{
     ModuleRequest, ModuleResponse, ModuleTransport, Transition,
 };
 use master_modules::module::SidecarTransport;
-use master_modules::{ModuleClassification, ModuleInfo, ModuleManifest, ModuleMode, ModuleStatus};
+use master_modules::{HealthStatus, ModuleClassification, ModuleInfo, ModuleManifest, ModuleMode, ModuleStatus};
 use rusqlite::OptionalExtension;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -108,6 +108,11 @@ impl ModuleTransport for HostTransport {
             // `Can` is intercepted by the CapabilityGate before reaching here; a
             // direct arrival means misconfiguration — answer defensively.
             ModuleRequest::Can(_) => Ok(ModuleResponse::Allowed(false)),
+            // Gate 2: an embedded (host) transport is always alive and speaks
+            // the current protocol; answer `Ping` directly.
+            ModuleRequest::Ping => Ok(ModuleResponse::Pong {
+                protocol_version: master_modules::SIDECAR_PROTOCOL_VERSION,
+            }),
         }
     }
 }
@@ -143,6 +148,10 @@ impl CapabilityGate {
             ModuleRequest::Entitlement { .. } => Some(Capability::Entitlement),
             ModuleRequest::Log { .. } => None,
             ModuleRequest::Can(_) => None,
+            // Gate 2: `Ping` is a liveness/handshake probe, not a capability
+            // action — always allowed (like `Log`), so a heartbeat never trips
+            // the gate regardless of the module's declared capability set.
+            ModuleRequest::Ping => None,
         }
     }
 }
@@ -169,6 +178,11 @@ struct Entry {
     manifest: Arc<ModuleManifest>,
     module: Arc<dyn Module>,
     ctx: ModuleContext,
+    /// Gate 2: for sidecar-mode modules whose binary actually spawned, the live
+    /// transport handle. `None` for embedded modules (and for sidecar modules
+    /// whose binary was missing and fell back to the host transport). Used by
+    /// `health()` to run a liveness (`is_alive`) + heartbeat (`ping`) check.
+    sidecar: Option<Arc<SidecarTransport>>,
 }
 
 pub struct ModuleRegistry {
@@ -264,6 +278,8 @@ impl ModuleRegistry {
                     let arc = Arc::new(manifest);
                     // Deny-by-default capability set from the manifest.
                     let caps = CapabilitySet::from_declared(&arc.capabilities);
+                    // Gate 2: captured below if a sidecar binary actually spawns.
+                    let mut sidecar_handle: Option<Arc<SidecarTransport>> = None;
                     // Pick the transport by mode. Sidecar modules run as a
                     // separate binary (JSON-lines protocol); if the binary is
                     // missing we fall back to the host transport rather than
@@ -274,7 +290,13 @@ impl ModuleRegistry {
                         ModuleMode::Sidecar | ModuleMode::Standalone => {
                             let bin = format!("master-module-{}", id);
                             match SidecarTransport::spawn(&bin, &[]) {
-                                Ok(t) => Arc::new(t),
+                                Ok(t) => {
+                                    // Gate 2: keep a handle so health() can probe
+                                    // liveness + heartbeat on the live process.
+                                    let arc_t = Arc::new(t);
+                                    sidecar_handle = Some(arc_t.clone());
+                                    arc_t
+                                }
                                 Err(e) => {
                                     tracing::warn!(
                                         "sidecar {} unavailable ({}); using host transport",
@@ -296,12 +318,18 @@ impl ModuleRegistry {
                     );
                     let module: Arc<dyn Module> = match id.as_str() {
                         "crm" => Arc::new(CrmModule { id: id.clone() }),
-                        "notes" => Arc::new(NotesModule { id: id.clone() }),
+                        // Gate 3: `notes` is the first extracted plugin crate
+                        // (crates/plugin-notes), registered behind the
+                        // `plugin-notes` feature. With the feature off, notes
+                        // falls back to the generic embedded placeholder so
+                        // the manifest still registers and the build stays green.
+                        #[cfg(feature = "plugin-notes")]
+                        "notes" => Arc::new(plugin_notes::NotesModule::new()),
                         _ => Arc::new(EmbeddedModule { id: id.clone() }),
                     };
                     entries.insert(
                         id.clone(),
-                        Entry { manifest: arc, module, ctx },
+                        Entry { manifest: arc, module, ctx, sidecar: sidecar_handle },
                     );
                     let persisted = self.load_status(&id);
                     let st = persisted.unwrap_or_else(|| {
@@ -460,6 +488,75 @@ impl ModuleRegistry {
         self.status.read().get(id).copied()
     }
 
+    /// Per-module health map (module id -> `HealthStatus`).
+    ///
+    /// Gate 1 (SDK lifecycle parity): for each registered module we call the
+    /// trait's `health_check` when the module is in an active/started state;
+    /// modules that aren't started (or manifest-only entries without a real
+    /// `Module` impl beyond the placeholder) default to `Healthy`. A module
+    /// whose persisted status is `Failed` is reported `Unhealthy`.
+    ///
+    /// Gate 2 (sidecar heartbeat): for a module that actually spawned a
+    /// `SidecarTransport`, we additionally probe the child process: if it is no
+    /// longer alive (`is_alive() == false`) or does not answer a `Ping`
+    /// (`ping()` errors — includes legacy v0 sidecars and crashed ones), the
+    /// module is reported `Unhealthy`. If such a module was `Active` but its
+    /// process is dead, we log it and mark its status `Failed` via the state
+    /// machine (`Active -> Failed` through `next_state`) so the UI reflects the
+    /// crash. This is a lightweight heartbeat, not a supervisor — no automatic
+    /// respawn is attempted here.
+    pub fn health(&self) -> HashMap<String, HealthStatus> {
+        // Collect sidecar modules found dead-while-active so we can apply the
+        // Failed transition after releasing the read locks (transition() takes
+        // its own write locks).
+        let mut mark_failed: Vec<String> = Vec::new();
+        let mut out = HashMap::new();
+        {
+            let e = self.entries.read();
+            let s = self.status.read();
+            for (id, en) in e.iter() {
+                let st = *s.get(id).unwrap_or(&ModuleStatus::Registered);
+                let health = match st {
+                    ModuleStatus::Failed => {
+                        HealthStatus::Unhealthy { message: "module failed".into() }
+                    }
+                    _ if en.sidecar.is_some() => {
+                        // Gate 2 heartbeat path for live sidecar modules.
+                        let sc = en.sidecar.as_ref().unwrap();
+                        if !sc.is_alive() {
+                            if st == ModuleStatus::Active {
+                                tracing::warn!(
+                                    "sidecar {} process is dead while Active; marking Failed",
+                                    id
+                                );
+                                mark_failed.push(id.clone());
+                            }
+                            HealthStatus::Unhealthy {
+                                message: "sidecar process not running".into(),
+                            }
+                        } else if let Err(err) = sc.ping() {
+                            HealthStatus::Unhealthy {
+                                message: format!("sidecar heartbeat failed: {err}"),
+                            }
+                        } else {
+                            HealthStatus::Healthy
+                        }
+                    }
+                    ModuleStatus::Active => en.module.health_check(&en.ctx),
+                    _ => HealthStatus::Healthy,
+                };
+                out.insert(id.clone(), health);
+            }
+        }
+        // Simple restart bookkeeping: dead-while-Active sidecars → Failed.
+        for id in mark_failed {
+            if let Err(e) = self.transition(&id, Transition::Fail) {
+                tracing::warn!("could not mark sidecar {} Failed: {}", id, e);
+            }
+        }
+        out
+    }
+
     /// Return the parsed manifest for a module (tables/events/capabilities/
     /// config). Used by the generic module detail page so any of the 59
     /// manifests can be rendered without a hand-written page.
@@ -504,6 +601,13 @@ impl ModuleRegistry {
             .get(id)
             .map(|en| (en.module.clone(), en.ctx.clone()));
         if let Some((module, ctx)) = ctrl {
+            // Gate 1 (SDK lifecycle parity): run `init` before `start`. Both are
+            // default-no-op on the trait, so existing modules are unaffected.
+            if let Err(e) = module.init(&ctx) {
+                self.transition(id, Transition::Fail).ok();
+                self.save_status(id, ModuleStatus::Failed, Some(&e));
+                return Err(AppError::Internal(format!("module {} init failed: {}", id, e)));
+            }
             if let Err(e) = module.start(&ctx) {
                 self.transition(id, Transition::Fail).ok();
                 self.save_status(id, ModuleStatus::Failed, Some(&e));
@@ -699,69 +803,10 @@ impl Module for CrmModule {
     }
 }
 
-/// Notes module — a real, functional content module (the `notes` manifest in
-/// the catalog + an installed `notes.json`). On start it provisions its
-/// `notes` table and seeds a welcome row, then announces `notes.ready` so the
-/// UI / automations can react. Same capability-bus pattern as `CrmModule`;
-/// proves that non-CRM modules are first-class, not placeholders.
-struct NotesModule {
-    id: String,
-}
-
-impl Module for NotesModule {
-    fn id(&self) -> &str {
-        &self.id
-    }
-    fn start(&self, ctx: &ModuleContext) -> Result<(), String> {
-        ctx.request(ModuleRequest::ProvisionSchema(master_modules::model::TableSpec {
-            name: "notes".into(),
-            columns: vec![
-                master_modules::model::ColumnSpec {
-                    name: "body".into(),
-                    sql_type: "TEXT".into(),
-                    nullable: false,
-                    primary_key: false,
-                    unique: false,
-                },
-                master_modules::model::ColumnSpec {
-                    name: "created_at".into(),
-                    sql_type: "TEXT".into(),
-                    nullable: false,
-                    primary_key: false,
-                    unique: false,
-                },
-                master_modules::model::ColumnSpec {
-                    name: "updated_at".into(),
-                    sql_type: "TEXT".into(),
-                    nullable: false,
-                    primary_key: false,
-                    unique: false,
-                },
-            ],
-            drop_if_exists: false,
-        }))?;
-        // Seed a welcome note so the table is non-empty on first run.
-        let now = chrono::Utc::now().to_rfc3339();
-        let mut seed: std::collections::HashMap<String, serde_json::Value> =
-            std::collections::HashMap::new();
-        seed.insert("body".into(), serde_json::json!("Welcome to Notes — a real module. Edit me, add more, delete me."));
-        seed.insert("created_at".into(), serde_json::json!(now));
-        seed.insert("updated_at".into(), serde_json::json!(now));
-        ctx.request(ModuleRequest::DbInsert {
-            table: "notes".into(),
-            values: seed,
-        })?;
-        ctx.request(ModuleRequest::Log {
-            level: "info".into(),
-            message: "notes schema provisioned + seeded".into(),
-        })?;
-        ctx.emit("notes.ready", serde_json::json!({ "module": "notes" }));
-        Ok(())
-    }
-    fn stop(&self, _ctx: &ModuleContext) -> Result<(), String> {
-        Ok(())
-    }
-}
+// Gate 3: the `notes` module now lives in its own crate — `crates/plugin-notes`
+// (see docs/specs/11-plugin-architecture-evolution.md §Gate 3). It is registered
+// above behind `#[cfg(feature = "plugin-notes")]`; with the feature disabled the
+// notes manifest falls back to the generic `EmbeddedModule` placeholder.
 
 fn status_str(s: ModuleStatus) -> &'static str {
     match s {

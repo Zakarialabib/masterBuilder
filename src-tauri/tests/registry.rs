@@ -51,6 +51,12 @@ fn base_manifest(id: &str) -> ModuleManifest {
         mode: master_modules::ModuleMode::Embedded,
         capabilities: vec![Capability::DbWrite],
         signature: None,
+        architecture: None,
+        events_io: None,
+        feature_flags: vec![],
+        tool_types: vec![],
+        suites: vec![],
+        protocol_version: None,
     }
 }
 

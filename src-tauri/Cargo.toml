@@ -11,6 +11,7 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 master-modules = { path = "../crates/modules" }
+plugin-notes = { path = "../crates/plugin-notes", optional = true }
 tauri.workspace = true
 tauri-plugin-shell.workspace = true
 tauri-plugin-dialog.workspace = true
@@ -38,5 +39,8 @@ async-trait.workspace = true
 ed25519-dalek = "2"
 
 [features]
-# Default features match a desktop build.
-default = []
+# Default features match a desktop build. Plugin crates are feature-gated
+# (Gate 3 — docs/specs/11-plugin-architecture-evolution.md): default ON so
+# nothing breaks; disable with --no-default-features to prove the gate.
+default = ["plugin-notes"]
+plugin-notes = ["dep:plugin-notes"]

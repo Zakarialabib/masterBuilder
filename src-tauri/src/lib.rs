@@ -255,6 +255,7 @@ pub fn run() {
             ipc::modules_list,
             ipc::module_manifest,
             ipc::module_status,
+            ipc::module_health,
             ipc::module_ensure_active,
             ipc::module_start,
             ipc::module_stop,
