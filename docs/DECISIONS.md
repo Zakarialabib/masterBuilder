@@ -834,3 +834,18 @@ validate-all); registry tests 5/5; `tsc --noEmit` 0 errors; `vitest run`
 workaround: `node node_modules/typescript/bin/tsc` / `node node_modules/vitest/vitest.mjs run`.
 
 Not committed — pending orchestrator commit.
+
+## §61 — Suite-aware module filtering + vitest localStorage polyfill (2026-07-26)
+
+- **Suite filter:** `/modules` (installed view) now shows suite filter pills
+  ("All suites" + each suite declared across manifests). Default follows
+  `AppConfig.active_suite` when that suite exists in the corpus; otherwise
+  "All". Untagged modules (no `suites`) are treated as universal and always
+  shown. Implemented in `src/routes/Modules.tsx` via `useConfig()` + the
+  `suites[]` field from §60; browser mock (`src/bindings/internal.ts`) seeds
+  signage-only / sme-only / both examples so the filter is explorable.
+- **Test fix:** `src/test/setup.ts` polyfills a spec-compliant in-memory
+  `localStorage`/`sessionStorage` when Node's experimental global Storage is
+  present-but-dead (Node ≥22 without `--localstorage-file`). This shadowed
+  jsdom and broke `ThemeProvider.test.tsx` (`localStorage.clear is not a
+  function`). Suite now 96/96 green.

@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download, Network, ListOrdered, Play, Lock, Wrench, Pencil } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import type { CatalogEntry, ModuleClassification, ModuleInfo, ModuleDetail, ConfigField } from "@/bindings/internal";
-import { useModules, useModuleHealth, useEntitlement } from "@/hooks";
+import { useModules, useModuleHealth, useEntitlement, useConfig } from "@/hooks";
 import { notify, useNotify } from "@/stores/notifications";
 import { useSession } from "@/stores";
 import { topoOrder } from "@/lib/topoOrder";
@@ -44,6 +44,14 @@ export function Modules() {
   const [paywall, setPaywall] = useState<{ feature: string; tier: "pro" | "enterprise" } | null>(null);
   const [query, setQuery] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // Suite-aware filtering: derive the available suites from the manifests and
+  // default the filter to the workspace's AppConfig.active_suite when that
+  // suite actually exists in the corpus ("sme" | "signage" | ...).
+  const configQuery = useConfig();
+  const activeSuite = configQuery.query.data?.active_suite;
+  const [suiteFilter, setSuiteFilter] = useState<string>("all");
+  const [suiteAutoSet, setSuiteAutoSet] = useState(false);
 
   // R capstone (first slice): Catalog tab — surface catalog-available modules
   // so the user can install them from the Modules page too.
@@ -264,12 +272,30 @@ export function Modules() {
 
   const filtered = (modules ?? []).filter(
     (m) =>
-      !query ||
-      m.name.toLowerCase().includes(query.toLowerCase()) ||
-      m.id.toLowerCase().includes(query.toLowerCase()),
+      (!query ||
+        m.name.toLowerCase().includes(query.toLowerCase()) ||
+        m.id.toLowerCase().includes(query.toLowerCase())) &&
+      // Suite-aware filter: "all" shows everything; a specific suite shows
+      // modules that declare it in `suites` plus untagged modules (no suites
+      // field = universal, e.g. foreign/legacy manifests).
+      (suiteFilter === "all" || !m.suites || m.suites.length === 0 || m.suites.includes(suiteFilter)),
   );
 
   const activeCount = (modules ?? []).filter((m) => m.status === "active").length;
+
+  // All suites declared across the corpus (sorted, stable) for the filter pills.
+  const availableSuites = useMemo(() => {
+    const s = new Set<string>();
+    for (const m of modules ?? []) for (const suite of m.suites ?? []) s.add(suite);
+    return Array.from(s).sort();
+  }, [modules]);
+
+  // One-time default: follow AppConfig.active_suite once modules + config load.
+  useEffect(() => {
+    if (suiteAutoSet || !activeSuite) return;
+    if (availableSuites.includes(activeSuite)) setSuiteFilter(activeSuite);
+    setSuiteAutoSet(true);
+  }, [suiteAutoSet, activeSuite, availableSuites]);
 
   return (
     <div className="space-y-5">
@@ -376,6 +402,26 @@ export function Modules() {
         >
           <Store className="h-4 w-4" /> Catalog
         </button>
+        {view === "installed" && availableSuites.length > 0 && (
+          <div className="ml-auto flex items-center gap-1 pr-1" title="Filter modules by app suite (defaults to the workspace's active suite)">
+            {["all", ...availableSuites].map((s) => (
+              <button
+                key={s}
+                onClick={() => setSuiteFilter(s)}
+                className={`rounded-full px-2.5 py-1 text-xs font-medium transition ${
+                  suiteFilter === s
+                    ? "bg-[var(--accent)] text-white"
+                    : "text-[var(--text-muted)] hover:bg-[var(--ring)]"
+                }`}
+              >
+                {s === "all" ? "All suites" : s}
+                {s !== "all" && s === activeSuite && (
+                  <span className="ml-1 opacity-70">•</span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Topological boot order (UI mirror of Rust topo_order). Shows the

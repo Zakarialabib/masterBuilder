@@ -437,6 +437,28 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
           tool_types: ["query"],
           suites: ["signage", "sme"],
         },
+        {
+          id: "sme_ledger",
+          name: "SME Ledger",
+          version: "0.2.0",
+          classification: "app",
+          status: "inactive",
+          capabilities: ["db_read", "db_write"],
+          signed: true,
+          feature_flags: ["double_entry"],
+          tool_types: ["report"],
+          suites: ["sme"],
+        },
+        {
+          id: "signage_playlist",
+          name: "Signage Playlist",
+          version: "1.0.0",
+          classification: "app",
+          status: "active",
+          capabilities: ["db_read", "emit"],
+          signed: true,
+          suites: ["signage"],
+        },
       ] as unknown as T);
     case "module_health":
       // Browser mock: plausible per-module health so badges render.
