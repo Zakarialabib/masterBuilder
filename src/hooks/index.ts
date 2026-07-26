@@ -17,6 +17,16 @@ export function useModules() {
   });
 }
 
+/** Runtime health per module id (SDK lifecycle parity). Mirrors useModules'
+ * fetch pattern; polls so degraded/unhealthy states surface without a reload. */
+export function useModuleHealth() {
+  return useQuery({
+    queryKey: ["module-health"],
+    queryFn: () => ipc.moduleHealth(),
+    refetchInterval: 30_000,
+  });
+}
+
 export function useAuth() {
   const setSession = useSession((s) => s.setSession);
   const clear = useSession((s) => s.clear);

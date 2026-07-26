@@ -34,7 +34,8 @@ import type {
   Capability,
   AppError,
 } from "@/bindings/internal";
-import { useModules } from "@/hooks";
+import { useModules, useModuleHealth } from "@/hooks";
+import { statusToBadge } from "@/lib/moduleHealthBadge";
 import { notify } from "@/stores/notifications";
 import { useSession } from "@/stores";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -763,6 +764,15 @@ export function ModulePage() {
   const status =
     modules?.find((m) => m.id === id)?.status ?? detail?.status ?? "registered";
 
+  // Plugin-platform metadata (Loop 2 / Gate 4): runtime health + manifest tags.
+  const { data: moduleHealth } = useModuleHealth();
+  const info = modules?.find((m) => m.id === id);
+  const health = moduleHealth?.[id];
+  const healthBadge = health ? statusToBadge(health) : null;
+  const featureFlags = info?.feature_flags ?? [];
+  const toolTypes = info?.tool_types ?? [];
+  const suites = info?.suites ?? [];
+
   const tables = detail?.tables ?? [];
   const events = detail?.events ?? [];
   const capabilities = detail?.capabilities ?? [];
@@ -864,6 +874,48 @@ export function ModulePage() {
               >
                 {detail.mode ?? "embedded"}
               </span>
+              {healthBadge && (
+                <span
+                  className={`flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium ${healthBadge.pillClass}`}
+                  title={healthBadge.title}
+                >
+                  <span className={`h-2 w-2 rounded-full ${healthBadge.dotClass}`} />
+                  {healthBadge.label}
+                </span>
+              )}
+              {info?.architecture && info.architecture !== "embedded" && (
+                <span
+                  className="rounded-md bg-violet-500/15 px-2 py-1 text-xs font-medium text-violet-300"
+                  title={`Plugin architecture: ${info.architecture}`}
+                >
+                  {info.architecture}
+                </span>
+              )}
+              {suites.map((s) => (
+                <span
+                  key={s}
+                  className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]"
+                  title={`suite: ${s}`}
+                >
+                  {s}
+                </span>
+              ))}
+              {featureFlags.length > 0 && (
+                <span
+                  className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]"
+                  title={`Feature flags: ${featureFlags.join(", ")}`}
+                >
+                  flags: {featureFlags.join(", ")}
+                </span>
+              )}
+              {toolTypes.length > 0 && (
+                <span
+                  className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]"
+                  title={`Tool types: ${toolTypes.join(", ")}`}
+                >
+                  tools: {toolTypes.join(", ")}
+                </span>
+              )}
               {/* Coverage stat chips — clickable where a deep link exists. */}
               <span className="mx-1 hidden h-4 w-px bg-[var(--border)] sm:inline-block" />
               <StatChip

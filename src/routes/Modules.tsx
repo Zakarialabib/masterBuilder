@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Upload, FilePlus2, CheckCircle2, Wand2, Boxes, Search, Store, Download, Network, ListOrdered, Play, Lock, Wrench, Pencil } from "lucide-react";
 import { ipc } from "@/bindings/internal";
 import type { CatalogEntry, ModuleClassification, ModuleInfo, ModuleDetail, ConfigField } from "@/bindings/internal";
-import { useModules, useEntitlement } from "@/hooks";
+import { useModules, useModuleHealth, useEntitlement } from "@/hooks";
 import { notify, useNotify } from "@/stores/notifications";
 import { useSession } from "@/stores";
 import { topoOrder } from "@/lib/topoOrder";
@@ -36,6 +36,7 @@ const manifestSchema = z.object({
 export function Modules() {
   const navigate = useNavigate();
   const { data: modules, isLoading, refetch } = useModules();
+  const { data: moduleHealth } = useModuleHealth();
   const [wizardOpen, setWizardOpen] = useState(false);
   const [builderOpen, setBuilderOpen] = useState(false);
   const [editingModule, setEditingModule] = useState<ModuleDetail | null>(null);
@@ -471,6 +472,7 @@ export function Modules() {
                     <ModuleCard
                       module={m}
                       tier={MODULE_TIER[m.id]}
+                      health={moduleHealth?.[m.id]}
                       onChoose={() => install(m.id, m.name)}
                       onScaffold={() => scaffold(m.id)}
                       onDetails={() => navigate(`/modules/${m.id}`)}

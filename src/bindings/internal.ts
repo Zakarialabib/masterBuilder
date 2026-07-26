@@ -420,9 +420,29 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
     case "health":
       return Promise.resolve({ db: false, auth: false, modules: 0 } as unknown as T);
     case "modules_list":
-      return Promise.resolve([] as unknown as T);
+      // Browser mock: a small sample so the Modules list (health badges,
+      // suites pills, architecture tags) is explorable without Tauri.
+      return Promise.resolve([
+        {
+          id: "sample_module",
+          name: "Sample Module",
+          version: "0.1.0",
+          classification: "app",
+          status: "active",
+          capabilities: ["db_read", "db_write", "emit"],
+          signed: false,
+          architecture: "sidecar",
+          protocol_version: 1,
+          feature_flags: ["sample_flag"],
+          tool_types: ["query"],
+          suites: ["signage", "sme"],
+        },
+      ] as unknown as T);
     case "module_health":
-      return Promise.resolve({} as unknown as T);
+      // Browser mock: plausible per-module health so badges render.
+      return Promise.resolve({
+        sample_module: { status: "degraded", message: "Mock: sidecar heartbeat slow" },
+      } as unknown as T);
     case "module_manifest":
       // Browser mock: no manifest store; return a generic detail so the
       // module detail page can be exercised without Tauri.

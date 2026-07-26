@@ -1,6 +1,7 @@
 import { motion } from "framer-motion";
 import { ShieldCheck, ShieldAlert, Lock, Wrench, Pencil } from "lucide-react";
-import type { Capability, ModuleClassification, ModuleInfo } from "@/bindings/internal";
+import type { Capability, ModuleClassification, ModuleHealth, ModuleInfo } from "@/bindings/internal";
+import { statusToBadge } from "@/lib/moduleHealthBadge";
 
 const statusColor: Record<string, string> = {
   active: "bg-emerald-500",
@@ -21,6 +22,8 @@ export interface ModuleCardProps {
   module: ModuleInfo;
   /** required tier for the module, if gated. */
   tier?: "pro" | "enterprise";
+  /** Runtime health for this module (from ipc.moduleHealth), if known. */
+  health?: ModuleHealth;
   onChoose: () => void;
   onRestart: () => void;
   onStop: () => void;
@@ -36,9 +39,10 @@ export interface ModuleCardProps {
  * Presentational module card. Glassmorphism surface, capability + signature
  * badges, and a status pill. Pure (no data fetching) so it is unit-testable.
  */
-export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop, onDetails, onScaffold, onEdit }: ModuleCardProps) {
+export function ModuleCard({ module: m, tier, health, onChoose, onRestart, onStop, onDetails, onScaffold, onEdit }: ModuleCardProps) {
   const isActive = m.status === "active";
   const isFailed = m.status === "failed";
+  const healthBadge = health ? statusToBadge(health) : null;
   return (
     <motion.div
       layout
@@ -95,6 +99,38 @@ export function ModuleCard({ module: m, tier, onChoose, onRestart, onStop, onDet
           </span>
         ))}
       </div>
+
+      {/* plugin-platform metadata: health, suites, architecture */}
+      {(healthBadge || (m.suites?.length ?? 0) > 0 || (m.architecture && m.architecture !== "embedded")) && (
+        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-[10px]">
+          {healthBadge && (
+            <span
+              className={`flex items-center gap-1 rounded px-1.5 py-0.5 ${healthBadge.pillClass}`}
+              title={healthBadge.title}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${healthBadge.dotClass}`} />
+              {healthBadge.label}
+            </span>
+          )}
+          {m.suites?.map((s) => (
+            <span
+              key={s}
+              className="rounded bg-neutral-700/70 px-1.5 py-0.5 text-neutral-300"
+              title={`suite: ${s}`}
+            >
+              {s}
+            </span>
+          ))}
+          {m.architecture && m.architecture !== "embedded" && (
+            <span
+              className="rounded bg-violet-500/15 px-1.5 py-0.5 text-violet-300"
+              title={`architecture: ${m.architecture}`}
+            >
+              {m.architecture}
+            </span>
+          )}
+        </div>
+      )}
 
       <div className="mt-4 flex items-center justify-between">
         <span className="rounded bg-neutral-800/80 px-2 py-0.5 text-xs uppercase tracking-wide text-neutral-400">
