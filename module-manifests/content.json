@@ -1,0 +1,15 @@
+{
+  "id": "content",
+  "name": "Content Management",
+  "description": "Content/asset management core. Routes and manages content types across the system; central to signage asset handling and reusable by sme.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "suites": ["signage", "sme"],
+  "dependencies": [],
+  "tables": [],
+  "events": [],
+  "config_fields": [],
+  "always_active": false,
+  "capabilities": ["db_read", "db_write", "emit"]
+}

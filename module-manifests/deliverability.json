@@ -24,5 +24,6 @@
     { "key": "blacklist_check_interval_hours", "label": "Blacklist Check Interval (h)", "type": "NumberType", "required": false, "secret": false, "default": 24, "hint": "Hours between blacklist rechecks" },
     { "key": "spf_alignment_mode", "label": "SPF Alignment Mode", "type": "SelectType", "required": false, "secret": false, "default": "relaxed", "hint": "SPF alignment: relaxed or strict" }
   ],
-  "always_active": false
+  "always_active": false,
+  "suites": ["sme"]
 }

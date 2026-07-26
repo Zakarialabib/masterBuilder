@@ -1,0 +1,20 @@
+{
+  "id": "ai_sidecar",
+  "name": "AI Sidecar",
+  "description": "Out-of-process AI sidecar. Child-process manager for AI model inference running as a separate binary over the JSON-lines ModuleRequest/ModuleResponse protocol.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "mode": "sidecar",
+  "feature_flags": ["enable_ai"],
+  "tool_types": ["ai_features"],
+  "suites": ["signage", "sme"],
+  "dependencies": [],
+  "tables": [],
+  "events": [],
+  "config_fields": [],
+  "always_active": false,
+  "capabilities": ["config_read", "emit"],
+  "architecture": "sidecar",
+  "protocol_version": 1
+}

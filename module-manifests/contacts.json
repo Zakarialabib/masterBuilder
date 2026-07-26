@@ -30,5 +30,6 @@
     { "key": "contacts_dedupe", "label": "Deduplicate on Import", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Merge duplicates when importing contacts" },
     { "key": "contacts_default_group", "label": "Default Group", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "Group auto-assigned to newly created contacts" }
   ],
-  "always_active": false
+  "always_active": false,
+  "suites": ["sme"]
 }

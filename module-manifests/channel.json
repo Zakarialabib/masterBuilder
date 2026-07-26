@@ -21,5 +21,6 @@
     { "name": "scheduler:activated", "description": "Scheduled activation triggered a channel switch", "direction": "subscribes" }
   ],
   "config_fields": [],
-  "always_active": false
+  "always_active": false,
+  "suites": ["signage"]
 }

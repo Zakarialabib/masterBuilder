@@ -12,5 +12,8 @@
     { "key": "markdown", "label": "Enable markdown", "type": "boolean", "required": false, "default": true },
     { "key": "api_key", "label": "Sync API key", "type": "secret", "required": false, "secret": true, "hint": "Optional key for syncing notes to a remote vault" }
   ],
-  "always_active": true
+  "always_active": true,
+  "architecture": "embedded",
+  "events_io": { "emits": ["notes.ready"], "consumes": [] },
+  "suites": ["signage", "sme"]
 }

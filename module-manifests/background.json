@@ -19,5 +19,6 @@
     { "key": "background_sync_interval_minutes", "label": "Sync Interval (min)", "type": "NumberType", "required": false, "secret": false, "default": 15, "hint": "Interval between background sync runs" },
     { "key": "background_max_workers", "label": "Max Workers", "type": "NumberType", "required": false, "secret": false, "default": 4, "hint": "Maximum concurrent background workers" }
   ],
-  "always_active": true
+  "always_active": true,
+  "suites": ["signage", "sme"]
 }

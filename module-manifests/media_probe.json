@@ -1,0 +1,15 @@
+{
+  "id": "media_probe",
+  "name": "Media Prober",
+  "description": "Probes media files for metadata (dimensions, codec, duration) via ffprobe-style inspection. Used wherever media is ingested or validated.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "suites": ["signage", "sme"],
+  "dependencies": [],
+  "tables": [],
+  "events": [],
+  "config_fields": [],
+  "always_active": false,
+  "capabilities": ["filesystem_read"]
+}

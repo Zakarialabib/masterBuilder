@@ -17,5 +17,6 @@
     { "name": "pgp:key-rotated", "description": "A PGP key was rotated", "direction": "publishes" }
   ],
   "config_fields": [],
-  "always_active": false
+  "always_active": false,
+  "suites": ["sme"]
 }

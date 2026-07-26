@@ -26,5 +26,6 @@
     { "key": "schedule_cron", "label": "Schedule (Cron)", "type": "StringType", "required": false, "secret": false, "default": "0 2 * * *", "hint": "Cron expression for scheduled backups" },
     { "key": "encrypt_backups", "label": "Encrypt Backups", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Encrypt backup archives using the security module" }
   ],
-  "always_active": false
+  "always_active": false,
+  "suites": ["signage", "sme"]
 }

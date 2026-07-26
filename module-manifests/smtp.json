@@ -22,5 +22,6 @@
     { "key": "from_address", "label": "From Address", "type": "StringType", "required": true, "secret": false, "default": "", "hint": "Default envelope sender address" },
     { "key": "smtp_timeout_seconds", "label": "SMTP Timeout", "type": "NumberType", "required": false, "secret": false, "default": 30, "hint": "SMTP connection timeout in seconds" }
   ],
-  "always_active": false
+  "always_active": false,
+  "suites": ["sme"]
 }

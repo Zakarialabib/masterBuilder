@@ -18,5 +18,6 @@
     { "key": "assets_path", "label": "Assets Base Path", "type": "StringType", "required": false, "secret": false, "default": null, "hint": "Override the bundled assets directory" },
     { "key": "assets_font_subset", "label": "Font Subsetting", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Subset bundled fonts to reduce size" }
   ],
-  "always_active": true
+  "always_active": true,
+  "suites": ["signage", "sme"]
 }

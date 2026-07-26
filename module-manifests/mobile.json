@@ -21,5 +21,6 @@
     { "key": "mobile_remote_reboot_enabled", "label": "Remote Reboot", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Allow remote reboot of paired devices" },
     { "key": "mobile_push_token", "label": "Push Token", "type": "SecretType", "required": false, "secret": true, "default": null, "hint": "Push notification registration token" }
   ],
-  "always_active": false
+  "always_active": false,
+  "suites": ["signage", "sme"]
 }

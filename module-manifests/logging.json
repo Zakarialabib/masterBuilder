@@ -22,5 +22,6 @@
     { "key": "capture_categories", "label": "Capture Categories", "type": "StringType", "required": false, "secret": false, "default": null, "hint": "Comma-separated category allow-list (empty = all)" },
     { "key": "forward_to_events", "label": "Forward To Events", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Emit log:recent events for notable entries" }
   ],
-  "always_active": true
+  "always_active": true,
+  "suites": ["signage", "sme"]
 }

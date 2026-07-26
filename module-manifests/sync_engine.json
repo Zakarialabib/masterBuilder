@@ -31,5 +31,6 @@
     { "key": "sync_endpoint", "label": "Sync Server URL", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "URL of the sync relay/server" },
     { "key": "sync_conflict_policy", "label": "Conflict Resolution", "type": "StringType", "required": false, "secret": false, "default": "last_write", "hint": "How merge conflicts are resolved" }
   ],
-  "always_active": false
+  "always_active": false,
+  "suites": ["signage", "sme"]
 }

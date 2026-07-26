@@ -16,5 +16,6 @@
     { "name": "mail:received", "description": "New email received via JMAP push", "direction": "publishes" }
   ],
   "config_fields": [],
-  "always_active": false
+  "always_active": false,
+  "suites": ["sme"]
 }

@@ -15,5 +15,6 @@
     { "name": "dns:resolved", "description": "A DNS record was resolved (MX/SPF/DKIM/DMARC)", "direction": "publishes" }
   ],
   "config_fields": [],
-  "always_active": false
+  "always_active": false,
+  "suites": ["signage", "sme"]
 }

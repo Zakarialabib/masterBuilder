@@ -36,5 +36,6 @@
     { "key": "camera_detection_model", "label": "Detection Model", "type": "SelectType", "required": false, "secret": false, "default": "default", "hint": "ONNX detection model used for inference" },
     { "key": "camera_recording_retention_days", "label": "Recording Retention (days)", "type": "NumberType", "required": false, "secret": false, "default": 14, "hint": "Days to retain recordings before pruning" }
   ],
-  "always_active": false
+  "always_active": false,
+  "suites": ["signage"]
 }

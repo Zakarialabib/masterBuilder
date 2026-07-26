@@ -18,5 +18,6 @@
     { "key": "strict_tool_gating", "label": "Strict Tool Gating", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Block commands whose tool flag is disabled" },
     { "key": "log_invocation", "label": "Log Invocation", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Emit a log entry per command invocation" }
   ],
-  "always_active": true
+  "always_active": true,
+  "suites": ["signage", "sme"]
 }

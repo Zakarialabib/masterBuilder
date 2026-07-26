@@ -29,5 +29,6 @@
     { "key": "rotation", "label": "Rotation", "type": "SelectType", "required": false, "secret": false, "default": "landscape", "hint": "Display orientation: portrait or landscape" },
     { "key": "default_refresh_interval", "label": "Refresh Interval", "type": "NumberType", "required": false, "secret": false, "default": 30, "hint": "Seconds between content refreshes" }
   ],
-  "always_active": true
+  "always_active": true,
+  "suites": ["signage"]
 }

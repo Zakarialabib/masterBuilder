@@ -29,5 +29,6 @@
     { "key": "device_lan_sync_enabled", "label": "LAN Sync", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Sync over the local network" },
     { "key": "device_crdt_enabled", "label": "CRDT Sync", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Enable Automerge CRDT document sync" }
   ],
-  "always_active": true
+  "always_active": true,
+  "suites": ["signage", "sme"]
 }

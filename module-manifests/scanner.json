@@ -1,0 +1,15 @@
+{
+  "id": "scanner",
+  "name": "Media Scanner",
+  "description": "Recursively scans filesystem directories for media files. Provisioning aid for discovering and indexing content on device or network shares.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "suites": ["signage", "sme"],
+  "dependencies": [],
+  "tables": [],
+  "events": [],
+  "config_fields": [],
+  "always_active": false,
+  "capabilities": ["filesystem_read", "emit"]
+}

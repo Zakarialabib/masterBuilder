@@ -20,5 +20,6 @@
     { "name": "calendar:event-synced", "description": "A calendar event was synced", "direction": "publishes" }
   ],
   "config_fields": [],
-  "always_active": false
+  "always_active": false,
+  "suites": ["sme"]
 }

@@ -30,5 +30,6 @@
     { "key": "campaign_reply_to", "label": "Reply-To Address", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "Reply-To header applied to sends" },
     { "key": "campaign_track_opens", "label": "Track Opens", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Embed an open-tracking pixel" }
   ],
-  "always_active": false
+  "always_active": false,
+  "suites": ["signage"]
 }

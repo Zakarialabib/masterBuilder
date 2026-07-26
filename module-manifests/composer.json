@@ -29,5 +29,6 @@
     { "key": "composer_signature_default", "label": "Default Signature", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "Signature applied to new messages" },
     { "key": "composer_schedule_enabled", "label": "Enable Scheduled Send", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Allow deferring sends to a later time" }
   ],
-  "always_active": false
+  "always_active": false,
+  "suites": ["sme"]
 }

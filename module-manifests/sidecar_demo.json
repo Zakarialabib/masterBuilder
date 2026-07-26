@@ -13,5 +13,9 @@
   ],
   "config_fields": [],
   "always_active": false,
-  "capabilities": ["log_emit", "config_read"]
+  "capabilities": ["emit", "config_read"],
+  "architecture": "sidecar",
+  "events_io": { "emits": ["sidecar_demo:ping"], "consumes": [] },
+  "protocol_version": 1,
+  "suites": ["signage", "sme"]
 }

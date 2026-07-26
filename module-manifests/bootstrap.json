@@ -26,5 +26,6 @@
     { "key": "preload_services", "label": "Preload Services", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Eagerly initialize placeholder services at boot" },
     { "key": "restore_kiosk_state", "label": "Restore Kiosk State", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Restore kiosk/signage state on startup" }
   ],
-  "always_active": true
+  "always_active": true,
+  "suites": ["signage", "sme"]
 }

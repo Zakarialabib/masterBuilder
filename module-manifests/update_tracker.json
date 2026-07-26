@@ -17,5 +17,6 @@
     { "key": "version_file_path", "label": "Version File Path", "type": "StringType", "required": false, "secret": false, "default": null, "hint": "Override path for last_version.txt" },
     { "key": "track_crashes", "label": "Track Crashes", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Increment crash_count.txt on abnormal exit" }
   ],
-  "always_active": true
+  "always_active": true,
+  "suites": ["signage", "sme"]
 }

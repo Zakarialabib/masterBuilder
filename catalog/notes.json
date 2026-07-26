@@ -14,5 +14,9 @@
   ],
   "always_active": false,
   "feature_flags": [],
-  "tool_types": ["content"]
+  "tool_types": ["content"],
+  "signature": {
+    "key_id": "dev",
+    "signature": "eE10Y9XpFKaV4K8lPeztyrroSxq+aGDJHMSbxcmiqFBU+E4gduY6ncZFcmiqiOfVxdDmlxzZIIfI+ubQXeO/AA=="
+  }
 }

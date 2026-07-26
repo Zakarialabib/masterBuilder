@@ -1,0 +1,17 @@
+{
+  "id": "ai_local",
+  "name": "Local AI (ONNX)",
+  "description": "On-device/local model runtime. Local ONNX model inference for offline, cross-scenario AI processing.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_ai"],
+  "tool_types": ["ai_features"],
+  "suites": ["signage", "sme"],
+  "dependencies": [],
+  "tables": [],
+  "events": [],
+  "config_fields": [],
+  "always_active": false,
+  "capabilities": ["filesystem_read", "config_read", "emit"]
+}

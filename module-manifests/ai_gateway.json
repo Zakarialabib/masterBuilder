@@ -1,0 +1,17 @@
+{
+  "id": "ai_gateway",
+  "name": "AI Gateway",
+  "description": "AI provider routing layer. Chat completions, provider management, and connection testing across configured AI backends.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "optional",
+  "feature_flags": ["enable_ai"],
+  "tool_types": ["ai_features"],
+  "suites": ["signage", "sme"],
+  "dependencies": [],
+  "tables": [],
+  "events": [],
+  "config_fields": [],
+  "always_active": false,
+  "capabilities": ["network_fetch", "config_read", "emit"]
+}

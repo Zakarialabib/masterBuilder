@@ -21,5 +21,6 @@
     { "key": "drivers_default_provider", "label": "Default Provider", "type": "SelectType", "required": false, "secret": false, "default": "imap", "hint": "Default provider type when none is specified" },
     { "key": "drivers_cache_ttl", "label": "Driver Cache TTL (s)", "type": "NumberType", "required": false, "secret": false, "default": 60, "hint": "Seconds before reloaded driver configs expire" }
   ],
-  "always_active": true
+  "always_active": true,
+  "suites": ["signage", "sme"]
 }

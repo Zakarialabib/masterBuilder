@@ -27,5 +27,6 @@
     { "key": "invoicing_overdue_days", "label": "Overdue After (days)", "type": "NumberType", "required": false, "secret": false, "default": 30, "hint": "Days after the due date to flag an invoice overdue" },
     { "key": "invoicing_prefix", "label": "Invoice Number Prefix", "type": "StringType", "required": false, "secret": false, "default": "INV-", "hint": "Prefix for generated invoice numbers" }
   ],
-  "always_active": false
+  "always_active": false,
+  "suites": ["sme"]
 }
