@@ -173,3 +173,55 @@ Phase R).
 generate per-release signing keys (CI-signed artifacts), store verifying keys in the bundle, and
 consider hardware-backed keys (HSM / code-signing certs) so a leaked dev secret cannot impersonate
 a first-party manifest.
+
+---
+
+## 9. Install flow enforcement (Gate 5)
+
+Signing is enforced at the **catalog install boundary**, not just at scan time. Every catalog
+install path (`catalog_install`, `catalog_install_remote`, and the URL-preview install in
+`src/routes/Catalog.tsx`) funnels through `install_manifest` in `src-tauri/src/catalog.rs`, which
+calls the pure, Tauri-free gate `verify_catalog_manifest(manifest, keyring, dev_mode)` **before**
+the manifest is written into `module-manifests/`.
+
+### Rules
+
+- **(a) Signed + valid → install.** The manifest carries a `signature` whose base64 Ed25519
+  bytes verify against the keyring (`dev_keyring()` here) over the *canonical* manifest bytes
+  (`ModuleManifest::canonical_json()`, i.e. the manifest re-serialized with `signature` omitted).
+- **(b) Unsigned or invalid → reject.** Missing signature, unknown `key_id`, or a signature that
+  no longer matches the canonical bytes (e.g. the manifest was tampered after signing) returns
+  `Err("unsigned manifest rejected: <id>")`, surfaced as an `AppError::Forbidden` at the IPC
+  boundary and shown to the user as an **"Install failed"** toast via
+  `src/stores/notifications.ts` (`notify.error(...)` in `Catalog.tsx`).
+- **(c) Dev-mode exception.** When the backend `dev_mode` feature flag is on (via
+  `ConfigService::get_flag("dev_mode")`, mirroring the frontend `useUi.devMode` toggle), an
+  unsigned/invalid manifest is **allowed** with a `tracing::warn!` so local authoring against the
+  dev keyring is frictionless. This is the documented dev path; production runs with `dev_mode`
+  off and only dev/real-key-signed manifests install.
+
+> Design note: Master's backend has no dedicated "dev-mode" service — dev-mode lives frontend-side
+> in `useUi.devMode`. The install gate reuses the existing `feature_flags` KV
+> (`ConfigService`), reading a `dev_mode` flag, so the exception is opt-in and secure-by-default
+> (absent flag = enforce).
+
+### How to sign a catalog entry with the dev keyring
+
+Use the permanent example helper in `crates/modules/examples/sign_manifest_dev.rs`:
+
+```bash
+cargo run -p master-modules --example sign_manifest_dev -- catalog/notes.json
+```
+
+It prints a `ManifestSignature` (`key_id: "dev"` + base64 signature) computed over the manifest's
+canonical bytes. Paste it into the manifest's `"signature"` field, e.g. in `catalog/notes.json`:
+
+```json
+"signature": {
+  "key_id": "dev",
+  "signature": "<base64 Ed25519 signature>"
+}
+```
+
+Re-run the helper any time you change other manifest fields — the signature is over the canonical
+content, so any edit invalidates the old signature (which is exactly rule (b) doing its job).

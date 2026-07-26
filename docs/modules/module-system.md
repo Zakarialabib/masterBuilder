@@ -7,7 +7,7 @@
 > transports, a deny-by-default capability gate, and Ed25519 manifest signing
 > are all in `master`.
 >
-> Consolidated from `modularized.md` §1–§4 and the **62** manifests in
+> Consolidated from `modularized.md` §1–§4 and the **69** manifests in
 > `module-manifests/`. Source of truth for the contract:
 > `crates/modules/src/lib.rs` (`ModuleManifest`), `src-tauri/src/modules/mod.rs`
 > (`ModuleRegistry`), and `src/bindings/internal.ts` (frontend IPC types).
@@ -262,6 +262,56 @@ If a sidecar binary is missing, the registry falls back to `HostTransport`
 rather than failing the whole scan — so manifests are never dropped for a missing
 binary.
 
+### Sidecar wire protocol v1 (Gate 2)
+
+The sidecar contract is **JSON-lines over stdio**: the host writes exactly one
+`ModuleRequest` JSON object per line to the child's stdin; the child writes
+exactly one `ModuleResponse` JSON object per line to stdout, then flushes. The
+child reads until EOF and exits. serde uses **externally-tagged** enums, so each
+line is a single tagged object (or a bare string for unit variants).
+
+Example exchange (`→` host→sidecar, `←` sidecar→host):
+
+```text
+→ {"Ping":null}
+← {"Pong":{"protocol_version":1}}
+→ {"Log":{"level":"info","message":"hello"}}
+← "Ok"
+→ {"ConfigGet":{"key":"foo"}}
+← {"Value":{"note":"sidecar has no host config store; echoing key","key":"foo"}}
+```
+
+**Protocol versioning.** `SIDECAR_PROTOCOL_VERSION` (currently `1`, in
+`crates/modules/src/lib.rs`) is the current wire version. The host uses `Ping`
+as a combined liveness + version handshake:
+
+- A **v1** sidecar answers `Ping` with `Pong { protocol_version }` declaring the
+  version it speaks. Sidecars built against this SDK reply with
+  `SIDECAR_PROTOCOL_VERSION`.
+- A **legacy v0** sidecar predates `Ping` and never emits a `Pong` line. **The
+  absence of a `Pong` reply = protocol v0.** `SidecarTransport::ping()` returns
+  `Err` in that case (as it does for any crash / parse failure), so the caller
+  can fall back to v0 behavior or flag the module.
+
+Ping/Pong are **additive**: they are new enum variants that require no
+capability grant (like `Log`, the `CapabilityGate` always allows `Ping`), and
+all pre-existing `ModuleRequest`/`ModuleResponse` variants deserialize
+unchanged. The reference/copy-template sidecar
+(`crates/sidecar-example/src/main.rs`) shows the canonical `Ping` handler.
+
+**Heartbeat + health.** `SidecarTransport` exposes:
+
+- `is_alive() -> bool` — non-blocking `try_wait` liveness check on the child.
+- `ping() -> Result<u32, String>` — sends `Ping`, expects `Pong`, returns the
+  protocol version; any other reply / parse failure / dead process is `Err`.
+
+The registry's `health()` (behind the `module_health` IPC) uses these for
+sidecar-mode modules: a module whose process is dead (`is_alive()==false`) or
+that fails to answer `ping()` is reported `Unhealthy`; a sidecar that was
+`Active` but whose process has died is logged (`tracing`) and transitioned
+`Active → Failed` via the state machine. This is a lightweight heartbeat, not a
+full supervisor — no automatic respawn is performed.
+
 ### Capability gate (Phase Q — deny-by-default trust boundary)
 
 `CapabilityGate` (`src-tauri/src/modules/mod.rs`) wraps any transport and
@@ -332,7 +382,7 @@ doc is now the shipped reality.
 
 | Capability       | Status                                                                                                                                          |
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| Manifest format  | ✅ `ModuleManifest` struct + **62** JSONs (id, deps, tables, events, config, mode, capabilities, signature)                                     |
+| Manifest format  | ✅ `ModuleManifest` struct + **69** JSONs (id, deps, tables, events, config, mode, capabilities, signature)                                     |
 | Boot scan        | ✅ scans `module-manifests/`, marks `always_active`, **topologically orders** required deps                                                     |
 | Lifecycle        | ✅ `module_start` / `module_stop` / `module_restart` / `module_ensure_active` drive the real state machine; status persisted in `module_status` |
 | Status/info      | ✅ `modules_list` / `module_status` / `module_manifest` / `module_update_manifest`                                                              |

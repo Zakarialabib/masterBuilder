@@ -74,7 +74,7 @@ master/
 │       ├── modules/        # Module registry / lifecycle / capability gate
 │       └── automation/     # Event bus, rules, webhooks
 ├── crates/modules/         # Tauri-free reusable SDK (Module trait, ModuleManifest, EventBus)
-├── module-manifests/       # 62 JSON module manifests (crm.json, display.json, …)
+├── module-manifests/       # 69 JSON module manifests (crm.json, display.json, …)
 └── docs/                   # ← You are here
 ```
 

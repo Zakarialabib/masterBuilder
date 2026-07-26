@@ -151,3 +151,30 @@ This is the portable page-builder abstraction Master uses for page composition. 
 1. `cargo check` clean. 2. `npx tsc --noEmit` clean. 3. `npx vite build` succeeds.
 2. New IPC command has a matching TS binding + `browserMock` case + hook.
 3. `AppError` variants unchanged unless intentionally extended (mirrors `errors.json`).
+
+## 10. Scaffolding a new plugin crate (copy plugin-notes)
+
+Gate 3 convention (`docs/specs/11-plugin-architecture-evolution.md`): each
+extracted plugin lives in `crates/plugin-<kebab>/`, depends ONLY on
+`master-modules`, and is feature-gated in `src-tauri/Cargo.toml` (default ON).
+Pilot/template: `crates/plugin-notes/`.
+
+1. **Copy** `crates/plugin-notes/` → `crates/plugin-<name>/`. In its
+   `Cargo.toml` set `name = "plugin-<name>"`; in `src/lib.rs` rename
+   `NotesModule` → `<Name>Module` and set `MODULE_ID` to the snake_case module
+   id (must match `module-manifests/<id>.json`).
+2. **Workspace member**: add `"crates/plugin-<name>"` to root `Cargo.toml`
+   `[workspace] members`.
+3. **Optional dep + feature** in `src-tauri/Cargo.toml`:
+   `plugin-<name> = { path = "../crates/plugin-<name>", optional = true }`,
+   then `plugin-<name> = ["dep:plugin-<name>"]` under `[features]` and add it
+   to `default`.
+4. **Registration** in `src-tauri/src/modules/mod.rs` (the `match id.as_str()`
+   arm inside `scan`), cfg-gated:
+   `#[cfg(feature = "plugin-<name>")] "<id>" => Arc::new(plugin_<name>::<Name>Module::new()),`
+   With the feature off, the manifest falls back to `EmbeddedModule`.
+5. **Verify both ways**:
+   `cargo check --workspace` ·
+   `cargo check -p master --no-default-features` ·
+   `cargo test -p plugin-<name>` ·
+   `npx tsc --noEmit -p tsconfig.json`.

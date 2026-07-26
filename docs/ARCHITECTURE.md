@@ -62,7 +62,7 @@ master/
 │   ├── hooks/                 # useHealth, useModules, useAuth, useLogs, useConfig
 │   ├── components/shell/      # AppShell, CommandPalette
 │   └── routes/                # Dashboard, Login, Modules, ModulePage, CrudBuilder, Catalog, Theming, Config, Contacts, Tasks, Displays, Playlists, Invoices, Notes, DatabaseStudio, BlockEditor, Logs, Settings
-├── module-manifests/          # 62 module manifests (catalog, see MODULE-CONTRACT.md)
+├── module-manifests/          # 69 module manifests (catalog, see MODULE-CONTRACT.md)
 ├── sdk/signage-source-sdk/    # reusable authoring SDK for signage channel sources
 └── docs/                      # this folder
 ```

@@ -84,6 +84,7 @@ dev-mode gate that hides the builder "secret sauce" from end-users.
 | [08-setup-wizard.md](./specs/08-setup-wizard.md) | Setup Wizard stepper | V5 | ✅ |
 | [09-theming-app-config.md](./specs/09-theming-app-config.md) | Theming (V3) + App config (V4) | V3,V4 | ✅ (V4 N3 done — §44) |
 | [10-sdk-signage-source.md](./specs/10-sdk-signage-source.md) | signage-source-sdk | SDK | ✅ |
+| [11-plugin-architecture-evolution.md](./specs/11-plugin-architecture-evolution.md) | Plugin platform evolution: SDK lifecycle, sidecar protocol v1, `crates/plugin-*` convention, manifest evolution, signed catalog install | Gates 0–5 | 🔲 next (Gate 0 done — spec) |
 | [_TEMPLATE.md](./specs/_TEMPLATE.md) | Spec format to copy for new components | — | — |
 
 ---

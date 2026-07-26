@@ -42,14 +42,14 @@
 
 | Element                      | Convention                   | Example                       | Notes                                 |
 | ---------------------------- | ---------------------------- | ----------------------------- | ------------------------------------- |
-| Manifest file                | `module-manifests/<id>.json` | `crm.json`                    | 62 manifests today, all `snake_case`. |
+| Manifest file                | `module-manifests/<id>.json` | `crm.json`                    | 69 manifests today, all `snake_case`. |
 | Manifest `id`                | `snake_case`                 | `crm`, `camera`, `accounting` | **Must equal the file stem.**         |
 | Human `name`                 | `Title Case`                 | `"CRM"`                       | Display only.                         |
 | ToolRegistry key (smeMaster) | `snake_case` == module id    | `crm`                         | One id, reused as the tool id.        |
 | Rust crate module            | `snake_case`                 | `crate::modules::crm`         | Mirrors the id.                       |
 
 **Decision — module id case = `snake_case`.**
-All 62 Master manifests, both siblings' live code, and Master's own SDK
+All 69 Master manifests, both siblings' live code, and Master's own SDK
 (`crates/modules/src/lib.rs` `ModuleManifest.id: String`) use `snake_case`. The only
 dissent is a prose comment in `docs/MODULE-SYSTEM.md` ("unique, kebab-case") and
 Simple-Signage's _unimplemented_ `modularized.md` spec. The doc comment is wrong and
@@ -271,7 +271,7 @@ single source of truth.
 
 | #    | Conflict                                                                     | Found in                                                                                               | Resolution                                                                                                     | TODO                                                             |
 | ---- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| NC-1 | Module id case: `kebab-case` (doc) vs `snake_case` (code)                    | `docs/MODULE-SYSTEM.md` comment vs 62 manifests + both siblings                                        | **snake_case** is canonical (code-verified everywhere)                                                         | **RESOLVED** — comment already corrected (now says `snake_case`) |
+| NC-1 | Module id case: `kebab-case` (doc) vs `snake_case` (code)                    | `docs/MODULE-SYSTEM.md` comment vs 69 manifests + both siblings                                        | **snake_case** is canonical (code-verified everywhere)                                                         | **RESOLVED** — comment already corrected (now says `snake_case`) |
 | NC-2 | `LicenseTier` defined twice with different variants                          | signage `config/feature_flags.rs` (Basic/Pro/Ent) vs `licensing_tier.rs` (Basic/Pro/Ent/Trial/Expired) | Pick **one** def: `free\|professional\|enterprise` (+ optional `trial`/`expired` as billing states, not tiers) | consolidate to a single `LicenseTier`                            |
 | NC-3 | Canonical event registry `TauriEventMap` referenced but file missing         | signage `src/types/tauri-events.ts` (referenced by docs/CI)                                            | Create `src/lib/events.ts` (`MasterEventMap`) as the single registry; update references                        | **IN PROGRESS** — being added by governance task                 |
 | NC-4 | Feature flag case: `snake_case` (signage) vs `kebab-case` (smeMaster config) | both siblings                                                                                          | Manifest `feature_flags` = `snake_case` (`enable_crm`)                                                         | n/a (Master standard set in §11)                                 |

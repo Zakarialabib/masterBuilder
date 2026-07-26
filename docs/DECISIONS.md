@@ -749,3 +749,88 @@ architectural rewrite so L starts from green.
 **Verification:** tsc 0; vitest 90/90 (23 files); vite build ok; `cargo check` ok (1 pre-existing unrelated `pid` warning in `ipc/mod.rs:875`). Not yet committed — pending orchestrator commit + push to `origin/dev`.
 
 **Docs note:** surface docs (README, ARCHITECTURE, DEVELOPER-GUIDE, ROADMAP, PLAN, MASTER-CORE, NAMING-CONVENTION, AGENTS) already reflect §54–§56 and current counts (90 tests / 62 manifests); the earlier drift audit over-reported. This §57 records the reset/settings/catalog work.
+
+## §58 — RBAC capability gating on ALL IPC commands (2026-07-25)
+
+Recorded post-hoc: commit `732b733` enforced capability gating on every IPC
+command (see commit message; this entry reserves the §58 number it cited).
+
+## §59 — Plugin platform evolution, Gates 1–5 (2026-07-26)
+
+**Decision:** evolve the module system into a plugin platform per
+[`docs/specs/11-plugin-architecture-evolution.md`](./specs/11-plugin-architecture-evolution.md),
+adopting the SignSync plugin-extensibility *patterns* only (no code ported — §51 stands).
+All five gates landed additively; nothing broke.
+
+- **Gate 1 — SDK lifecycle parity:** `HealthStatus` + default-impl'd
+  `init`/`health_check`/`is_critical` on the `Module` trait
+  (`crates/modules/src/{lib,module}.rs`); registry calls `init` before `start`,
+  `ModuleRegistry::health()`; new `module_health` IPC + typed binding/mock.
+- **Gate 2 — Sidecar protocol v1:** `SIDECAR_PROTOCOL_VERSION = 1`,
+  `ModuleRequest::Ping` / `ModuleResponse::Pong{protocol_version}`,
+  `SidecarTransport::{ping,is_alive}`; absent `Pong` = legacy v0. Wire format
+  documented in `docs/modules/module-system.md`; `crates/sidecar-example` is
+  the copy-template and answers Ping.
+- **Gate 3 — Plugin-crate convention:** pilot `crates/plugin-notes`
+  (depends only on `master-modules`), workspace member, optional dep +
+  default-on `plugin-notes` feature in `src-tauri/Cargo.toml`, cfg-gated
+  registration in `src-tauri/src/modules/mod.rs`. Scaffolding recipe:
+  `docs/DEVELOPER-GUIDE.md §10`. Compiles feature-on AND feature-off.
+- **Gate 4 — Additive manifest fields:** optional `architecture`
+  (`PluginArchitecture`, defaults from `mode`), `events_io{emits,consumes}`,
+  `protocol_version` in serde (`crates/modules/src/lib.rs`) + zod
+  (`src/lib/manifest.ts`); surfaced on `ModuleInfo`; backfilled
+  `sidecar_demo.json` + `notes.json`; `MANIFEST_VERSION` stays 1.
+  Contract doc: `docs/modules/module-contract.md`.
+- **Gate 5 — Signed catalog install:** `verify_catalog_manifest` in
+  `src-tauri/src/catalog.rs` gates `install_manifest` (all three install
+  paths): valid signature → install; unsigned/invalid → `AppError::Forbidden`
+  ("unsigned manifest rejected") surfaced as toast; dev-mode exception with
+  tracing warning. `catalog/notes.json` dev-signed;
+  `crates/modules/examples/sign_manifest_dev.rs` helper;
+  `docs/modules/module-signing.md §9`.
+
+**Verification (fresh, 2026-07-26):** `cargo check --workspace` 0 errors;
+`cargo test -p master --lib` 4/4; `cargo test -p master-modules` 20/20;
+`cargo test -p plugin-notes` 2/2; `npx tsc --noEmit` 0 errors;
+`npm run build` ok; `npx vitest run` 87 passed / 3 failed — the 3 failures are
+the pre-existing, unrelated `ThemeProvider.test.tsx` `localStorage.clear`
+breakage (red before this work started).
+
+**Environment notes:** host default_host_triple had flipped to `-gnu`
+(no `windres` → tauri-winres build failure); fixed via
+`rustup set default-host x86_64-pc-windows-msvc`. Disk hit 100% mid-run;
+freed by deleting `target/debug/incremental`; long tests run with
+`CARGO_INCREMENTAL=0` when space is tight.
+
+Not committed — pending orchestrator commit.
+
+## §60 — Manifest consolidation across signage + sme dialects (Loop 2, 2026-07-26)
+
+**Decision:** consolidate the module-manifest corpus using Simple-Signage and
+smeMaster manifests as READ-ONLY data-shape references (§51 — no porting;
+manifests rewritten in Master convention). Worksheet + audit trail:
+[`docs/modules/manifest-consolidation.md`](./modules/manifest-consolidation.md).
+
+- **Schema superset:** promoted `feature_flags[]` + `tool_types[]` (present in
+  Master's own JSONs but silently dropped by serde/zod — real data-loss bug)
+  and added new `suites[]` (e.g. `["signage","sme"]`, aligns with
+  `AppConfig.active_suite`) as optional additive fields in
+  `crates/modules/src/lib.rs` + `src/lib/manifest.ts`; surfaced on `ModuleInfo`.
+- **Guard test:** `all_repo_manifests_parse` (crates/modules) parses every
+  `module-manifests/*.json`; fails naming the offending file.
+- **Corpus:** 62 → **69** manifests. Added: `ai_gateway`, `ai_local`,
+  `ai_sidecar` (sidecar mode, protocol v1), `media_probe`, `scanner`,
+  `thumbnail_cache`, `content`. Enriched: `events`, `imap` (sme merge).
+  Unified: `error` → existing `errors` (dup, ratio 0.91). Skipped dups/noise:
+  `channels`, `sync`, `utility`, etc. All manifests (except foreign-WIP
+  `ai.json`) now carry `suites`.
+
+**Verification (fresh):** `cargo test -p master-modules` 23/23 (incl.
+validate-all); registry tests 5/5; `tsc --noEmit` 0 errors; `vitest run`
+90 passed / 3 failed (pre-existing ThemeProvider.test.tsx only).
+
+**Env note:** `npx` shim broke mid-session (Bash/ERROR_SERVICE_DOES_NOT_EXIST);
+workaround: `node node_modules/typescript/bin/tsc` / `node node_modules/vitest/vitest.mjs run`.
+
+Not committed — pending orchestrator commit.

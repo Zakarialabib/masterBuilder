@@ -80,7 +80,7 @@ next phase and reuses this same `ModuleStatus` enum + manifest schema.
 
 ## 4. Catalog (what exists today)
 
-`module-manifests/` contains 62 manifests across the three tiers. Representative:
+`module-manifests/` contains 69 manifests across the three tiers. Representative:
 
 Infrastructure: `db`, `errors`, `error_reporter`, `logging`, `state`, `bootstrap`,
 `orchestrator`, `events`, `native_events`, `platform`, `device`, `hardware`, `android`,
@@ -104,3 +104,50 @@ registry/UI be exercised end-to-end before any Rust module code exists.
 2. (Later) Implement the Rust module in `crates/modules/<id>/` using `master-modules` traits.
 3. Register in `ModuleRegistry` lifecycle (next phase). No frontend changes needed — the
    `/modules` page and `useModules` hook already consume the `ModuleInfo` type.
+
+## 6. v1 additive plugin fields (Gate 4, spec 11)
+
+`MANIFEST_VERSION` stays **1** — these fields are additive and optional; every
+pre-existing manifest still parses (Rust serde and the TS zod schema both
+treat them as optional).
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `architecture` | `"embedded" \| "sidecar" \| "wasm" \| "frontend"` | Where the plugin's code executes. `wasm`/`frontend` are reserved for Gates 6/7. |
+| `events_io` | `{ "emits": string[], "consumes": string[] }` | Explicit emitted/consumed event names. The legacy `events` array is unchanged and still valid. |
+| `protocol_version` | positive integer | Sidecar/WASM protocol version the plugin speaks (see `SIDECAR_PROTOCOL_VERSION`). |
+
+**Defaulting rule:** when `architecture` is absent, it is derived from the
+existing `mode` field via `ModuleManifest::architecture()` —
+`mode: "sidecar"` → `sidecar`; `mode: "embedded"` or `"standalone"` →
+`embedded`. An explicit `architecture` always wins over the derived value.
+
+The registry surfaces the effective `architecture` and `protocol_version` on
+`ModuleInfo` (Rust `master_modules::ModuleInfo`, TS
+`src/bindings/internal.ts`). Backfilled so far: `sidecar_demo.json`
+(`architecture: "sidecar"`, `protocol_version: 1`) and `notes.json`
+(`architecture: "embedded"`, `events_io.emits: ["notes.ready"]`).
+
+## 7. Loop 2 consolidation fields (schema superset)
+
+`MANIFEST_VERSION` still stays **1** — three more additive, optional fields,
+promoted from **silently-dropped dialect keys** found during the 3-way manifest
+consolidation (see `docs/modules/manifest-consolidation.md` §a): `feature_flags`
+and `tool_types` were present in Master's own manifest JSON (and signage/sme)
+but absent from the code schema, so serde/zod silently discarded them.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `feature_flags` | `string[]` (default `[]`) | Feature flags a module gates on. Previously dropped on deserialization — promoting it fixes that data loss. |
+| `tool_types` | `string[]` (default `[]`) | Tool-type tags for the module (same promotion). |
+| `suites` | `string[]` (default `[]`) | Which app suites the module serves, e.g. `["signage","sme"]`. Aligns with the `AppConfig.active_suite` concept (docs/ARCHITECTURE.md §5). |
+
+Serde skips empty vecs on serialization (`skip_serializing_if = "Vec::is_empty"`)
+so canonical/signed bytes of existing manifests are unchanged; the zod schema
+marks all three `.optional()`. They are also surfaced on `ModuleInfo`
+(Rust + `src/bindings/internal.ts`) alongside the other manifest metadata.
+
+**Out of scope (deliberate):** the signage-only catalog metadata keys
+`catalog_ref`, `doc_ref`, `superseded_by` are NOT promoted — they are external
+catalog/doc bookkeeping, foreign to Master's runtime contract.
+
