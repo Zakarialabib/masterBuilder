@@ -1,0 +1,26 @@
+{
+  "id": "config",
+  "name": "App Config & Settings",
+  "description": "Application configuration module: AppConfig with active_suite (signage/sme), tool toggles, and adaptation settings. Loads and persists user + device configuration; consumed by state, licensing, and the module catalog. The suite selector referenced by manifest.ts (AppConfig.active_suite) lives here.",
+  "manifest_version": 1,
+  "version": "1.0.0",
+  "classification": "infrastructure",
+  "feature_flags": [],
+  "tool_types": [],
+  "dependencies": [
+    { "module": "db", "reason": "Persists configuration", "required": true },
+    { "module": "security", "reason": "Protects stored secrets in config", "required": false }
+  ],
+  "tables": [
+    { "name": "app_config", "description": "Persisted AppConfig row(s)", "shared": false }
+  ],
+  "events": [
+    { "name": "config:changed", "description": "Emitted when AppConfig is updated", "direction": "publishes" }
+  ],
+  "config_fields": [
+    { "key": "active_suite", "label": "Active Suite", "type": "SelectType", "required": false, "secret": false, "default": "signage", "hint": "Which suite the workspace is tuned for: signage or sme" },
+    { "key": "theme", "label": "Theme", "type": "SelectType", "required": false, "secret": false, "default": "system", "hint": "UI theme preference" }
+  ],
+  "always_active": true,
+  "suites": ["signage", "sme"]
+}

@@ -6,7 +6,9 @@
   "version": "1.0.0",
   "classification": "optional",
   "suites": ["signage", "sme"],
-  "dependencies": [],
+  "dependencies": [
+    { "module": "media", "reason": "Probe results enrich media asset metadata", "required": false }
+  ],
   "tables": [],
   "events": [],
   "config_fields": [],

@@ -6,7 +6,9 @@
   "version": "1.0.0",
   "classification": "optional",
   "suites": ["signage", "sme"],
-  "dependencies": [],
+  "dependencies": [
+    { "module": "media", "reason": "Content routes media assets; media is the implementation layer", "required": false }
+  ],
   "tables": [],
   "events": [],
   "config_fields": [],
