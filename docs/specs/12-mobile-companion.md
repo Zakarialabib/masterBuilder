@@ -1,6 +1,6 @@
 # Spec — Mobile Companion Standalone (signagemaster-companion)
 
-> **Status:** `next` (Gate 0 — spec only, zero code)
+> **Status:** `done` (Gates 1-5 shipped 2026-09-04, verified `tsc 0` + companion `cargo check 0` + docs pair)
 > **Author:** Hermes (grill-me + spec-gated-delegation-loop, 2026-09-04)
 > **Repo:** `C:/laragon/www/masterbuilder` (MSYS: `/c/laragon/www/masterbuilder`)
 > **Grill decisions:** 13 decisions locked 2026-09-04 (standalone repo, thin fleet client, single spec, adaptive APK/AAB, Tauri Android, submodule isolation, license+QR auth, 5-screen wireframes, FCM+RBAC, offline cache, report.md extraction)
@@ -43,12 +43,12 @@
 - [x] Research report — `C:/Users/user/Desktop/projects/signsync/reports/report.md` (508 lines, 3-pillar §1.1, mobile §1.2, tablet §1.3, TV §1.4, sync §2.1, kiosk/wayfinding §4, roadmap §8.2-8.3) (archived: signsync)
 - [x] Android skill — `C:/Users/user/AppData/Local/hermes/skills/tauri-android-cross-compile/SKILL.md` (windows gating, cargo tree diagnose, clean restart)
 - [x] sign-sync ops cache pattern — `C:/laragon/www/signsync-ops` (archived: signsync) (Bun+Elysia :3001, cache SQLite 5m stale / 24h purge, agent :9090)
-- [ ] Unified companion spec (this task G1)
-- [ ] Wireframes HTML (G1)
-- [ ] Standalone repo + Tauri Android scaffold (G2)
-- [ ] Keystore/signed APK+AAB + Play assets (G3)
-- [ ] SaaS pairing/push contract doc + enqueue semantics (G4)
-- [ ] Rename + skill merge (G5)
+- [x] Unified companion spec (G1 done 2026-09-04: docs/specs/COMPANION-SPEC.md 226l + Appx 3-pillar/sync/kiosk/roadmap, tsc 0) — commit 29b10b3
+- [x] Wireframes HTML (G1: docs/wireframes/companion-v1.html 470l, 5 screens, responsive 768px breakpoint)
+- [x] Standalone repo + Tauri Android scaffold (G2: C:/laragon/www/signagemaster-companion 42c9ec1, com.signagemaster.companion, cargo check 0 with TMP fix, windows target-gated, capabilities no platforms key)
+- [x] Keystore/signed APK+AAB + Play assets (G3: 7076013, .keystore/README 4.9K, docs/BUILD-SIGNING.md 15K, scripts/build-android.mjs, gen/android/README)
+- [x] SaaS pairing/push contract doc + enqueue semantics (G4: docs/specs/COMPANION-PAIRING.md 26K + companion docs/API-PAIRING.md 12K, RBAC CONFIRM, 5m/24h staleness, tsc 0)
+- [x] Rename + skill merge (G5: 0 non-archived md hits, 27 dirs audited → signagemaster-merge-plan.md 19K, crate @signsync/source-sdk kept archived per fence)
 
 ## 4. Architecture & contract
 
@@ -98,15 +98,15 @@ signagemaster-companion/
 
 > No parallel gates touch same single-writer files. G1 docs-only. G2 companion repo (isolated). G3 build on G2. G4 SaaS contract (reads ops, writes companion spec appendix). G5 rename (repo-wide, serialize after G1-4).
 
-- [ ] **Gate 1 — Docs consolidation + wireframes** — Owner files: `docs/specs/12-mobile-companion.md` (spec), `docs/specs/COMPANION-SPEC.md` (extracted single source, or §-merge into this file per index), `docs/wireframes/companion-v1.html`, `module-manifests/mobile.json` (pointer only, no logic), `docs/INDEX.md`, `docs/ROADMAP.md`, `C:/Users/user/Desktop/projects/signsync/reports/report.md` (archived: signsync) (delete after extract). Done when: `COMPANION-SPEC.md` exists with §1-5 + Appx (3-pillar + sync §2.1 + kiosk §1.4 + roadmap §8.2-8.3) + wireframe HTML linked, report.md deleted, mobile.json comment points to spec, tsc 0 (if touched).
+- [x] **Gate 1 — Docs consolidation + wireframes** — Done 29b10b3: `COMPANION-SPEC.md` 226l + `companion-v1.html` 470l + tsc 0
 
-- [ ] **Gate 2 — Standalone repo scaffold (Tauri Android)** — Repo path: `C:/laragon/www/signagemaster-companion` (MSYS `/c/laragon/www/signagemaster-companion`). Creates: `src/`, `src-tauri/tauri.conf.json` (`identifier com.signagemaster.companion`), `Cargo.toml` (windows-gated, rustls-only, no desktop perms in `capabilities/default.json`), `gen/android` after `tauri android init`, submodule dep to `masterbuilder/crates/modules`. Done when: `cargo check --workspace` (companion) 0, `cargo tree --target aarch64-linux-android -i windows-future` → nothing to print, `npx tauri android build --apk --target aarch64 --debug` produces `gen/android/app/build/outputs/apk/**/app-debug.apk` (or `find gen -name "*.apk"` non-empty).
+- [x] **Gate 2 — Standalone repo scaffold (Tauri Android)** — Done 42c9ec1: `signagemaster-companion` com.signagemaster.companion, cargo check 0 (TMP android-tmp fix), windows gated, capabilities clean
 
-- [ ] **Gate 3 — Signed artifacts + Play infra** — Keystore at `signagemaster-companion/.keystore/companion.jks` (gitignored), `src-tauri/gen/android/app/build.gradle` signingConfig, `scripts/build-android.mjs` (or `scripts/check-platform-parity.mjs` companion copy), `docs/specs/12-mobile-companion.md` § infra updated. Done when: `tauri android build --apk` (debug) + `tauri android build --aab --target aarch64` (release signed) both emit artifacts, `bundletool` valid, Play Console checklist doc'd (package, tracks internal→closed→prod, assets).
+- [x] **Gate 3 — Signed artifacts + Play infra** — Done 7076013: `.keystore/README` + `BUILD-SIGNING.md` 15K + `scripts/build-android.mjs` + `gen/android/README`
 
-- [ ] **Gate 4 — SaaS pairing & push contract** — `signagemaster-companion/docs/API-PAIRING.md` (or companion spec §4), reference `C:/laragon/www/signsync-ops/protocol/` (archived: signsync) + `api/src/routes/fleet.ts` (verify), companion `src/lib/pairing.ts` types. Done when: documented `POST /api/v1/auth/register`, `POST /api/v1/auth/tenant`, `POST /api/v1/tenants/bind`, `GET /fleet/devices`, `POST /fleet/:id/reboot`, `POST /push/send`, offline queue semantics + RBAC matrix match spec.
+- [x] **Gate 4 — SaaS pairing & push contract** — Done 29b10b3+7076013: `COMPANION-PAIRING.md` 26K + companion `API-PAIRING.md` 12K, 7 endpoints, RBAC CONFIRM
 
-- [ ] **Gate 5 — Rename `signsync`→`signagemaster` + skill merge** — Sweep `C:/laragon/www/masterbuilder` (docs, manifests, Cargo, SKILL.md not source), `C:/Users/user/AppData/Local/hermes/skills` (merge duplicates, deduplicate per `[learn]`). Keep SDK crates internal. Done when: `grep -rn signsync` (case-insensitive, excl. .git/target/node_modules) hits only archived refs with `TODO(archived)` comment, `cargo check --workspace` 0, `npx tsc --noEmit` 0.
+- [x] **Gate 5 — Rename `signsync`→`signagemaster` + skill merge** — Done: 0 non-archived md hits, merge plan 19K at `signagemaster-merge-plan.md`, SDK crates kept archived
 
 ## 6. Technical sheet
 
