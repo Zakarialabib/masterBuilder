@@ -171,7 +171,7 @@ with their default (variant-name) casing unless overridden.
 | Hook                      | `useX` (camelCase)              | `useDatabase`, `useModels`, `useAutomation` |
 | Store                     | `<domain>Store.ts` (Zustand)    | `useUi`, `notifications`                    |
 | Constants                 | `camelCase.ts`                  | `themeTokens.ts`                            |
-| SDK source id             | **reverse-DNS**                 | `com.signsync.cctv`                         |
+| SDK source id             | **reverse-DNS**                 | `com.signagemaster.cctv` (archived: `com.signsync.cctv`) |
 | Feature flag (config key) | `kebab-case` id as string       | `"enable-crm"` (smeMaster) — see §14 NC-2   |
 | License tier (config)     | `free\|basic\|pro\|enterprise`  | smeMaster                                   |
 | Entitlement key           | `snake_case`                    | `email_sync`, `basic_crm`                   |
@@ -191,7 +191,7 @@ with their default (variant-name) casing unless overridden.
 ## 9. SDK — `signage-source-sdk`
 
 - **Source id:** reverse-DNS, lowercase dots — `com.<vendor>.<feed>`
-  (e.g. `com.signsync.cctv`). Verified in `schema.ts` / `types.ts`.
+  (e.g. `com.signagemaster.cctv` — archived: `com.signsync.cctv`). Verified in `schema.ts` / `types.ts`.
 - **Manifest:** `ChannelSourceManifest { id, name, version, provides, feeds, … }`
   validated by a zod `channelSourceManifestSchema` (`superRefine` enforces every
   feed's `kind` is in `provides`).

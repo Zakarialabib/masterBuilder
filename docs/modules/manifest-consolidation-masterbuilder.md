@@ -8,7 +8,7 @@
 ## 1. Verdict
 
 **MasterBuilder's manifest set is already the strongest in the org.** Compared
-to Signage's `ModuleManifest` (`sdk/signsync-core/src/manifest.rs`), MB's schema
+to Signage's `ModuleManifest` (`sdk/signsync-core/src/manifest.rs` — archived: signsync), MB's schema
 is a *superset*: it carries `capabilities`, `suites`, and `default` on config
 fields. Hygiene is good — of 69 manifests, 68 have `suites`, 0 lack a
 description, and 10 already declare `capabilities`.

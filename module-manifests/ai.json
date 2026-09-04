@@ -1,12 +1,15 @@
 {
   "id": "ai",
   "name": "AI Services",
-  "description": "Unified AI module covering both remote-provider routing (OpenAI, Anthropic, etc. via rig-core LLM orchestration) and on-device ONNX inference (Candle). Features a LanceDB vector store for RAG, tokenizers, and document parsing (PDF, DOCX, XLSX). Provider-based assistants for categorization, writing, summaries, and inbox queries, plus local object detection (YOLO) and content-guard classification.",
+  "description": "Unified AI module (superseded in detail by catalog/ai_suite.json). ONE module handling every AI scenario — remote/cloud LLM routing (Claude, OpenAI, Gemini, Copilot, Ollama, LM Studio, OpenRouter, custom via an OpenAI-compatible gateway), on-device ONNX/Candle inference (YOLO, content-guard, background removal), and RAG (LanceDB vector store + document parsing PDF/DOCX/XLSX). Scenarios are selected by a single router, not separate modules. See docs/AI-CATALOG.md.",
   "manifest_version": 1,
-  "version": "1.0.0",
+  "version": "2.0.0",
   "classification": "optional",
   "feature_flags": ["enable_ai", "enable_detection_models"],
   "tool_types": ["ai_features"],
+  "superseded_by": "ai_suite",
+  "catalog_ref": "catalog/ai_suite.json",
+  "doc_ref": "docs/AI-CATALOG.md",
   "dependencies": [
     { "module": "db", "reason": "Stores AI config and RAG index metadata", "required": true },
     { "module": "security", "reason": "API key and local model key management", "required": true },

@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SignageMaster Companion — Wireframe v1 (5 screens, adaptive)</title>
+<meta name="color-scheme" content="light dark">
+<!-- ::preview directive: single-file, no deps, plain-browser render -->
+<style>
+  :root{
+    --background:#f8f9fb;
+    --foreground:#0f172a;
+    --muted:#64748b;
+    --muted-bg:#f1f5f9;
+    --border:#e2e8f0;
+    --accent:#2563eb;
+    --accent-weak:#dbeafe;
+    --accent-strong:#1d4ed8;
+    --success:#16a34a;
+    --warn:#d97706;
+    --danger:#dc2626;
+    --card:#ffffff;
+    --radius:14px;
+    --shadow:0 1px 3px rgba(15,23,42,.08), 0 8px 24px rgba(15,23,42,.06);
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --background:#0b1220;
+      --foreground:#e2e8f0;
+      --muted:#94a3b8;
+      --muted-bg:#162032;
+      --border:#1e2e4a;
+      --accent:#3b82f6;
+      --accent-weak:#1e3a5f;
+      --card:#111d33;
+      --shadow:0 1px 3px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.3);
+    }
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family: ui-sans, system-ui, -apple-system, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+    background:var(--background); color:var(--foreground);
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:var(--accent); text-decoration:none}
+  a:hover{text-decoration:underline}
+  /* header */
+  .topbar{
+    position:sticky; top:0; z-index:20;
+    background:var(--card); border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:12px;
+    padding:10px 14px;
+  }
+  .brand{display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:-.02em}
+  .brand-badge{width:32px;height:32px;border-radius:9px;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:15px;font-weight:800}
+  .brand small{font-weight:500;color:var(--muted);font-size:11px; letter-spacing:.06em; text-transform:uppercase}
+  .spacer{flex:1}
+  .pill{font-size:11px; padding:4px 8px; border-radius:999px; border:1px solid var(--border); background:var(--muted-bg); color:var(--muted)}
+  .offline-banner{
+    background:#fef2f2; color:#991b1b; border:1px solid #fecaca;
+    padding:8px 14px; font-size:12px; display:flex; gap:8px; align-items:center;
+  }
+  @media (prefers-color-scheme: dark){ .offline-banner{background:#2a1212;color:#fecaca;border-color:#4a2020} }
+  /* nav */
+  .tabbar{
+    display:flex; gap:6px; padding:10px 14px; overflow:auto; scrollbar-width:none;
+    border-bottom:1px solid var(--border); background:var(--card);
+    position:sticky; top:53px; z-index:19;
+  }
+  .tabbar::-webkit-scrollbar{display:none}
+  .tab{
+    flex:0 0 auto; padding:8px 12px; border-radius:999px; font-size:12px; font-weight:600;
+    border:1px solid var(--border); background:var(--card); color:var(--muted); cursor:pointer; white-space:nowrap;
+  }
+  .tab.active{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .tab small{opacity:.8; font-weight:500}
+  /* layout */
+  .stage{max-width:1180px; margin:0 auto; padding:14px}
+  .screen{display:none}
+  .screen.active{display:block}
+  .grid{
+    display:grid; gap:12px;
+    grid-template-columns: 1fr;
+  }
+  /* cards */
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:var(--radius);
+    box-shadow:var(--shadow); overflow:hidden;
+  }
+  .card-hd{padding:12px 14px; border-bottom:1px solid var(--border); display:flex; align-items:center; gap:10px; justify-content:space-between}
+  .card-hd h3{margin:0; font-size:13px; letter-spacing:-.01em}
+  .card-bd{padding:14px}
+  .muted{color:var(--muted); font-size:12px}
+  .badge{font-size:10px; font-weight:700; letter-spacing:.05em; text-transform:uppercase; padding:3px 7px; border-radius:999px; border:1px solid var(--border)}
+  .badge.fresh{background:#dcfce7; color:#166534; border-color:#bbf7d0}
+  .badge.stale{background:#fef3c7; color:#92400e; border-color:#fde68a}
+  .badge.off{background:#f1f5f9; color:#475569; border-color:#e2e8f0}
+  @media (prefers-color-scheme: dark){
+    .badge.fresh{background:#143d24;color:#86efac;border-color:#1e5a33}
+    .badge.stale{background:#3d2f0a;color:#fcd34d;border-color:#5a4310}
+    .badge.off{background:#1a2742;color:#94a3b8;border-color:#1e2e4a}
+  }
+  .dot{width:8px;height:8px;border-radius:50%}
+  .dot.on{background:var(--success); box-shadow:0 0 0 4px rgba(22,163,74,.18)}
+  .dot.stale{background:var(--warn); box-shadow:0 0 0 4px rgba(217,119,6,.18)}
+  .dot.off{background:#94a3b8}
+  .btn{
+    appearance:none; border:1px solid var(--border); background:var(--card); color:var(--foreground);
+    padding:9px 12px; border-radius:10px; font-size:13px; font-weight:600; cursor:pointer;
+  }
+  .btn.primary{background:var(--accent); color:#fff; border-color:var(--accent)}
+  .btn.danger{background:var(--danger); color:#fff; border-color:var(--danger)}
+  .btn.ghost{background:transparent}
+  .btn:disabled{opacity:.5; cursor:not-allowed}
+  .btn:active{transform:translateY(1px)}
+  .kpi{font-size:22px; font-weight:800; letter-spacing:-.03em}
+  .kpi small{font-size:11px; color:var(--muted); font-weight:600; letter-spacing:.04em; text-transform:uppercase}
+  /* fleet grid */
+  .fleet-grid{display:grid; gap:12px; grid-template-columns: 1fr}
+  @media (min-width: 520px){ .fleet-grid{grid-template-columns: repeat(2, 1fr)} }
+  @media (min-width: 900px){ .fleet-grid{grid-template-columns: repeat(3, 1fr)} }
+  .device-card{padding:12px; display:flex; flex-direction:column; gap:10px}
+  .device-card .row{display:flex; align-items:center; gap:8px; justify-content:space-between}
+  .device-card .meta{font-size:11px; color:var(--muted)}
+  /* two-pane: tablet >=768 */
+  .two-pane{display:grid; gap:14px; grid-template-columns: 1fr}
+  @media (min-width: 768px){
+    .two-pane{grid-template-columns: 380px 1fr; align-items:start}
+    .two-pane .pane-left{position:sticky; top:108px}
+  }
+  .list{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:8px}
+  .list-item{
+    display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border);
+    border-radius:12px; background:var(--card); cursor:pointer;
+  }
+  .list-item.active{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-weak)}
+  .avatar{width:36px;height:36px;border-radius:10px; background:var(--muted-bg); display:grid; place-items:center; font-size:14px; border:1px solid var(--border)}
+  /* snapshot */
+  .snapshot{
+    aspect-ratio: 16/9; background: linear-gradient(135deg, #0f172a 0%, #1e3a5f 50%, #0f172a 100%);
+    border-radius:12px; border:1px solid var(--border); position:relative; overflow:hidden;
+    display:grid; place-items:center; color:#cbd5e1;
+  }
+  .snapshot .play{width:52px;height:52px;border-radius:50%; background:rgba(255,255,255,.9); color:#0f172a; display:grid; place-items:center; font-size:20px; border:0; cursor:pointer}
+  .chipbar{display:flex; gap:6px; flex-wrap:wrap}
+  .chip{font-size:11px; padding:4px 8px; border-radius:999px; background:var(--muted-bg); border:1px solid var(--border); color:var(--muted)}
+  /* alerts */
+  .alert{padding:12px; border-left:4px solid var(--warn); background:var(--muted-bg); border-radius:10px; display:flex; gap:10px}
+  .alert.critical{border-left-color:var(--danger); background:#fef2f2}
+  @media (prefers-color-scheme: dark){ .alert.critical{background:#2a1212} }
+  /* pairing */
+  .qr{
+    width:160px; height:160px; border-radius:12px; border:1px dashed var(--border);
+    background:var(--card); display:grid; place-items:center; color:var(--muted); font-size:12px; text-align:center; padding:10px;
+  }
+  .field{width:100%; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--foreground); font-size:13px}
+  .field:focus{outline:2px solid var(--accent-weak); border-color:var(--accent)}
+  .hint{font-size:11px; color:var(--muted); margin-top:6px}
+  .split{display:grid; gap:14px; grid-template-columns:1fr}
+  @media (min-width: 768px){ .split{grid-template-columns: 1fr 1fr} }
+  /* footer note */
+  .note{font-size:11px; color:var(--muted); border-top:1px solid var(--border); padding-top:10px; margin-top:10px}
+  .kbd{font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size:11px; padding:2px 6px; border-radius:6px; background:var(--muted-bg); border:1px solid var(--border)}
+</style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="brand-badge">SM</div><div>SignageMaster <small>Companion • fleet client</small></div></div>
+    <span class="spacer"></span>
+    <span class="pill">adaptive APK · <b>phone</b> 1-col · <b>tablet</b> 2-pane ≥768px</span>
+    <span class="pill" title="Identifier">com.signagemaster.companion</span>
+  </header>
+  <div class="offline-banner" id="offlineBanner" style="display:none">● Offline — showing last-known (SQLite) · queued actions will retry</div>
+
+  <nav class="tabbar" role="tablist" aria-label="Screens">
+    <button class="tab active" data-screen="fleet">1 · Fleet overview <small>grid</small></button>
+    <button class="tab" data-screen="detail">2 · Device detail <small>snapshot + controls</small></button>
+    <button class="tab" data-screen="alerts">3 · Alerts <small>push inbox</small></button>
+    <button class="tab" data-screen="override">4 · Emergency override <small>CONFIRM</small></button>
+    <button class="tab" data-screen="pairing">5 · Pairing / Settings <small>license + QR</small></button>
+  </nav>
+
+  <main class="stage">
+    <!-- 1 Fleet -->
+    <section id="screen-fleet" class="screen active" aria-label="Fleet overview">
+      <div style="display:flex; align-items:end; justify-content:space-between; gap:12px; margin-bottom:10px">
+        <div>
+          <div class="kpi">12 devices <small>· 9 online · 2 stale · 1 offline</small></div>
+          <div class="muted">Tenant <b>acme-retail</b> · license <span class="kbd">SM-XXXX-XXXX</span> · last sync 18s ago</div>
+        </div>
+        <div class="chipbar">
+          <span class="chip">● Cloud-first + LAN fallback</span>
+          <span class="chip">SQLite cache 5m / 24h</span>
+          <span class="chip">FCM + RBAC</span>
+        </div>
+      </div>
+
+      <div class="card" style="margin-bottom:12px">
+        <div class="card-bd" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center">
+          <input class="field" style="max-width:360px" placeholder="Search fleet — name, location, tag…">
+          <select class="field" style="max-width:160px"><option>All statuses</option><option>Online</option><option>Stale</option><option>Offline</option></select>
+          <select class="field" style="max-width:160px"><option>All sites</option><option>Downtown</option><option>Mall Kiosk</option></select>
+          <span class="spacer"></span>
+          <span class="badge fresh">fresh &lt;5m</span>
+          <span class="badge stale">stale 5m–24h</span>
+          <span class="badge off">purged &gt;24h</span>
+        </div>
+      </div>
+
+      <div class="fleet-grid">
+        <!-- online -->
+        <div class="card device-card">
+          <div class="row"><b>Downtown — Window #1</b><span class="dot on" title="online"></span></div>
+          <div class="muted meta">TV · 1920×1080 · kiosk · site: downtown</div>
+          <div class="snapshot" style="aspect-ratio:16/9"><button class="play" aria-label="snapshot">▶</button></div>
+          <div class="row"><span class="badge fresh">fresh 12s</span><span class="muted meta">hb 12s · NTP ✓</span></div>
+          <div style="display:flex; gap:6px"><button class="btn" onclick="go('detail')">Open →</button><button class="btn">Reboot</button></div>
+        </div>
+        <div class="card device-card">
+          <div class="row"><b>Mall — Counter Tablet</b><span class="dot on"></span></div>
+          <div class="muted meta">Tablet · interactive catalog · battery 78%</div>
+          <div class="snapshot" style="background:linear-gradient(135deg,#0f172a,#334155)"><span class="muted">snapshot · product catalog</span></div>
+          <div class="row"><span class="badge fresh">fresh 40s</span><span class="muted meta">hb 40s</span></div>
+          <div style="display:flex; gap:6px"><button class="btn" onclick="go('detail')">Open →</button><button class="btn">Reboot</button></div>
+        </div>
+        <div class="card device-card">
+          <div class="row"><b>Warehouse — Info TV</b><span class="dot on"></span></div>
+          <div class="muted meta">TV · portrait · schedule dayparting</div>
+          <div class="snapshot"><span class="muted">snapshot · safety loop</span></div>
+          <div class="row"><span class="badge fresh">fresh 2m</span><span class="muted meta">hb 2m</span></div>
+          <div style="display:flex; gap:6px"><button class="btn" onclick="go('detail')">Open →</button><button class="btn">Reboot</button></div>
+        </div>
+        <!-- stale -->
+        <div class="card device-card" style="opacity:.95">
+          <div class="row"><b>Airport — Gate B2</b><span class="dot stale"></span></div>
+          <div class="muted meta">TV · video wall node · last seen 18m ago</div>
+          <div class="snapshot" style="filter:saturate(.3)"><span class="muted">last-known frame (stale)</span></div>
+          <div class="row"><span class="badge stale">stale 18m</span><span class="muted meta">will purge @ 24h</span></div>
+          <div style="display:flex; gap:6px"><button class="btn" onclick="go('detail')">Open →</button><button class="btn" disabled title="requires online">Reboot (offline)</button></div>
+        </div>
+        <!-- offline -->
+        <div class="card device-card" style="opacity:.9">
+          <div class="row"><b>Pop-up — Truck TV</b><span class="dot off"></span></div>
+          <div class="muted meta">TV · offline · LAN fallback: unreachable</div>
+          <div class="snapshot" style="background:var(--muted-bg)"><span class="muted">no snapshot · offline</span></div>
+          <div class="row"><span class="badge off">offline 3h</span><span class="muted meta">queued ping</span></div>
+          <div style="display:flex; gap:6px"><button class="btn" onclick="go('detail')">Open →</button><button class="btn" disabled>Reboot</button></div>
+        </div>
+        <div class="card device-card">
+          <div class="row"><b>HQ — Lobby Tablet</b><span class="dot on"></span></div>
+          <div class="muted meta">Tablet · wayfinding · check-in</div>
+          <div class="snapshot"><span class="muted">snapshot · directory</span></div>
+          <div class="row"><span class="badge fresh">fresh 9s</span><span class="muted meta">hb 9s</span></div>
+          <div style="display:flex; gap:6px"><button class="btn" onclick="go('detail')">Open →</button><button class="btn">Reboot</button></div>
+        </div>
+      </div>
+      <p class="note">Phone: single-column grid above. Tablet ≥768px: same grid but device tap opens detail in the <b>two-pane</b> pattern (see Screen 2). Never fake green — stale/ offline badges are mandatory (SQLite 5m/24h).</p>
+    </section>
+
+    <!-- 2 Device detail -->
+    <section id="screen-detail" class="screen" aria-label="Device detail">
+      <div class="two-pane">
+        <div class="pane-left">
+          <div class="card">
+            <div class="card-hd"><h3>Fleet</h3><span class="muted" style="font-size:11px">tap to preview →</span></div>
+            <div class="card-bd">
+              <ul class="list">
+                <li class="list-item active"><span class="dot on"></span><span class="avatar">TV</span><div style="flex:1"><b>Downtown — Window #1</b><div class="muted" style="font-size:11px">online · fresh 12s</div></div><span class="badge fresh">live</span></li>
+                <li class="list-item"><span class="dot stale"></span><span class="avatar">TV</span><div style="flex:1"><b>Airport — Gate B2</b><div class="muted" style="font-size:11px">stale 18m</div></div><span class="badge stale">stale</span></li>
+                <li class="list-item"><span class="dot on"></span><span class="avatar">◧</span><div style="flex:1"><b>Mall — Counter Tablet</b><div class="muted" style="font-size:11px">online</div></div><span class="badge fresh">live</span></li>
+                <li class="list-item"><span class="dot off"></span><span class="avatar">TV</span><div style="flex:1"><b>Pop-up — Truck TV</b><div class="muted" style="font-size:11px">offline 3h</div></div><span class="badge off">off</span></li>
+              </ul>
+              <p class="muted" style="font-size:11px; margin:8px 0 0">Tablet ≥768px: this list stays visible (left pane). Phone: list is Screen 1; detail pushes full-screen.</p>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex; flex-direction:column; gap:12px">
+          <div class="card">
+            <div class="card-hd">
+              <h3>Downtown — Window #1 <span class="muted" style="font-weight:500">· TV · 1920×1080 · kiosk</span></h3>
+              <span style="display:flex; gap:6px; align-items:center"><span class="dot on"></span><span class="badge fresh">fresh 12s</span></span>
+            </div>
+            <div class="card-bd" style="display:flex; flex-direction:column; gap:12px">
+              <div class="snapshot"><button class="play">▶</button><span style="position:absolute; bottom:8px; left:8px; background:rgba(0,0,0,.6); color:#fff; padding:3px 7px; border-radius:6px; font-size:11px">live snapshot · tap to refresh</span></div>
+              <div class="chipbar">
+                <span class="chip">play: promo-loop v42</span><span class="chip">NTP ✓ 0.8 ms</span><span class="chip">storage 62%</span><span class="chip">uptime 14d</span>
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap">
+                <button class="btn primary">▶ Play</button>
+                <button class="btn">⏹ Stop</button>
+                <button class="btn">↻ Reboot (queued → ack)</button>
+                <button class="btn ghost">⟲ Refresh snapshot</button>
+              </div>
+              <div style="display:grid; gap:8px; grid-template-columns: repeat(3,1fr)">
+                <div class="card" style="box-shadow:none"><div class="card-bd" style="padding:10px"><div class="muted" style="font-size:11px">Heartbeat</div><b>12s ago</b><div class="muted" style="font-size:11px">interval 30s</div></div></div>
+                <div class="card" style="box-shadow:none"><div class="card-bd" style="padding:10px"><div class="muted" style="font-size:11px">LAN fallback</div><b>reachable</b><div class="muted" style="font-size:11px">desktop.local:9090</div></div></div>
+                <div class="card" style="box-shadow:none"><div class="card-bd" style="padding:10px"><div class="muted" style="font-size:11px">RBAC</div><b>owner</b><div class="muted" style="font-size:11px">reboot allowed</div></div></div>
+              </div>
+              <div class="note">Reboot: <span class="kbd">POST /api/v1/fleet/:id/reboot</span> → SaaS queue → agent polls · fallback <span class="kbd">http://desktop:9090</span> · queued with backoff when offline. Staleness: <b>stale_after 5m, delete 24h, sweep 10m</b>.</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-hd"><h3>Recent events</h3><span class="muted" style="font-size:11px">device.status · fleet.alert</span></div>
+            <div class="card-bd" style="display:flex; flex-direction:column; gap:8px">
+              <div class="alert"><span>✔</span><div><b>Content sync ok</b><div class="muted">promo-loop v42 applied · 2m ago</div></div></div>
+              <div class="alert"><span>●</span><div><b>Heartbeat</b><div class="muted">hb 12s · SQLite last-known updated</div></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3 Alerts -->
+    <section id="screen-alerts" class="screen" aria-label="Alerts">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px">
+        <div class="kpi">Alerts <small>· push inbox · FCM</small></div>
+        <div style="display:flex; gap:6px"><button class="btn">Mark all read</button><button class="btn ghost">Settings</button></div>
+      </div>
+      <div style="display:flex; flex-direction:column; gap:10px">
+        <div class="alert critical"><span>⚠</span><div style="flex:1"><b>Device offline — Pop-up Truck TV</b><div class="muted">No heartbeat for 3h · last-known stale, will purge at 24h · queued ping · <a href="#">view device →</a></div></div><span class="badge off">3h ago</span></div>
+        <div class="alert"><span>◷</span><div style="flex:1"><b>Stale warning — Airport Gate B2</b><div class="muted">Stale 18m (threshold 5m) · LAN fallback unreachable · check NTP / WiFi</div></div><span class="badge stale">18m</span></div>
+        <div class="alert"><span>✉</span><div style="flex:1"><b>Push: content deployed</b><div class="muted">promo-loop v42 pushed to 3 screens by <b>admin@acme</b> · <a href="#">audit log</a></div></div><span class="badge fresh">2m</span></div>
+        <div class="alert"><span>ℹ</span><div style="flex:1"><b>FCM token refreshed</b><div class="muted">mobile_push_token updated · <span class="kbd">POST /api/v1/push/send</span> ready</div></div><span class="badge fresh">1h</span></div>
+      </div>
+      <div class="card" style="margin-top:12px">
+        <div class="card-hd"><h3>Notification rules</h3><span class="pill">per device / group</span></div>
+        <div class="card-bd" style="display:flex; flex-direction:column; gap:8px">
+          <label style="display:flex; gap:8px; align-items:center"><input type="checkbox" checked> Offline &gt; 5m → push</label>
+          <label style="display:flex; gap:8px; align-items:center"><input type="checkbox" checked> Sync failure → inbox</label>
+          <label style="display:flex; gap:8px; align-items:center"><input type="checkbox"> Storage &gt; 85% → alert</label>
+          <div class="note">Push via <span class="kbd">FCM</span> → <span class="kbd">mobile_push_token</span> (Secret) → <span class="kbd">POST /api/v1/push/send</span>. In-app inbox mirrors FCM; offline banner never fakes green.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 Emergency override -->
+    <section id="screen-override" class="screen" aria-label="Emergency override">
+      <div class="card" style="border-color:var(--danger); border-width:2px">
+        <div class="card-hd" style="background:#fef2f2; border-bottom-color:#fecaca; color:#7f1d1d">
+          <h3>⚠ Emergency override — broadcast to fleet</h3>
+          <span class="badge" style="background:#dc2626;color:#fff;border-color:#dc2626">RBAC: owner/admin only</span>
+        </div>
+        <div class="card-bd" style="display:flex; flex-direction:column; gap:12px">
+          <div class="alert critical" style="margin:0"><span>⚠</span><div><b>Replaces all scheduled content immediately</b> on selected displays. Requires <b>online</b> confirm + audit log. Offline attempts are blocked.</div></div>
+
+          <div class="split">
+            <div>
+              <label class="muted" style="font-weight:600">Targets</label>
+              <div style="display:flex; flex-direction:column; gap:6px; margin-top:6px">
+                <label style="display:flex; gap:8px; align-items:center"><input type="checkbox" checked> All 12 devices</label>
+                <label style="display:flex; gap:8px; align-items:center"><input type="checkbox"> Downtown only (3)</label>
+                <label style="display:flex; gap:8px; align-items:center"><input type="checkbox"> Mall only (2)</label>
+              </div>
+            </div>
+            <div>
+              <label class="muted" style="font-weight:600">Banner message</label>
+              <textarea class="field" rows="3" placeholder="e.g. Store closing early today — 5 PM …">Store closing early today — 5 PM. Thank you.</textarea>
+            </div>
+          </div>
+
+          <div style="background:var(--muted-bg); border:1px solid var(--border); border-radius:12px; padding:12px">
+            <div class="muted" style="font-weight:600; margin-bottom:6px">Type <span class="kbd">CONFIRM</span> to enable override</div>
+            <div style="display:flex; gap:8px">
+              <input id="confirmInput" class="field" placeholder="Type CONFIRM" autocomplete="off" style="max-width:220px">
+              <button id="overrideBtn" class="btn danger" disabled>Broadcast override</button>
+              <button class="btn">Cancel</button>
+            </div>
+            <div class="hint">After broadcast: SaaS queue → agents poll → displays show banner until you <b>Clear override</b>. Every override is audited (who/when/targets/message).</div>
+          </div>
+
+          <div class="note">Requires online — <span class="kbd">CONFIRM</span> gate prevents accidental fleet-wide takeover. Offline → blocked with banner (never queue override).</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5 Pairing -->
+    <section id="screen-pairing" class="screen" aria-label="Pairing settings">
+      <div class="split">
+        <div class="card">
+          <div class="card-hd"><h3>License + tenant</h3><span class="pill">auth</span></div>
+          <div class="card-bd" style="display:flex; flex-direction:column; gap:12px">
+            <div>
+              <label class="muted" style="font-weight:600">License key (tenant identity)</label>
+              <input class="field" placeholder="SM-XXXX-XXXX-XXXX" value="SM-ACME-9K2Q-7PL1">
+              <div class="hint">→ <span class="kbd">POST /api/v1/auth/tenant {license}</span> → JWT → <span class="kbd">GET /fleet/devices</span>. Stored as tenant identity (MEMORY model).</div>
+            </div>
+            <div style="display:flex; gap:8px">
+              <button class="btn primary">Verify license</button>
+              <button class="btn">Log out</button>
+            </div>
+            <div style="border-top:1px solid var(--border); padding-top:12px">
+              <div class="muted" style="font-weight:600">Deeplink fallback</div>
+              <div class="hint"><span class="kbd">https://signagemaster.app/pair?c=...</span> — if app not installed, opens store then pairs on first launch.</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-hd"><h3>QR pairing — add desktop player</h3><span class="pill">pending_pairing_code → bind</span></div>
+          <div class="card-bd" style="display:flex; flex-direction:column; gap:12px">
+            <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap">
+              <div class="qr">QR scan<br><span class="muted">Desktop shows<br><b>pairingCode</b><br>(agent :9090)</span></div>
+              <div style="flex:1; min-width:180px">
+                <div class="muted">Scan the code shown on the desktop player's pairing screen. The code encodes <span class="kbd">pairingCode</span> + endpoint.</div>
+                <div style="display:flex; gap:8px; margin-top:8px"><button class="btn primary">Scan QR</button><button class="btn">Enter code manually</button></div>
+                <div class="hint">Unauth scan → save <span class="kbd">pending_pairing_code</span> → Register/Login → <span class="kbd">POST /api/v1/tenants/bind {license, pairingCode}</span> → JWT refresh.</div>
+              </div>
+            </div>
+            <div>
+              <label class="muted" style="font-weight:600">Pending pairing code</label>
+              <input class="field" placeholder="paste pairingCode…" value="pair_9k2Q7pL1x…">
+            </div>
+            <button class="btn primary">Bind to tenant</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="card-hd"><h3>Settings</h3><span class="pill">local + push</span></div>
+        <div class="card-bd" style="display:grid; gap:12px">
+          <div style="display:flex; gap:12px; flex-wrap:wrap">
+            <div style="flex:1; min-width:200px"><div class="muted" style="font-weight:600">FCM push token</div><div class="kbd" style="display:block; margin-top:6px; word-break:break-all">fcm:ExponentPushToken[…Qp9x] · synced to mobile_push_token (Secret)</div></div>
+            <div style="flex:1; min-width:200px"><div class="muted" style="font-weight:600">Offline cache</div><div class="muted">SQLite last-known · <b>stale 5m</b> · <b>purge 24h</b> · sweep 10m · LAN fallback: <span class="kbd">desktop.local:9090</span></div></div>
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap">
+            <span class="chip">Suite: signage + sme</span>
+            <span class="chip">feature: enable_mobile_companion</span>
+            <span class="chip">Heartbeat 30s</span>
+            <span class="chip">Pro gate for bind</span>
+          </div>
+          <div class="note">Build: <span class="kbd">com.signagemaster.companion</span> · AAB (Play) + APK (adb) · single adaptive binary · FCM + RBAC (read = all members, write = owner/admin) · offline banner never fakes green.</div>
+        </div>
+      </div>
+    </section>
+
+    <p class="note" style="text-align:center; margin-top:14px">
+      Wireframe v1 · 5 screens · phone &lt;768px single-col · tablet ≥768px two-pane · theme vars <span class="kbd">--foreground</span> <span class="kbd">--accent</span> · Source: <span class="kbd">docs/specs/COMPANION-SPEC.md</span> + <span class="kbd">report.md §§1.1–1.4, 2.1, 8.2–8.3</span>
+    </p>
+  </main>
+
+<script>
+  const tabs = document.querySelectorAll('.tab');
+  const screens = document.querySelectorAll('.screen');
+  function go(id){
+    tabs.forEach(t => t.classList.toggle('active', t.dataset.screen===id));
+    screens.forEach(s => s.classList.toggle('active', s.id==='screen-'+id));
+    history.replaceState(null,'','#'+id);
+    window.scrollTo({top:0, behavior:'smooth'});
+  }
+  tabs.forEach(t => t.addEventListener('click', () => go(t.dataset.screen)));
+  // hash routing
+  const h = location.hash.replace('#','');
+  if(h && document.getElementById('screen-'+h)) go(h);
+  // CONFIRM gate
+  const inp = document.getElementById('confirmInput');
+  const btn = document.getElementById('overrideBtn');
+  if(inp && btn){
+    inp.addEventListener('input', () => { btn.disabled = inp.value.trim() !== 'CONFIRM'; });
+  }
+  // demo offline toggle: double-click header
+  document.querySelector('.topbar').addEventListener('dblclick', () => {
+    const b = document.getElementById('offlineBanner');
+    b.style.display = b.style.display==='none' ? 'flex' : 'none';
+  });
+</script>
+</body>
+</html>

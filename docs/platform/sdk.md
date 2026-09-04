@@ -2,7 +2,7 @@
 
 # SDK — signage-source-sdk
 
-`master/sdk/signage-source-sdk/` is a **standalone TypeScript package** (`@signsync/source-sdk`)
+`master/sdk/signage-source-sdk/` is a **standalone TypeScript package** (`@signsync/source-sdk` — archived: signsync; new code uses `@signagemaster/source-sdk`)
 for authoring signage channel sources. It is home-grown (no Stremio code) and reusable by any
 app, including Master.
 
