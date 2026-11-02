@@ -79,7 +79,8 @@ impl WindowManager {
 
     pub fn focus(&self, label: &str) -> Result<(), AppError> {
         if let Some(w) = self.app.get_webview_window(label) {
-            w.set_focus().map_err(|e| AppError::Internal(e.to_string()))?;
+            w.set_focus()
+                .map_err(|e| AppError::Internal(e.to_string()))?;
         }
         Ok(())
     }

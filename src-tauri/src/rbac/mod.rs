@@ -70,8 +70,7 @@ impl RbacEngine {
                 Ok(Role {
                     id: r.get::<_, String>(0)?,
                     name: r.get::<_, String>(1)?,
-                    entitlements: serde_json::from_str(&r.get::<_, String>(2)?)
-                        .unwrap_or_default(),
+                    entitlements: serde_json::from_str(&r.get::<_, String>(2)?).unwrap_or_default(),
                 })
             })
             .map_err(|e| AppError::Internal(format!("rbac query: {e}")))?;
@@ -157,9 +156,10 @@ impl RbacEngine {
             .query_map(rusqlite::params![actor_id], |r| r.get::<_, String>(0))
             .map_err(|e| AppError::Internal(format!("rbac check query: {e}")))?;
         for row in rows {
-            let ents: Vec<String> =
-                serde_json::from_str(&row.map_err(|e| AppError::Internal(format!("rbac check row: {e}")))?)
-                    .unwrap_or_default();
+            let ents: Vec<String> = serde_json::from_str(
+                &row.map_err(|e| AppError::Internal(format!("rbac check row: {e}")))?,
+            )
+            .unwrap_or_default();
             if ents.iter().any(|f| f == feature) {
                 return Ok(true);
             }

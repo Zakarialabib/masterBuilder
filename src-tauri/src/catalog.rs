@@ -92,7 +92,11 @@ fn manifest_to_entry(manifest: &ModuleManifest, installed: bool) -> CatalogEntry
         tables: manifest.tables.iter().map(|t| t.name.clone()).collect(),
         events: manifest.events.iter().map(|e| e.name.clone()).collect(),
         capabilities: manifest.capabilities.iter().map(cap_id).collect(),
-        config_keys: manifest.config_fields.iter().map(|c| c.key.clone()).collect(),
+        config_keys: manifest
+            .config_fields
+            .iter()
+            .map(|c| c.key.clone())
+            .collect(),
         manifest_url: None,
     }
 }
@@ -144,8 +148,7 @@ fn install_manifest(
     // `useUi.devMode`) opens the dev exception; otherwise unsigned/invalid
     // manifests are rejected outright.
     let dev_mode = state.config.get_flag("dev_mode").unwrap_or(false);
-    verify_catalog_manifest(&manifest, &dev_keyring(), dev_mode)
-        .map_err(AppError::Forbidden)?;
+    verify_catalog_manifest(&manifest, &dev_keyring(), dev_mode).map_err(AppError::Forbidden)?;
     let id = manifest.id.clone();
     let manifests_dir = state.manifests_dir.clone();
     std::fs::create_dir_all(&manifests_dir)

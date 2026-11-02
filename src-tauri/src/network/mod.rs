@@ -121,7 +121,10 @@ impl NetworkService {
             || content_type.contains("json")
             || content_type.contains("xml")
         {
-            (String::from_utf8_lossy(&bytes).to_string(), "text".to_string())
+            (
+                String::from_utf8_lossy(&bytes).to_string(),
+                "text".to_string(),
+            )
         } else {
             (base64_engine_encode(&bytes), "base64".to_string())
         };

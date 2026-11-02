@@ -10,8 +10,8 @@
 
 use crate::db::DbPool;
 use crate::error::AppError;
-use serde::{Deserialize, Serialize};
 use parking_lot::RwLock;
+use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -111,22 +111,18 @@ impl EntitlementEngine {
 
     fn load(pool: &DbPool) -> Option<LicenseStatus> {
         let conn = pool.get().ok()?;
-        conn.query_row(
-            "SELECT key, tier FROM license WHERE id = 1",
-            [],
-            |r| {
-                Ok(LicenseStatus {
-                    key: r.get::<_, Option<String>>(0)?,
-                    tier: match r.get::<_, String>(1)?.as_str() {
-                        "basic" => Tier::Basic,
-                        "pro" => Tier::Pro,
-                        "enterprise" => Tier::Enterprise,
-                        _ => Tier::Free,
-                    },
-                    active: true,
-                })
-            },
-        )
+        conn.query_row("SELECT key, tier FROM license WHERE id = 1", [], |r| {
+            Ok(LicenseStatus {
+                key: r.get::<_, Option<String>>(0)?,
+                tier: match r.get::<_, String>(1)?.as_str() {
+                    "basic" => Tier::Basic,
+                    "pro" => Tier::Pro,
+                    "enterprise" => Tier::Enterprise,
+                    _ => Tier::Free,
+                },
+                active: true,
+            })
+        })
         .ok()
     }
 
@@ -153,8 +149,9 @@ impl EntitlementEngine {
     /// Activate a license key. Returns the resolved status or an error for a
     /// malformed key.
     pub fn activate(&self, key: &str) -> Result<LicenseStatus, AppError> {
-        let tier = Tier::from_key(key)
-            .ok_or_else(|| AppError::InvalidInput("license key must be TIER-XXXX (e.g. PRO-ABCD)".into()))?;
+        let tier = Tier::from_key(key).ok_or_else(|| {
+            AppError::InvalidInput("license key must be TIER-XXXX (e.g. PRO-ABCD)".into())
+        })?;
         let status = LicenseStatus {
             tier,
             key: Some(key.to_string()),

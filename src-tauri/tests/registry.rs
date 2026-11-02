@@ -3,8 +3,10 @@
 //! temp manifest directory so it never touches the real `module-manifests/`.
 
 use master::modules::ModuleRegistry;
-use master_modules::manifest::{ManifestSignature, dev_keyring, dev_signing_key, sign_manifest};
-use master_modules::{Capability, ModuleClassification, ModuleManifest, ModuleRequest, ModuleStatus};
+use master_modules::manifest::{dev_keyring, dev_signing_key, sign_manifest, ManifestSignature};
+use master_modules::{
+    Capability, ModuleClassification, ModuleManifest, ModuleRequest, ModuleStatus,
+};
 use std::sync::Arc;
 
 fn temp_db() -> master::db::DbPool {
@@ -12,7 +14,8 @@ fn temp_db() -> master::db::DbPool {
         .duration_since(std::time::UNIX_EPOCH)
         .map(|d| d.as_nanos())
         .unwrap_or(0);
-    let dir = std::env::temp_dir().join(format!("master_test_db_{}_{}", std::process::id(), unique));
+    let dir =
+        std::env::temp_dir().join(format!("master_test_db_{}_{}", std::process::id(), unique));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("test.db");
@@ -30,7 +33,10 @@ fn write_manifest(dir: &std::path::Path, name: &str, manifest: &ModuleManifest, 
     } else {
         None
     };
-    let final_manifest = ModuleManifest { signature: sig, ..manifest.clone() };
+    let final_manifest = ModuleManifest {
+        signature: sig,
+        ..manifest.clone()
+    };
     let json = serde_json::to_vec(&final_manifest).expect("re-serialize");
     std::fs::write(dir.join(format!("{name}.json")), json).expect("write manifest");
 }
@@ -76,7 +82,11 @@ fn open_mode_loads_unsigned_manifests() {
 
     let reg = ModuleRegistry::new(pool, cfg, lic);
     reg.scan(&dir);
-    assert_eq!(reg.list().len(), 1, "unsigned manifest should load in open mode");
+    assert_eq!(
+        reg.list().len(),
+        1,
+        "unsigned manifest should load in open mode"
+    );
     assert_eq!(reg.status("unsigned_a"), Some(ModuleStatus::Registered));
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -98,8 +108,16 @@ fn enforced_mode_quarantines_unsigned() {
 
     let reg = ModuleRegistry::new(pool, cfg, lic);
     reg.scan(&dir);
-    assert_eq!(reg.status("good"), Some(ModuleStatus::Registered), "signed loads");
-    assert_eq!(reg.status("bad"), Some(ModuleStatus::Failed), "unsigned quarantined");
+    assert_eq!(
+        reg.status("good"),
+        Some(ModuleStatus::Registered),
+        "signed loads"
+    );
+    assert_eq!(
+        reg.status("bad"),
+        Some(ModuleStatus::Failed),
+        "unsigned quarantined"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -122,7 +140,11 @@ fn always_active_modules_start_at_boot() {
     let reg = ModuleRegistry::new(pool, cfg, lic);
     reg.scan(&dir);
     reg.start_active();
-    assert_eq!(reg.status("auto"), Some(ModuleStatus::Active), "always_active starts");
+    assert_eq!(
+        reg.status("auto"),
+        Some(ModuleStatus::Active),
+        "always_active starts"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -169,7 +191,11 @@ fn notes_module_provisions_and_seeds_table() {
     let reg = ModuleRegistry::new(pool.clone(), cfg, lic);
     reg.scan(&dir);
     reg.start_active();
-    assert_eq!(reg.status("notes"), Some(ModuleStatus::Active), "notes module active");
+    assert_eq!(
+        reg.status("notes"),
+        Some(ModuleStatus::Active),
+        "notes module active"
+    );
 
     // The table must now exist and contain the seeded welcome row.
     let conn = pool.get().expect("pool");
@@ -180,8 +206,18 @@ fn notes_module_provisions_and_seeds_table() {
 
     // And we can read it back through the capability-bus query path.
     let mut qconn = pool.get().expect("pool");
-    let res = query(&mut qconn, &QueryRequest { table: "notes".into(), filters: vec![], order_by: String::new(), desc: false, limit: 100, offset: 0 })
-        .expect("query notes");
+    let res = query(
+        &mut qconn,
+        &QueryRequest {
+            table: "notes".into(),
+            filters: vec![],
+            order_by: String::new(),
+            desc: false,
+            limit: 100,
+            offset: 0,
+        },
+    )
+    .expect("query notes");
     assert!(!res.rows.is_empty(), "notes query returns rows");
     let _ = std::fs::remove_dir_all(&dir);
 }

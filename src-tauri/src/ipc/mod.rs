@@ -2,10 +2,10 @@
 //! `tauri-specta` generates a typed discriminated union on the TS side.
 
 use crate::app_state::AppState;
+use crate::automation::{AutomationRule, WebhookEndpoint};
 use crate::error::AppError;
 use master_modules::model::ModelDef;
 use master_modules::{ModuleInfo, ModuleStatus};
-use crate::automation::{AutomationRule, WebhookEndpoint};
 use serde::{Deserialize, Serialize};
 
 #[tauri::command]
@@ -88,7 +88,9 @@ pub fn log_event(
 // ---- Config ----
 
 #[tauri::command]
-pub async fn config_get(state: tauri::State<'_, AppState>) -> Result<crate::config::AppConfig, AppError> {
+pub async fn config_get(
+    state: tauri::State<'_, AppState>,
+) -> Result<crate::config::AppConfig, AppError> {
     require_feature(&state, &current_actor(&state), "config:read")?;
     state.config.load()
 }
@@ -120,10 +122,7 @@ pub async fn auth_login(
 }
 
 #[tauri::command]
-pub async fn auth_logout(
-    token: String,
-    state: tauri::State<'_, AppState>,
-) -> Result<(), AppError> {
+pub async fn auth_logout(token: String, state: tauri::State<'_, AppState>) -> Result<(), AppError> {
     let provider = state.auth.provider.clone();
     provider.logout(&token).await?;
     *state.auth.current.write() = None;
@@ -148,11 +147,12 @@ pub struct UserSummary {
 }
 
 #[tauri::command]
-pub async fn user_list(
-    state: tauri::State<'_, AppState>,
-) -> Result<Vec<UserSummary>, AppError> {
+pub async fn user_list(state: tauri::State<'_, AppState>) -> Result<Vec<UserSummary>, AppError> {
     require_feature(&state, &current_actor(&state), "rbac:admin")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     let mut stmt = conn
         .prepare("SELECT id, username, tenant_id, role FROM users ORDER BY username")
         .map_err(|e| AppError::Database(e.to_string()))?;
@@ -182,10 +182,13 @@ pub async fn user_create(
     state: tauri::State<'_, AppState>,
 ) -> Result<UserSummary, AppError> {
     require_feature(&state, &current_actor(&state), "rbac:admin")?;
-    let hash = crate::auth::LocalProvider::hash(&password)
-        .map_err(|e| AppError::Auth(e.to_string()))?;
+    let hash =
+        crate::auth::LocalProvider::hash(&password).map_err(|e| AppError::Auth(e.to_string()))?;
     let now = chrono::Utc::now().to_rfc3339();
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     conn.execute(
         "INSERT INTO users (id, username, password_hash, tenant_id, role, created_at, updated_at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
@@ -201,7 +204,11 @@ pub async fn user_create(
     )
     .map_err(|e| AppError::Database(e.to_string()))?;
     let id: String = conn
-        .query_row("SELECT id FROM users WHERE username = ?1", [username.clone()], |r| r.get(0))
+        .query_row(
+            "SELECT id FROM users WHERE username = ?1",
+            [username.clone()],
+            |r| r.get(0),
+        )
         .map_err(|e| AppError::Database(e.to_string()))?;
     Ok(UserSummary {
         id,
@@ -218,7 +225,10 @@ pub async fn user_set_tenant(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "rbac:admin")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     conn.execute(
         "UPDATE users SET tenant_id = ?1, updated_at = ?2 WHERE id = ?3 OR username = ?3",
         rusqlite::params![tenant_id, chrono::Utc::now().to_rfc3339(), user_id],
@@ -234,7 +244,10 @@ pub async fn user_set_role(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "rbac:admin")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     conn.execute(
         "UPDATE users SET role = ?1, updated_at = ?2 WHERE id = ?3 OR username = ?3",
         rusqlite::params![role, chrono::Utc::now().to_rfc3339(), user_id],
@@ -244,7 +257,9 @@ pub async fn user_set_role(
 }
 
 #[tauri::command]
-pub async fn auth_force_change_required(state: tauri::State<'_, AppState>) -> Result<bool, AppError> {
+pub async fn auth_force_change_required(
+    state: tauri::State<'_, AppState>,
+) -> Result<bool, AppError> {
     require_feature(&state, &current_actor(&state), "auth:read")?;
     use crate::db::kv_get;
     let conn = match state.db.get() {
@@ -268,7 +283,10 @@ pub async fn proxy_content(
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::network::ProxyContentResult, AppError> {
     require_feature(&state, &current_actor(&state), "proxy:use")?;
-    state.network.proxy_content(&url, max_age, force.unwrap_or(false)).await
+    state
+        .network
+        .proxy_content(&url, max_age, force.unwrap_or(false))
+        .await
 }
 
 // ---- Queue ----
@@ -339,7 +357,10 @@ pub async fn module_manifest(
         .modules
         .manifest(&id)
         .ok_or_else(|| AppError::NotFound(format!("module '{id}'")))?;
-    let status = state.modules.status(&id).unwrap_or(master_modules::ModuleStatus::Registered);
+    let status = state
+        .modules
+        .status(&id)
+        .unwrap_or(master_modules::ModuleStatus::Registered);
     Ok(ModuleDetail {
         id: manifest.id.clone(),
         name: manifest.name.clone(),
@@ -347,7 +368,11 @@ pub async fn module_manifest(
         description: manifest.description.clone(),
         classification: manifest.classification,
         status,
-        capabilities: manifest.capabilities.iter().map(|c| format!("{c:?}").to_lowercase()).collect(),
+        capabilities: manifest
+            .capabilities
+            .iter()
+            .map(|c| format!("{c:?}").to_lowercase())
+            .collect(),
         tables: manifest.tables.iter().map(|t| t.name.clone()).collect(),
         events: manifest.events.iter().map(|e| e.name.clone()).collect(),
         config_fields: manifest.config_fields.clone(),
@@ -403,10 +428,7 @@ pub async fn model_get(
 }
 
 #[tauri::command]
-pub async fn model_save(
-    def: ModelDef,
-    state: tauri::State<'_, AppState>,
-) -> Result<(), AppError> {
+pub async fn model_save(def: ModelDef, state: tauri::State<'_, AppState>) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "model:write")?;
     state.models.save(&def)
 }
@@ -418,14 +440,13 @@ pub async fn model_ensure_table(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "model:write")?;
-    state.models.ensure_table(&id, drop_if_exists.unwrap_or(false))
+    state
+        .models
+        .ensure_table(&id, drop_if_exists.unwrap_or(false))
 }
 
 #[tauri::command]
-pub async fn model_delete(
-    id: String,
-    state: tauri::State<'_, AppState>,
-) -> Result<(), AppError> {
+pub async fn model_delete(id: String, state: tauri::State<'_, AppState>) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "model:write")?;
     state.models.delete(&id)
 }
@@ -476,10 +497,7 @@ pub async fn webhook_save(
 }
 
 #[tauri::command]
-pub async fn webhook_delete(
-    id: String,
-    state: tauri::State<'_, AppState>,
-) -> Result<(), AppError> {
+pub async fn webhook_delete(id: String, state: tauri::State<'_, AppState>) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "automation:write")?;
     state.automation.delete_webhook(&id)
 }
@@ -556,7 +574,10 @@ pub async fn docs_list(state: tauri::State<'_, AppState>) -> Result<Vec<String>,
 }
 
 #[tauri::command]
-pub async fn docs_read(name: String, state: tauri::State<'_, AppState>) -> Result<String, AppError> {
+pub async fn docs_read(
+    name: String,
+    state: tauri::State<'_, AppState>,
+) -> Result<String, AppError> {
     require_feature(&state, &current_actor(&state), "docs:read")?;
     // basename only — block traversal
     let base = std::path::Path::new(&name)
@@ -595,10 +616,7 @@ pub async fn module_ensure_active(
 }
 
 #[tauri::command]
-pub async fn module_start(
-    id: String,
-    state: tauri::State<'_, AppState>,
-) -> Result<(), AppError> {
+pub async fn module_start(id: String, state: tauri::State<'_, AppState>) -> Result<(), AppError> {
     // RBAC is now *enforced*: the actor is the logged-in user (if any), so a
     // non-admin session is denied unless it holds `module:control`. Pre-login /
     // boot flows have no session and fall back to the superuser admin actor.
@@ -607,19 +625,13 @@ pub async fn module_start(
 }
 
 #[tauri::command]
-pub async fn module_stop(
-    id: String,
-    state: tauri::State<'_, AppState>,
-) -> Result<(), AppError> {
+pub async fn module_stop(id: String, state: tauri::State<'_, AppState>) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "module:control")?;
     state.modules.stop(&id)
 }
 
 #[tauri::command]
-pub async fn module_restart(
-    id: String,
-    state: tauri::State<'_, AppState>,
-) -> Result<(), AppError> {
+pub async fn module_restart(id: String, state: tauri::State<'_, AppState>) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "module:control")?;
     state.modules.restart(&id)
 }
@@ -753,11 +765,12 @@ pub async fn window_focus(
 // ---- Dynamic database (DatabaseBuilder / CrudBuilder) ----
 
 #[tauri::command]
-pub async fn db_list_tables(
-    state: tauri::State<'_, AppState>,
-) -> Result<Vec<String>, AppError> {
+pub async fn db_list_tables(state: tauri::State<'_, AppState>) -> Result<Vec<String>, AppError> {
     require_feature(&state, &current_actor(&state), "data:read")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::list_tables(&conn)
 }
 
@@ -767,7 +780,10 @@ pub async fn db_describe_table(
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::db::TableInfo, AppError> {
     require_feature(&state, &current_actor(&state), "data:read")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::describe_table(&conn, &table)
 }
 
@@ -777,7 +793,10 @@ pub async fn db_create_table(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "data:schema")?;
-    let mut conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let mut conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::create_table(&mut conn, &req)
 }
 
@@ -787,14 +806,20 @@ pub async fn db_drop_table(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "data:schema")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::drop_table(&conn, &table)
 }
 
 #[tauri::command]
 pub async fn db_reset(state: tauri::State<'_, AppState>) -> Result<u32, AppError> {
     require_feature(&state, &current_actor(&state), "system:admin")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::drop_all_tables(&conn)
 }
 
@@ -812,7 +837,10 @@ pub async fn db_select(
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::db::QueryResult, AppError> {
     require_feature(&state, &current_actor(&state), "data:read")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::select_rows(&conn, &table, limit.unwrap_or(50), offset.unwrap_or(0))
 }
 
@@ -822,7 +850,10 @@ pub async fn db_query(
     state: tauri::State<'_, AppState>,
 ) -> Result<crate::db::QueryResult, AppError> {
     require_feature(&state, &current_actor(&state), "data:read")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::query(&conn, &req)
 }
 
@@ -833,7 +864,10 @@ pub async fn db_insert(
     state: tauri::State<'_, AppState>,
 ) -> Result<u64, AppError> {
     require_feature(&state, &current_actor(&state), "data:write")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::insert_row(&conn, &table, &values)
 }
 
@@ -845,7 +879,10 @@ pub async fn db_update(
     state: tauri::State<'_, AppState>,
 ) -> Result<u64, AppError> {
     require_feature(&state, &current_actor(&state), "data:write")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::update_row(&conn, &table, id, &values)
 }
 
@@ -856,7 +893,10 @@ pub async fn db_delete(
     state: tauri::State<'_, AppState>,
 ) -> Result<u64, AppError> {
     require_feature(&state, &current_actor(&state), "data:write")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::delete_row(&conn, &table, id)
 }
 
@@ -866,7 +906,10 @@ pub async fn db_import_file(
     state: tauri::State<'_, AppState>,
 ) -> Result<DbImportResult, AppError> {
     require_feature(&state, &current_actor(&state), "data:write")?;
-    let mut conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let mut conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::import_file(&mut conn, &req)
 }
 
@@ -896,7 +939,10 @@ pub async fn block_save(
     state: tauri::State<'_, AppState>,
 ) -> Result<BlockRecord, AppError> {
     require_feature(&state, &current_actor(&state), "data:write")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     let now = chrono::Utc::now().to_rfc3339();
     let pos = position.unwrap_or(0);
     conn.execute(
@@ -926,7 +972,10 @@ pub async fn block_list(
     state: tauri::State<'_, AppState>,
 ) -> Result<Vec<BlockRecord>, AppError> {
     require_feature(&state, &current_actor(&state), "data:read")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     let mut stmt = if let Some(pid) = &page_id {
         conn.prepare(
             "SELECT id, type, title, content, meta, page_id, position, updated_at \
@@ -999,7 +1048,10 @@ pub async fn db_add_index(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "data:schema")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::add_index(&conn, &table, &name, &columns, unique.unwrap_or(false))
 }
 
@@ -1012,7 +1064,10 @@ pub async fn db_add_column(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "data:schema")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::add_column(&conn, &table, &column, &r#type, nullable.unwrap_or(true))
 }
 
@@ -1023,7 +1078,10 @@ pub async fn db_drop_column(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "data:schema")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::drop_column(&conn, &table, &column)
 }
 
@@ -1036,7 +1094,10 @@ pub async fn db_add_foreign_key(
     state: tauri::State<'_, AppState>,
 ) -> Result<(), AppError> {
     require_feature(&state, &current_actor(&state), "data:schema")?;
-    let conn = state.db.get().map_err(|e| AppError::Database(e.to_string()))?;
+    let conn = state
+        .db
+        .get()
+        .map_err(|e| AppError::Database(e.to_string()))?;
     crate::db::add_foreign_key(&conn, &table, &column, &ref_table, &ref_column)
 }
 

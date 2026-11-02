@@ -102,19 +102,28 @@ pub enum ModuleRequest {
     /// Run a structured read against the shared DB (see `assets`/CrudBuilder).
     DbQuery(crate::query::QueryRequest),
     /// Insert a row; returns the new row id.
-    DbInsert { table: String, values: HashMap<String, serde_json::Value> },
+    DbInsert {
+        table: String,
+        values: HashMap<String, serde_json::Value>,
+    },
     /// Provision/alter a table (CREATE/ALTER/DROP). Gated by `SchemaProvision`.
     ProvisionSchema(crate::model::TableSpec),
     /// Read a config value (key).
     ConfigGet { key: String },
     /// Persist a config value.
-    ConfigSet { key: String, value: serde_json::Value },
+    ConfigSet {
+        key: String,
+        value: serde_json::Value,
+    },
     /// Query an entitlement (feature → bool).
     Entitlement { feature: String },
     /// Emit a structured log line.
     Log { level: String, message: String },
     /// Publish an event on the bus.
-    Emit { name: String, payload: serde_json::Value },
+    Emit {
+        name: String,
+        payload: serde_json::Value,
+    },
     /// Pre-check a capability (deny-by-default; host returns `Allowed`).
     Can(Capability),
     /// Gate 2 (sidecar protocol v1): liveness/handshake probe. The host sends
@@ -138,7 +147,9 @@ pub enum ModuleResponse {
     /// Gate 2 (sidecar protocol v1): reply to `Ping`. Carries the sidecar's
     /// supported protocol version. Sidecars built against this SDK answer with
     /// `SIDECAR_PROTOCOL_VERSION`.
-    Pong { protocol_version: u32 },
+    Pong {
+        protocol_version: u32,
+    },
 }
 
 /// Capability bus handed to every module. Cheap to clone (Arc inside).
@@ -157,7 +168,12 @@ impl ModuleContext {
         sender: Arc<dyn ModuleTransport + Send + Sync>,
         caps: Arc<CapabilitySet>,
     ) -> Self {
-        Self { manifest, bus, sender, caps }
+        Self {
+            manifest,
+            bus,
+            sender,
+            caps,
+        }
     }
 
     /// Make a capability request to the host.
@@ -270,7 +286,9 @@ impl EventBus {
     }
 
     pub fn subscribe(&self, name: &str) -> EventReceiver {
-        let rx = EventReceiver { tx: Arc::new(Mutex::new(Vec::new())) };
+        let rx = EventReceiver {
+            tx: Arc::new(Mutex::new(Vec::new())),
+        };
         self.inner
             .lock()
             .unwrap()
@@ -293,7 +311,10 @@ impl EventBus {
         let subs = self.inner.lock().unwrap();
         if let Some(list) = subs.get(name) {
             for rx in list {
-                rx.tx.lock().unwrap().push((name.to_string(), payload.clone()));
+                rx.tx
+                    .lock()
+                    .unwrap()
+                    .push((name.to_string(), payload.clone()));
             }
         }
         // Snapshot the cross-cutting handlers while still under the subscriber
@@ -690,9 +711,7 @@ impl ModuleTransport for SidecarTransport {
         use std::io::BufRead;
         let mut reader = std::io::BufReader::new(stdout);
         let mut buf = String::new();
-        reader
-            .read_line(&mut buf)
-            .map_err(|e| e.to_string())?;
+        reader.read_line(&mut buf).map_err(|e| e.to_string())?;
         serde_json::from_str(buf.trim()).map_err(|e| e.to_string())
     }
 }

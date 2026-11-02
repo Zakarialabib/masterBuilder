@@ -16,7 +16,7 @@
 use crate::db::DbPool;
 use crate::error::AppError;
 use crate::network::NetworkService;
-use master_modules::module::{EventHandler, EventBus, ModuleRequest, ModuleTransport};
+use master_modules::module::{EventBus, EventHandler, ModuleRequest, ModuleTransport};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -34,11 +34,17 @@ pub struct WebhookEndpoint {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AutomationAction {
     /// Publish another event (event chaining / workflows).
-    Emit { name: String, payload: serde_json::Value },
+    Emit {
+        name: String,
+        payload: serde_json::Value,
+    },
     /// Call an arbitrary webhook URL.
     Webhook { url: String, secret: Option<String> },
     /// Insert a row into a (Model) table.
-    DbInsert { table: String, values: std::collections::HashMap<String, serde_json::Value> },
+    DbInsert {
+        table: String,
+        values: std::collections::HashMap<String, serde_json::Value>,
+    },
     /// Dispatch a capability request to a module (e.g. send mail, start job).
     ModuleRequest { req: ModuleRequest },
 }
@@ -81,31 +87,36 @@ impl AutomationEngine {
                     payload TEXT NOT NULL, at TEXT NOT NULL);",
             );
         }
-        Self { pool, network, bus, host }
+        Self {
+            pool,
+            network,
+            bus,
+            host,
+        }
     }
 
     // ── persistence helpers ──
 
     pub fn save_webhook(&self, w: &WebhookEndpoint) -> Result<(), AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         conn.execute(
             "INSERT INTO webhook_endpoints (id, event, url, secret, active)
              VALUES (?1,?2,?3,?4,?5)
              ON CONFLICT(id) DO UPDATE SET event=?2, url=?3, secret=?4, active=?5",
-            rusqlite::params![
-                w.id,
-                w.event,
-                w.url,
-                w.secret,
-                w.active as i64
-            ],
+            rusqlite::params![w.id, w.event, w.url, w.secret, w.active as i64],
         )
         .map_err(|e| AppError::Database(e.to_string()))?;
         Ok(())
     }
 
     pub fn list_webhooks(&self) -> Result<Vec<WebhookEndpoint>, AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         let mut stmt = conn
             .prepare("SELECT id, event, url, secret, active FROM webhook_endpoints ORDER BY event")
             .map_err(|e| AppError::Database(e.to_string()))?;
@@ -125,15 +136,22 @@ impl AutomationEngine {
     }
 
     pub fn delete_webhook(&self, id: &str) -> Result<(), AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         conn.execute("DELETE FROM webhook_endpoints WHERE id=?1", [id])
             .map_err(|e| AppError::Database(e.to_string()))?;
         Ok(())
     }
 
     pub fn save_rule(&self, rule: &AutomationRule) -> Result<(), AppError> {
-        let json = serde_json::to_string(&rule.actions).map_err(|e| AppError::Internal(e.to_string()))?;
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let json =
+            serde_json::to_string(&rule.actions).map_err(|e| AppError::Internal(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         conn.execute(
             "INSERT INTO automation_rules (id, name, trigger_event, active, actions)
              VALUES (?1,?2,?3,?4,?5)
@@ -151,15 +169,24 @@ impl AutomationEngine {
     }
 
     pub fn list_rules(&self) -> Result<Vec<AutomationRule>, AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         let mut stmt = conn
             .prepare("SELECT id, name, trigger_event, active, actions FROM automation_rules ORDER BY name")
             .map_err(|e| AppError::Database(e.to_string()))?;
         let rows = stmt
             .query_map([], |r| {
                 let actions: String = r.get(4)?;
-                let actions: Vec<AutomationAction> = serde_json::from_str(&actions)
-                    .map_err(|_| rusqlite::Error::InvalidColumnType(4, "actions".into(), rusqlite::types::Type::Text))?;
+                let actions: Vec<AutomationAction> =
+                    serde_json::from_str(&actions).map_err(|_| {
+                        rusqlite::Error::InvalidColumnType(
+                            4,
+                            "actions".into(),
+                            rusqlite::types::Type::Text,
+                        )
+                    })?;
                 Ok(AutomationRule {
                     id: r.get(0)?,
                     name: r.get(1)?,
@@ -174,14 +201,23 @@ impl AutomationEngine {
     }
 
     pub fn delete_rule(&self, id: &str) -> Result<(), AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         conn.execute("DELETE FROM automation_rules WHERE id=?1", [id])
             .map_err(|e| AppError::Database(e.to_string()))?;
         Ok(())
     }
 
-    pub fn recent_events(&self, limit: u32) -> Result<Vec<(String, serde_json::Value, String)>, AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+    pub fn recent_events(
+        &self,
+        limit: u32,
+    ) -> Result<Vec<(String, serde_json::Value, String)>, AppError> {
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         let mut stmt = conn
             .prepare("SELECT name, payload, at FROM event_log ORDER BY id DESC LIMIT ?1")
             .map_err(|e| AppError::Database(e.to_string()))?;
@@ -190,7 +226,8 @@ impl AutomationEngine {
                 let payload: String = r.get(1)?;
                 Ok((
                     r.get::<_, String>(0)?,
-                    serde_json::from_str::<serde_json::Value>(&payload).unwrap_or(serde_json::Value::Null),
+                    serde_json::from_str::<serde_json::Value>(&payload)
+                        .unwrap_or(serde_json::Value::Null),
                     r.get::<_, String>(2)?,
                 ))
             })
@@ -203,11 +240,7 @@ impl AutomationEngine {
         if let Ok(conn) = self.pool.get() {
             let _ = conn.execute(
                 "INSERT INTO event_log (name, payload, at) VALUES (?1,?2,?3)",
-                rusqlite::params![
-                    name,
-                    payload.to_string(),
-                    chrono::Utc::now().to_rfc3339()
-                ],
+                rusqlite::params![name, payload.to_string(), chrono::Utc::now().to_rfc3339()],
             );
         }
     }
@@ -252,7 +285,10 @@ impl EventHandler for AutomationEngine {
 
         // 1) webhook dispatch for matching active endpoints.
         if let Ok(endpoints) = self.list_webhooks() {
-            for ep in endpoints.into_iter().filter(|e| e.active && e.event == name) {
+            for ep in endpoints
+                .into_iter()
+                .filter(|e| e.active && e.event == name)
+            {
                 let net = self.network.clone();
                 let url = ep.url.clone();
                 let secret = ep.secret.clone();
@@ -267,7 +303,10 @@ impl EventHandler for AutomationEngine {
 
         // 2) automation rules for this trigger event.
         if let Ok(rules) = self.list_rules() {
-            for rule in rules.into_iter().filter(|r| r.active && r.trigger_event == name) {
+            for rule in rules
+                .into_iter()
+                .filter(|r| r.active && r.trigger_event == name)
+            {
                 for action in &rule.actions {
                     self.run_action(action);
                 }

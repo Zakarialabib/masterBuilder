@@ -14,8 +14,8 @@ pub mod error;
 pub mod ipc;
 pub mod licensing;
 pub mod logging;
-pub mod modules;
 pub mod models;
+pub mod modules;
 pub mod network;
 pub mod queue;
 pub mod rbac;
@@ -105,9 +105,13 @@ pub fn run() {
     }));
 
     // tracing subscriber with our ring layer.
-    let ring_layer = logging::RingLayer { buffer: logs.clone() };
+    let ring_layer = logging::RingLayer {
+        buffer: logs.clone(),
+    };
     tracing_subscriber::registry()
-        .with(tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
+        .with(
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
+        )
         .with(ring_layer)
         .init();
 
@@ -134,7 +138,9 @@ pub fn run() {
             // Auth seed
             let local = auth::LocalProvider::new(db.clone());
             let _force = local.ensure_default_user().map_err(|e| e.to_string())?;
-            let auth = Arc::new(auth::AuthState::new(Arc::new(local) as Arc<dyn auth::AuthProvider>));
+            let auth = Arc::new(auth::AuthState::new(
+                Arc::new(local) as Arc<dyn auth::AuthProvider>
+            ));
             let network = Arc::new(network::NetworkService::new());
             let queue = Arc::new(queue::QueueService::new());
             let windows = Arc::new(windows::WindowManager::new(handle.clone()));
@@ -162,7 +168,11 @@ pub fn run() {
             // licensing for the host capability transport.
             let manifests_dir = manifests_dir(&handle);
             let catalog_dir = catalog_dir(&handle);
-            let modules = Arc::new(ModuleRegistry::new(db.clone(), config.clone(), licensing.clone()));
+            let modules = Arc::new(ModuleRegistry::new(
+                db.clone(),
+                config.clone(),
+                licensing.clone(),
+            ));
             modules.scan(&manifests_dir);
             // Bring always-active / previously-active modules online so the
             // module system is live at boot (not just discovered).
@@ -191,7 +201,11 @@ pub fn run() {
             queue.start_worker("default", |payload| {
                 tracing::info!("processing job: {}", payload);
                 // Skeleton: accept any payload; real handlers do the work.
-                if payload.get("fail").and_then(|v| v.as_bool()).unwrap_or(false) {
+                if payload
+                    .get("fail")
+                    .and_then(|v| v.as_bool())
+                    .unwrap_or(false)
+                {
                     return Err("simulated failure".into());
                 }
                 Ok(())

@@ -6,7 +6,9 @@
 //! `Can` pre-check answers truthfully.
 
 use master::modules::CapabilityGate;
-use master_modules::module::{Capability, CapabilitySet, ModuleRequest, ModuleResponse, ModuleTransport};
+use master_modules::module::{
+    Capability, CapabilitySet, ModuleRequest, ModuleResponse, ModuleTransport,
+};
 
 /// A transport whose only job is to record what reached it. `DbInsert` is
 /// "allowed" (meaning the gate let it through); everything else errors so we
@@ -26,7 +28,12 @@ impl ModuleTransport for RecordingTransport {
     }
 }
 
-fn gate_with(caps: &[Capability]) -> (CapabilityGate, std::sync::Arc<std::sync::Mutex<Vec<ModuleRequest>>>) {
+fn gate_with(
+    caps: &[Capability],
+) -> (
+    CapabilityGate,
+    std::sync::Arc<std::sync::Mutex<Vec<ModuleRequest>>>,
+) {
     let hits = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let inner: std::sync::Arc<dyn ModuleTransport + Send + Sync> =
         std::sync::Arc::new(RecordingTransport { hits: hits.clone() });
@@ -44,7 +51,10 @@ fn denies_undeclared_capability() {
         values: Default::default(),
     });
     assert!(res.is_err(), "undeclared DbWrite must be denied");
-    assert!(hits.lock().unwrap().is_empty(), "inner transport must not be reached on denial");
+    assert!(
+        hits.lock().unwrap().is_empty(),
+        "inner transport must not be reached on denial"
+    );
 }
 
 #[test]
@@ -68,7 +78,10 @@ fn can_reflects_capability_set() {
         _ => panic!("Can must answer Allowed"),
     };
     assert!(allowed);
-    let denied = match gate.dispatch(ModuleRequest::Can(Capability::DbWrite)).unwrap() {
+    let denied = match gate
+        .dispatch(ModuleRequest::Can(Capability::DbWrite))
+        .unwrap()
+    {
         ModuleResponse::Allowed(b) => b,
         _ => panic!("Can must answer Allowed"),
     };
@@ -79,7 +92,10 @@ fn can_reflects_capability_set() {
 fn grant_all_allows_everything() {
     let (gate, _) = gate_with(&[Capability::All]);
     assert!(matches!(
-        gate.dispatch(ModuleRequest::DbInsert { table: "t".into(), values: Default::default() }),
+        gate.dispatch(ModuleRequest::DbInsert {
+            table: "t".into(),
+            values: Default::default()
+        }),
         Ok(ModuleResponse::RowId(1))
     ));
     assert!(matches!(
