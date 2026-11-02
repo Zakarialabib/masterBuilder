@@ -86,6 +86,7 @@ dev-mode gate that hides the builder "secret sauce" from end-users.
 | [10-sdk-signage-source.md](./specs/10-sdk-signage-source.md) | signage-source-sdk | SDK | ✅ |
 | [11-plugin-architecture-evolution.md](./specs/11-plugin-architecture-evolution.md) | Plugin platform evolution: SDK lifecycle, sidecar protocol v1, `crates/plugin-*` convention, manifest evolution, signed catalog install | Gates 0–5 | 🔲 next (Gate 0 done — spec) |
 | [12-mobile-companion.md](./specs/12-mobile-companion.md) | Mobile companion standalone — signagemaster-companion (Tauri Android, adaptive fleet UI, license+QR pairing, APK/AAB → Play) | Mobile Gates 1-5 | ✅ done (Gates 1-5 shipped 2026-09-04, 29b10b3+42c9ec1+7076013+7d7c7dd) |
+| [13-cratelab-conformance-engine.md](./specs/13-cratelab-conformance-engine.md) | CrateLab Active Conformance Engine & Continuous Release Gate (10 concept specs, self-healing, golden cassettes, release gate) | Phases A–D | 🔲 next (RFC approved) |
 | [_TEMPLATE.md](./specs/_TEMPLATE.md) | Spec format to copy for new components | — | — |
 
 ---
