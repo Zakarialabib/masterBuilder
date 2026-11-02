@@ -1,0 +1,83 @@
+{
+  "id": "mediamaster",
+  "name": "mediamaster-rs (Media Vocabulary & Audio Engine)",
+  "version": "0.3.0",
+  "description": "Shared hardware media vocabulary: lock-free PCM mixing, automated priority ducking, SDR RF signal pipeline, and multi-sensor context fusion.",
+  "manifest_version": 1,
+  "classification": "optional",
+  "facade": "mediamaster_bridge::Facade",
+  "feature_flags": ["enable_mediamaster", "enable_audio", "enable_rf", "enable_sensors", "enable_probe", "enable_codec"],
+  "capabilities": ["network_fetch", "emit"],
+  "crate_capabilities": [
+    { "id": "pcm_mixing", "label": "Lock-free Multi-Track PCM Mixing", "default_confidence": "High" },
+    { "id": "audio_ducking", "label": "Dynamic Priority Audio Ducking", "default_confidence": "High" },
+    { "id": "rf_sdr_demod", "label": "SDR IQ Pipeline & FFT OOK Demod", "default_confidence": "High" },
+    { "id": "sensor_fusion", "label": "Priority-Ordered Context Fusion", "default_confidence": "High" },
+    { "id": "container_probe", "label": "Pure-Rust MP4/MKV Bitstream Probe", "default_confidence": "High" },
+    { "id": "hw_codec_budget", "label": "HW Video Slot Allocator", "default_confidence": "Inferred" }
+  ],
+  "commands": [
+    {
+      "id": "duck_audio",
+      "label": "Trigger Priority Audio Ducking",
+      "category": "Audio Engine",
+      "idempotent": true,
+      "timeout_ms": 1000,
+      "params": [
+        { "name": "zone", "label": "Audio Output Zone", "type": "string", "default": "zone-primary" },
+        { "name": "attenuation_db", "label": "Attenuation (dB)", "type": "number", "default": -18 },
+        { "name": "fade_ms", "label": "Fade Duration (ms)", "type": "number", "default": 250 }
+      ],
+      "returns": { "type": "object", "description": "Ducking state and ramp envelope coefficients" }
+    },
+    {
+      "id": "restore_audio",
+      "label": "Restore Original Audio Level",
+      "category": "Audio Engine",
+      "idempotent": true,
+      "timeout_ms": 1000,
+      "params": [
+        { "name": "zone", "label": "Audio Output Zone", "type": "string", "default": "zone-primary" },
+        { "name": "fade_ms", "label": "Fade-in Duration (ms)", "type": "number", "default": 400 }
+      ],
+      "returns": { "type": "object", "description": "Restored volume level" }
+    },
+    {
+      "id": "probe_media",
+      "label": "Inspect Container & Bitstream",
+      "category": "Media Probe",
+      "idempotent": true,
+      "timeout_ms": 4000,
+      "params": [
+        { "name": "media_path", "label": "Local Media File Path", "type": "string", "default": "/assets/sample_clip.mp4" }
+      ],
+      "returns": { "type": "object", "description": "Codec FourCC, container duration, audio channels, and bitrate" }
+    },
+    {
+      "id": "evaluate_sensor_fusion",
+      "label": "Poll & Fuse Environmental Sensors",
+      "category": "Sensors",
+      "idempotent": true,
+      "timeout_ms": 2000,
+      "params": [
+        { "name": "motion_weight", "label": "Motion Priority Weight", "type": "number", "default": 0.8 },
+        { "name": "lux_threshold", "label": "Ambient Light Cutoff (lux)", "type": "number", "default": 120 }
+      ],
+      "returns": { "type": "object", "description": "Fused context state (Occupied / Vacant / LowLight)" }
+    }
+  ],
+  "events": [
+    { "name": "audio:duck_engaged", "direction": "publishes", "description": "Emitted when high-priority audio stream ducks background music", "sample_payload": { "zone": "zone-primary", "target_gain": 0.12 } },
+    { "name": "sensor:context_updated", "direction": "publishes", "description": "Emitted when sensor fusion computes a revised environmental state", "sample_payload": { "state": "Occupied", "confidence": 0.96 } },
+    { "name": "rf:signal_detected", "direction": "publishes", "description": "Emitted when SDR FFT detector matches an RF carrier frequency", "sample_payload": { "freq_hz": 433920000, "snr_db": 18.4 } }
+  ],
+  "limits": {
+    "max_audio_tracks": 32,
+    "ringbuf_capacity_samples": 8192,
+    "max_sensor_sources": 16,
+    "sdr_fft_bin_size": 2048
+  },
+  "quirks": [
+    { "model_match": "ALSA Dummy Sink", "issue": "Under-runs if buffer write timing fluctuates by > 15ms", "workaround": "Pre-roll 2 silent audio blocks before unmuting mixing pipeline" }
+  ]
+}

@@ -1,0 +1,97 @@
+{
+  "id": "tv",
+  "name": "tv-rs (Television Control & Streaming)",
+  "version": "0.2.0",
+  "description": "Multi-vendor television discovery, power management, remote control, and HLS media streaming across Samsung Tizen, LG webOS, and Roku.",
+  "manifest_version": 1,
+  "classification": "optional",
+  "facade": "tv_rs::Facade",
+  "feature_flags": ["enable_tv", "enable_tizen", "enable_webos", "enable_roku", "enable_mdc", "enable_media_server"],
+  "capabilities": ["network_fetch", "emit"],
+  "crate_capabilities": [
+    { "id": "power", "label": "Power Control (On / Standby / Off)", "default_confidence": "High" },
+    { "id": "volume", "label": "Audio Volume & Mute Control", "default_confidence": "High" },
+    { "id": "input_switch", "label": "HDMI / DisplayPort Input Switching", "default_confidence": "Inferred" },
+    { "id": "media_cast", "label": "HTTP 206 / HLS Media Stream Cast", "default_confidence": "High" },
+    { "id": "panel_lock", "label": "Samsung MDC Panel Lock", "default_confidence": "Inferred" },
+    { "id": "orientation", "label": "LFD Portrait / Landscape Flip", "default_confidence": "Inferred" }
+  ],
+  "commands": [
+    {
+      "id": "discover_tvs",
+      "label": "LAN Sweep (SSDP M-SEARCH)",
+      "category": "Discovery",
+      "idempotent": true,
+      "timeout_ms": 5000,
+      "params": [
+        { "name": "timeout_ms", "label": "Discovery Timeout (ms)", "type": "number", "default": 3000 },
+        { "name": "vendor_filter", "label": "Vendor Filter", "type": "select", "options": ["all", "samsung", "lg", "roku"], "default": "all" }
+      ],
+      "returns": { "type": "array", "description": "List of discovered TV network endpoints" }
+    },
+    {
+      "id": "power_on",
+      "label": "Wake Television",
+      "category": "Power",
+      "idempotent": true,
+      "timeout_ms": 4000,
+      "params": [
+        { "name": "ip", "label": "Target IP Address", "type": "string", "default": "192.168.1.50" },
+        { "name": "mac", "label": "MAC Address (for WoL)", "type": "string", "default": "AA:BB:CC:DD:EE:01" },
+        { "name": "method", "label": "Wake Method", "type": "select", "options": ["magic_packet_wol", "websocket", "hdmi_cec"], "default": "magic_packet_wol" }
+      ],
+      "returns": { "type": "object", "description": "Power state: On, confidence: Inferred" }
+    },
+    {
+      "id": "power_off",
+      "label": "Standby / Power Off",
+      "category": "Power",
+      "idempotent": true,
+      "timeout_ms": 3000,
+      "params": [
+        { "name": "ip", "label": "Target IP Address", "type": "string", "default": "192.168.1.50" },
+        { "name": "vendor", "label": "Device Vendor", "type": "select", "options": ["samsung", "lg", "roku"], "default": "samsung" }
+      ],
+      "returns": { "type": "object", "description": "Power state: Standby, confidence: High" }
+    },
+    {
+      "id": "send_key",
+      "label": "Emulate Remote Keypress",
+      "category": "Remote Control",
+      "idempotent": false,
+      "timeout_ms": 2000,
+      "params": [
+        { "name": "ip", "label": "Target IP Address", "type": "string", "default": "192.168.1.50" },
+        { "name": "key", "label": "Key Code", "type": "select", "options": ["KEY_HOME", "KEY_ENTER", "KEY_VOLUMEUP", "KEY_VOLUMEDOWN", "KEY_MUTE", "KEY_HDMI1"], "default": "KEY_HOME" }
+      ],
+      "returns": { "type": "object", "description": "Command acknowledgement" }
+    },
+    {
+      "id": "cast_hls_stream",
+      "label": "Serve & Cast HLS Stream",
+      "category": "Streaming",
+      "idempotent": true,
+      "timeout_ms": 6000,
+      "params": [
+        { "name": "ip", "label": "Target IP Address", "type": "string", "default": "192.168.1.50" },
+        { "name": "stream_url", "label": "HLS Stream Manifest URL", "type": "string", "default": "http://192.168.1.10:8080/live/stream.m3u8" }
+      ],
+      "returns": { "type": "object", "description": "Playback state and session ID" }
+    }
+  ],
+  "events": [
+    { "name": "tv:discovered", "direction": "publishes", "description": "Emitted when a TV answers SSDP probe", "sample_payload": { "ip": "192.168.1.50", "vendor": "samsung", "model": "Q60T" } },
+    { "name": "tv:power_changed", "direction": "publishes", "description": "Emitted when power state transition is observed", "sample_payload": { "ip": "192.168.1.50", "power": "On", "confidence": "High" } },
+    { "name": "tv:media_playback_ended", "direction": "publishes", "description": "Emitted when an active HLS video item completes", "sample_payload": { "session_id": "sess-4412" } }
+  ],
+  "limits": {
+    "max_concurrent_connections": 50,
+    "max_hls_sessions": 8,
+    "command_rate_limit_per_sec": 12,
+    "reconciliation_interval_sec": 60
+  },
+  "quirks": [
+    { "model_match": "Samsung Q60*", "issue": "TLS socket 8002 refuses handshake during cold standby", "workaround": "Prepend Wake-on-LAN ladder before WebSocket negotiation" },
+    { "model_match": "LG webOS 3.x", "issue": "Client key expiration triggers 401 without renewed prompt", "workaround": "Force token refresh on SSAP connection reset" }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "id": "cctv",
+  "name": "cctv-rs (CCTV Fleet & RTSP Engine)",
+  "version": "0.2.0",
+  "description": "Zero-panic pure-Rust CCTV engine: ONVIF SOAP 1.2 discovery, RTSP streaming, H.264/H.265 RTP depacketization, PTZ presets, and motion zone detection.",
+  "manifest_version": 1,
+  "classification": "optional",
+  "facade": "cctv_rs::Facade",
+  "feature_flags": ["enable_cctv", "enable_onvif", "enable_rtsp", "enable_ezviz", "enable_zones", "enable_ptz"],
+  "capabilities": ["network_fetch", "emit"],
+  "crate_capabilities": [
+    { "id": "discovery", "label": "SSDP & WS-Discovery Sweep", "default_confidence": "High" },
+    { "id": "rtsp_stream", "label": "Interleaved RTSP / RTP Demuxing", "default_confidence": "High" },
+    { "id": "ptz_continuous", "label": "Continuous PTZ Velocity Control", "default_confidence": "High" },
+    { "id": "motion_zones", "label": "Multi-Zone Polygon Detection", "default_confidence": "Inferred" },
+    { "id": "snapshot_proxy", "label": "On-demand JPEG Snapshot Proxy", "default_confidence": "High" },
+    { "id": "gop_cache", "label": "StreamMux GOP Cached Delivery", "default_confidence": "High" }
+  ],
+  "commands": [
+    {
+      "id": "discover_cameras",
+      "label": "WS-Discovery & SSDP Probe",
+      "category": "Discovery",
+      "idempotent": true,
+      "timeout_ms": 5000,
+      "params": [
+        { "name": "timeout_ms", "label": "Probe Timeout (ms)", "type": "number", "default": 4000 },
+        { "name": "include_ezviz", "label": "Query Ezviz Cloud API", "type": "boolean", "default": false }
+      ],
+      "returns": { "type": "array", "description": "Discovered camera profiles with ONVIF service endpoints" }
+    },
+    {
+      "id": "start_rtsp_stream",
+      "label": "Negotiate & Start RTSP Session",
+      "category": "Streaming",
+      "idempotent": true,
+      "timeout_ms": 5000,
+      "params": [
+        { "name": "rtsp_url", "label": "RTSP Target URL", "type": "string", "default": "rtsp://192.168.1.64:554/stream1" },
+        { "name": "transport", "label": "RTP Transport Protocol", "type": "select", "options": ["tcp_interleaved", "udp_multicast"], "default": "tcp_interleaved" },
+        { "name": "target_fps", "label": "Frame Rate Cap (FPS)", "type": "number", "default": 25 }
+      ],
+      "returns": { "type": "object", "description": "Active RTSP session ID, video codec, and resolution" }
+    },
+    {
+      "id": "ptz_move",
+      "label": "PTZ Pan / Tilt / Zoom Vector",
+      "category": "PTZ Control",
+      "idempotent": false,
+      "timeout_ms": 2000,
+      "params": [
+        { "name": "camera_id", "label": "Camera ID", "type": "string", "default": "cam-lobby-01" },
+        { "name": "pan_speed", "label": "Pan Speed (-1.0 to 1.0)", "type": "number", "default": 0.5 },
+        { "name": "tilt_speed", "label": "Tilt Speed (-1.0 to 1.0)", "type": "number", "default": 0.0 },
+        { "name": "zoom_speed", "label": "Zoom Speed (-1.0 to 1.0)", "type": "number", "default": 0.0 }
+      ],
+      "returns": { "type": "object", "description": "PTZ position confirmation" }
+    },
+    {
+      "id": "fetch_snapshot",
+      "label": "Capture Snapshot Frame",
+      "category": "Imaging",
+      "idempotent": true,
+      "timeout_ms": 3000,
+      "params": [
+        { "name": "camera_id", "label": "Camera ID", "type": "string", "default": "cam-lobby-01" }
+      ],
+      "returns": { "type": "object", "description": "Base64 encoded JPEG buffer & timestamp" }
+    }
+  ],
+  "events": [
+    { "name": "camera:discovered", "direction": "publishes", "description": "Fired when camera answers WS-Discovery probe", "sample_payload": { "id": "cam-01", "ip": "192.168.1.64", "onvif_version": "20.12" } },
+    { "name": "camera:motion", "direction": "publishes", "description": "Fired when motion polygon triggers detection threshold", "sample_payload": { "camera_id": "cam-lobby-01", "zone_id": "doorway", "confidence": 0.92 } },
+    { "name": "camera:stream_degraded", "direction": "publishes", "description": "Fired when packet jitter drops RTP frames", "sample_payload": { "camera_id": "cam-lobby-01", "dropped_frames": 14 } }
+  ],
+  "limits": {
+    "max_concurrent_streams": 16,
+    "max_zones_per_camera": 8,
+    "max_gop_cache_size_mb": 32,
+    "ws_security_skew_tolerance_sec": 30
+  },
+  "quirks": [
+    { "model_match": "Hikvision DS-2CD*", "issue": "WS-Security clock skew rejects UsernameToken authentication", "workaround": "Apply automatic time delta synchronization from HTTP Date header" },
+    { "model_match": "Dahua IPC*", "issue": "Interleaved TCP RTSP resets after 120s if no RTCP receiver report is echoed", "workaround": "Schedule periodic empty keep-alive RTCP packets at 30s intervals" }
+  ]
+}
