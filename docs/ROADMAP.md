@@ -69,6 +69,7 @@
 | 6   | **EX1–EX6**                | Excellence: docs site, i18n adoption, tests/CI, security, a11y, governance                                                                         | —                                                         | Polish track                                                                         | mixed                       |
 | 7   | **PX (Gates 1–5)**         | Plugin platform evolution: SDK lifecycle parity, sidecar protocol v1, `crates/plugin-*` convention, additive manifest fields, signed catalog install | [11](./specs/11-plugin-architecture-evolution.md)         | Evolve module system into plugin platform (SignSync pattern, no porting per §51)     | gated (approve per gate)    |
 | 8   | **Mobile (Gates 1-5)**     | Companion standalone — signagemaster-companion (Tauri Android, adaptive fleet UI, license+QR pairing, APK/AAB → Play internal) + `signsync`→`signagemaster` rename (archived: signsync) + skill merge | [12](./specs/12-mobile-companion.md)                      | Fleet control on mobile without touching desktop (Q1-13 grill, 2026-09-04)           | gated (G1 docs→G2 repo→G3 signed→G4 SaaS→G5 rename) |
+| 9   | **CrateLab (Phases A–D)**  | CrateLab Conformance Engine & Continuous Release Gate (semantic contract evolution, property fuzzing, shadow mock engine, golden cassettes, remedy autopilot) | [13](./specs/13-cratelab-conformance-engine.md)          | Transform passive test bench into autonomous conformance engine and release gate    | gated (Phases A–D)          |
 
 ---
 
