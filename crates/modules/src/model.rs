@@ -123,8 +123,13 @@ impl ModelDef {
             if !seen.insert(f.name.clone()) {
                 return Err(format!("duplicate field '{}'", f.name));
             }
-            if f.field_type == FieldType::Reference && f.references.as_deref().map_or(true, |r| r.is_empty()) {
-                return Err(format!("reference field '{}' needs a 'references' target", f.name));
+            if f.field_type == FieldType::Reference
+                && f.references.as_deref().map_or(true, |r| r.is_empty())
+            {
+                return Err(format!(
+                    "reference field '{}' needs a 'references' target",
+                    f.name
+                ));
             }
         }
         Ok(())
@@ -179,18 +184,65 @@ pub struct TableSpec {
 
 fn is_valid_identifier(s: &str) -> bool {
     !s.is_empty()
-        && s.chars().next().map_or(false, |c| c.is_ascii_alphabetic() || c == '_')
+        && s.chars()
+            .next()
+            .map_or(false, |c| c.is_ascii_alphabetic() || c == '_')
         && s.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')
         && !is_reserved(s)
 }
 
 fn is_reserved(s: &str) -> bool {
     const RESERVED: &[&str] = &[
-        "SELECT", "INSERT", "UPDATE", "DELETE", "DROP", "TABLE", "WHERE", "FROM", "INDEX",
-        "COLUMN", "KEY", "PRIMARY", "FOREIGN", "NULL", "NOT", "DEFAULT", "TRUE", "FALSE", "AND",
-        "OR", "AS", "ON", "JOIN", "UNION", "ALL", "ORDER", "GROUP", "BY", "LIMIT", "OFFSET", "INTO",
-        "VALUES", "SET", "ALTER", "ADD", "CONSTRAINT", "UNIQUE", "CHECK", "CREATE", "VIEW",
-        "TRIGGER", "IF", "EXISTS", "REPLACE", "INT", "TEXT", "BLOB", "REAL", "NUMERIC", "ID",
+        "SELECT",
+        "INSERT",
+        "UPDATE",
+        "DELETE",
+        "DROP",
+        "TABLE",
+        "WHERE",
+        "FROM",
+        "INDEX",
+        "COLUMN",
+        "KEY",
+        "PRIMARY",
+        "FOREIGN",
+        "NULL",
+        "NOT",
+        "DEFAULT",
+        "TRUE",
+        "FALSE",
+        "AND",
+        "OR",
+        "AS",
+        "ON",
+        "JOIN",
+        "UNION",
+        "ALL",
+        "ORDER",
+        "GROUP",
+        "BY",
+        "LIMIT",
+        "OFFSET",
+        "INTO",
+        "VALUES",
+        "SET",
+        "ALTER",
+        "ADD",
+        "CONSTRAINT",
+        "UNIQUE",
+        "CHECK",
+        "CREATE",
+        "VIEW",
+        "TRIGGER",
+        "IF",
+        "EXISTS",
+        "REPLACE",
+        "INT",
+        "TEXT",
+        "BLOB",
+        "REAL",
+        "NUMERIC",
+        "ID",
     ];
     RESERVED.contains(&s.to_uppercase().as_str())
 }

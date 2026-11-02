@@ -33,7 +33,10 @@ impl ModelRegistry {
     pub fn save(&self, def: &ModelDef) -> Result<(), AppError> {
         def.validate().map_err(AppError::InvalidInput)?;
         let json = serde_json::to_string(def).map_err(|e| AppError::Internal(e.to_string()))?;
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         conn.execute(
             "INSERT INTO models (id, label, definition, updated_at) VALUES (?1, ?2, ?3, ?4)
              ON CONFLICT(id) DO UPDATE SET label = ?2, definition = ?3, updated_at = ?4",
@@ -62,18 +65,22 @@ impl ModelRegistry {
                 .collect(),
             drop_if_exists: spec.drop_if_exists,
         };
-        let mut conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let mut conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         crate::db::dynamic::create_table(&mut conn, &req)
     }
 
     pub fn get(&self, id: &str) -> Result<ModelDef, AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         let row: Option<String> = conn
-            .query_row(
-                "SELECT definition FROM models WHERE id = ?1",
-                [id],
-                |r| r.get::<_, String>(0),
-            )
+            .query_row("SELECT definition FROM models WHERE id = ?1", [id], |r| {
+                r.get::<_, String>(0)
+            })
             .optional()
             .map_err(|e| AppError::Database(e.to_string()))?;
         let json = row.ok_or_else(|| AppError::NotFound(format!("model '{}' not found", id)))?;
@@ -81,7 +88,10 @@ impl ModelRegistry {
     }
 
     pub fn list(&self) -> Result<Vec<ModelDef>, AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         let mut stmt = conn
             .prepare("SELECT definition FROM models ORDER BY label")
             .map_err(|e| AppError::Database(e.to_string()))?;
@@ -155,7 +165,10 @@ impl ModelRegistry {
         };
         self.save(&demo)?;
         self.ensure_table("contact", false)?;
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         let mut rows = std::collections::HashMap::new();
         rows.insert("full_name".into(), serde_json::json!("Ada Lovelace"));
         rows.insert("email".into(), serde_json::json!("ada@analytical.engine"));
@@ -170,7 +183,10 @@ impl ModelRegistry {
     }
 
     pub fn delete(&self, id: &str) -> Result<(), AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         conn.execute("DELETE FROM models WHERE id = ?1", [id])
             .map_err(|e| AppError::Database(e.to_string()))?;
         Ok(())

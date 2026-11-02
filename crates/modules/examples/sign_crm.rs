@@ -16,12 +16,28 @@ fn main() {
         classification: ModuleClassification::App,
         dependencies: vec![],
         tables: vec![
-            master_modules::ModuleTable { name: "crm_contacts".into(), shared: false, description: Some("CRM contacts".into()) },
-            master_modules::ModuleTable { name: "crm_deals".into(), shared: false, description: Some("CRM deals".into()) },
+            master_modules::ModuleTable {
+                name: "crm_contacts".into(),
+                shared: false,
+                description: Some("CRM contacts".into()),
+            },
+            master_modules::ModuleTable {
+                name: "crm_deals".into(),
+                shared: false,
+                description: Some("CRM deals".into()),
+            },
         ],
         events: vec![
-            master_modules::ModuleEvent { name: "crm.ready".into(), description: Some("schema provisioned".into()), direction: master_modules::EventDirection::Publishes },
-            master_modules::ModuleEvent { name: "contact.created".into(), description: None, direction: master_modules::EventDirection::Publishes },
+            master_modules::ModuleEvent {
+                name: "crm.ready".into(),
+                description: Some("schema provisioned".into()),
+                direction: master_modules::EventDirection::Publishes,
+            },
+            master_modules::ModuleEvent {
+                name: "contact.created".into(),
+                description: None,
+                direction: master_modules::EventDirection::Publishes,
+            },
         ],
         config_fields: vec![],
         always_active: false,
@@ -47,7 +63,10 @@ fn main() {
     // verifies against `canonical_json()`, so the signed bytes must match.
     let json = manifest.canonical_json();
     let sig = sign_manifest(&json, &dev_signing_key(), "dev");
-    let signed: ModuleManifest = ModuleManifest { signature: Some(sig), ..manifest };
+    let signed: ModuleManifest = ModuleManifest {
+        signature: Some(sig),
+        ..manifest
+    };
 
     let out = serde_json::to_string_pretty(&signed).expect("serialize signed");
     let dir = std::path::Path::new("module-manifests");

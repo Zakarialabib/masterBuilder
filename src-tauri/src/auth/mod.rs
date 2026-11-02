@@ -8,9 +8,9 @@ use argon2::password_hash::{
     rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString,
 };
 use argon2::Argon2;
+use parking_lot::RwLock;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use parking_lot::RwLock;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Session {
@@ -62,7 +62,9 @@ impl LocalProvider {
     }
 
     fn conn(&self) -> Result<DbConn, AppError> {
-        self.pool.get().map_err(|e| AppError::Database(e.to_string()))
+        self.pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))
     }
 
     pub fn hash(password: &str) -> Result<String, AppError> {
@@ -85,12 +87,9 @@ impl LocalProvider {
     pub fn ensure_default_user(&self) -> Result<bool, AppError> {
         let conn = self.conn()?;
         // Phase D (bounded multi-tenancy): extend users with tenant_id + role.
-        let _ = conn.execute_batch(
-            "ALTER TABLE users ADD COLUMN tenant_id TEXT;",
-        );
-        let _ = conn.execute_batch(
-            "ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user';",
-        );
+        let _ = conn.execute_batch("ALTER TABLE users ADD COLUMN tenant_id TEXT;");
+        let _ =
+            conn.execute_batch("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user';");
         let count: i64 = conn.query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))?;
         if count > 0 {
             return Ok(false);
@@ -112,7 +111,12 @@ impl LocalProvider {
             c.query_row(
                 "SELECT tenant_id, role FROM users WHERE id = ?1 OR username = ?1",
                 [user_id],
-                |r| Ok((r.get::<_, Option<String>>(0)?, r.get::<_, Option<String>>(1)?)),
+                |r| {
+                    Ok((
+                        r.get::<_, Option<String>>(0)?,
+                        r.get::<_, Option<String>>(1)?,
+                    ))
+                },
             )
             .map_err(|e| AppError::Database(e.to_string()))
         }) {
@@ -162,7 +166,8 @@ impl AuthProvider for LocalProvider {
     }
 
     async fn logout(&self, token: &str) -> Result<(), AppError> {
-        self.conn()?.execute("DELETE FROM sessions WHERE token = ?1", [token])?;
+        self.conn()?
+            .execute("DELETE FROM sessions WHERE token = ?1", [token])?;
         Ok(())
     }
 
@@ -187,7 +192,10 @@ impl AuthProvider for LocalProvider {
         let mut s = s;
         s.tenant_id = tenant_id;
         s.role = role;
-        if chrono::DateTime::parse_from_rfc3339(&s.expires_at).map(|t| t < chrono::Utc::now()).unwrap_or(true) {
+        if chrono::DateTime::parse_from_rfc3339(&s.expires_at)
+            .map(|t| t < chrono::Utc::now())
+            .unwrap_or(true)
+        {
             return Err(AppError::Auth("session expired".into()));
         }
         Ok(s)

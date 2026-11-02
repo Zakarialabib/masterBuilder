@@ -6,9 +6,9 @@ use std::collections::VecDeque;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct LogEntry {
-    pub ts: String,            // ISO-8601
-    pub level: String,         // TRACE|DEBUG|INFO|WARN|ERROR
-    pub target: String,        // module path
+    pub ts: String,     // ISO-8601
+    pub level: String,  // TRACE|DEBUG|INFO|WARN|ERROR
+    pub target: String, // module path
     pub message: String,
     #[serde(default)]
     pub fields: std::collections::HashMap<String, String>,

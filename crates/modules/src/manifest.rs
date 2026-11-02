@@ -42,8 +42,10 @@ impl KeyRing {
         }
         let mut arr = [0u8; 32];
         arr.copy_from_slice(&bytes);
-        self.keys
-            .insert(key_id.to_string(), VerifyingKey::from_bytes(&arr).map_err(|e| e.to_string())?);
+        self.keys.insert(
+            key_id.to_string(),
+            VerifyingKey::from_bytes(&arr).map_err(|e| e.to_string())?,
+        );
         Ok(())
     }
 
@@ -56,7 +58,8 @@ impl KeyRing {
                 Ok(bytes) if bytes.len() == 64 => {
                     let mut arr = [0u8; 64];
                     arr.copy_from_slice(&bytes);
-                    pk.verify(json, &ed25519_dalek::Signature::from_bytes(&arr)).is_ok()
+                    pk.verify(json, &ed25519_dalek::Signature::from_bytes(&arr))
+                        .is_ok()
                 }
                 _ => false,
             },
@@ -101,9 +104,7 @@ fn hex_decode(s: &str) -> Result<Vec<u8>, String> {
     }
     (0..s.len())
         .step_by(2)
-        .map(|i| {
-            u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| format!("hex byte: {e}"))
-        })
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| format!("hex byte: {e}")))
         .collect()
 }
 
@@ -150,7 +151,10 @@ mod tests {
         // wrong key id fails
         assert!(!ring.verify(
             manifest,
-            &ManifestSignature { key_id: "other".into(), signature: sig.signature.clone() }
+            &ManifestSignature {
+                key_id: "other".into(),
+                signature: sig.signature.clone()
+            }
         ));
     }
 

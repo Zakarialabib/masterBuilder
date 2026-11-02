@@ -62,18 +62,14 @@ impl AssetBundle {
             ));
         }
         for t in &self.templates {
-            let ids: std::collections::HashSet<&String> =
-                t.blocks.iter().map(|b| &b.id).collect();
+            let ids: std::collections::HashSet<&String> = t.blocks.iter().map(|b| &b.id).collect();
             if ids.len() != t.blocks.len() {
                 return Err(format!("template {} has duplicate block ids", t.id));
             }
             for b in &t.blocks {
                 for child in &b.children {
                     if !ids.contains(child) {
-                        return Err(format!(
-                            "block {} references missing child {}",
-                            b.id, child
-                        ));
+                        return Err(format!("block {} references missing child {}", b.id, child));
                     }
                 }
             }

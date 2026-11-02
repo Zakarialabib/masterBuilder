@@ -12,12 +12,14 @@ use crate::db::DbPool;
 use crate::error::AppError;
 use crate::licensing::EntitlementEngine;
 use master_modules::manifest::KeyRing;
-use master_modules::module::{
-    info, next_state, Capability, CapabilitySet, EventBus, Module, ModuleContext,
-    ModuleRequest, ModuleResponse, ModuleTransport, Transition,
-};
 use master_modules::module::SidecarTransport;
-use master_modules::{HealthStatus, ModuleClassification, ModuleInfo, ModuleManifest, ModuleMode, ModuleStatus};
+use master_modules::module::{
+    info, next_state, Capability, CapabilitySet, EventBus, Module, ModuleContext, ModuleRequest,
+    ModuleResponse, ModuleTransport, Transition,
+};
+use master_modules::{
+    HealthStatus, ModuleClassification, ModuleInfo, ModuleManifest, ModuleMode, ModuleStatus,
+};
 use rusqlite::OptionalExtension;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -63,7 +65,10 @@ impl ModuleTransport for HostTransport {
             }
             ModuleRequest::ConfigGet { key } => {
                 let cfg = self.config.load().map_err(|e| e.to_string())?;
-                let v = cfg.feature_flags.get(&key).map(|b| serde_json::Value::Bool(*b));
+                let v = cfg
+                    .feature_flags
+                    .get(&key)
+                    .map(|b| serde_json::Value::Bool(*b));
                 Ok(ModuleResponse::Value(v))
             }
             ModuleRequest::ConfigSet { key, value } => {
@@ -210,9 +215,7 @@ impl ModuleRegistry {
         // so existing unsigned manifests still load). When on, we seed the dev
         // keyring and quarantine any manifest that doesn't verify. Production
         // should seed real keys here instead of the dev ring.
-        let enforce = config
-            .get_flag("enforce_manifest_signing")
-            .unwrap_or(false);
+        let enforce = config.get_flag("enforce_manifest_signing").unwrap_or(false);
         let ring = if enforce {
             master_modules::manifest::dev_keyring()
         } else {
@@ -266,12 +269,13 @@ impl ModuleRegistry {
                             .map(|s| self.ring.verify(&manifest.canonical_json(), s))
                             .unwrap_or(false);
                         if !ok {
-                            tracing::warn!(
-                                "quarantine {}: manifest unsigned or untrusted",
-                                id
-                            );
+                            tracing::warn!("quarantine {}: manifest unsigned or untrusted", id);
                             status.insert(id.clone(), ModuleStatus::Failed);
-                            self.save_status(&id, ModuleStatus::Failed, Some("unsigned/untrusted manifest"));
+                            self.save_status(
+                                &id,
+                                ModuleStatus::Failed,
+                                Some("unsigned/untrusted manifest"),
+                            );
                             continue;
                         }
                     }
@@ -329,7 +333,12 @@ impl ModuleRegistry {
                     };
                     entries.insert(
                         id.clone(),
-                        Entry { manifest: arc, module, ctx, sidecar: sidecar_handle },
+                        Entry {
+                            manifest: arc,
+                            module,
+                            ctx,
+                            sidecar: sidecar_handle,
+                        },
                     );
                     let persisted = self.load_status(&id);
                     let st = persisted.unwrap_or_else(|| {
@@ -378,8 +387,8 @@ impl ModuleRegistry {
                     .get(id)
                     .map(|en| en.manifest.always_active)
                     .unwrap_or(false);
-                let active = *s.get(id).unwrap_or(&ModuleStatus::Registered)
-                    == ModuleStatus::Active;
+                let active =
+                    *s.get(id).unwrap_or(&ModuleStatus::Registered) == ModuleStatus::Active;
                 if always || active {
                     seed.push(id.clone());
                 }
@@ -449,12 +458,7 @@ impl ModuleRegistry {
             let _ = conn.execute(
                 "INSERT INTO module_status (id, status, error, updated_at) VALUES (?1, ?2, ?3, ?4)
                  ON CONFLICT(id) DO UPDATE SET status = ?2, error = ?3, updated_at = ?4",
-                rusqlite::params![
-                    id,
-                    status_str(st),
-                    err,
-                    chrono::Utc::now().to_rfc3339()
-                ],
+                rusqlite::params![id, status_str(st), err, chrono::Utc::now().to_rfc3339()],
             );
         }
     }
@@ -464,7 +468,11 @@ impl ModuleRegistry {
         if !self.entries.read().contains_key(id) {
             return Err(AppError::SubsystemNotFound(id.to_string()));
         }
-        let cur = *self.status.read().get(id).unwrap_or(&ModuleStatus::Registered);
+        let cur = *self
+            .status
+            .read()
+            .get(id)
+            .unwrap_or(&ModuleStatus::Registered);
         let to = next_state(cur, intent).ok_or_else(|| {
             AppError::InvalidInput(format!("illegal transition {:?} -> {:?}", cur, intent))
         })?;
@@ -517,9 +525,9 @@ impl ModuleRegistry {
             for (id, en) in e.iter() {
                 let st = *s.get(id).unwrap_or(&ModuleStatus::Registered);
                 let health = match st {
-                    ModuleStatus::Failed => {
-                        HealthStatus::Unhealthy { message: "module failed".into() }
-                    }
+                    ModuleStatus::Failed => HealthStatus::Unhealthy {
+                        message: "module failed".into(),
+                    },
                     _ if en.sidecar.is_some() => {
                         // Gate 2 heartbeat path for live sidecar modules.
                         let sc = en.sidecar.as_ref().unwrap();
@@ -606,12 +614,18 @@ impl ModuleRegistry {
             if let Err(e) = module.init(&ctx) {
                 self.transition(id, Transition::Fail).ok();
                 self.save_status(id, ModuleStatus::Failed, Some(&e));
-                return Err(AppError::Internal(format!("module {} init failed: {}", id, e)));
+                return Err(AppError::Internal(format!(
+                    "module {} init failed: {}",
+                    id, e
+                )));
             }
             if let Err(e) = module.start(&ctx) {
                 self.transition(id, Transition::Fail).ok();
                 self.save_status(id, ModuleStatus::Failed, Some(&e));
-                return Err(AppError::Internal(format!("module {} start failed: {}", id, e)));
+                return Err(AppError::Internal(format!(
+                    "module {} start failed: {}",
+                    id, e
+                )));
             }
         }
         self.transition(id, Transition::Succeed)
@@ -665,8 +679,16 @@ impl ModuleRegistry {
     }
 
     /// Persist a single per-module config key/value pair.
-    pub fn set_module_config(&self, module_id: &str, key: &str, value: &str) -> Result<(), AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+    pub fn set_module_config(
+        &self,
+        module_id: &str,
+        key: &str,
+        value: &str,
+    ) -> Result<(), AppError> {
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         conn.execute(
             "INSERT INTO module_config (module_id, key, value) VALUES (?1, ?2, ?3)
              ON CONFLICT(module_id, key) DO UPDATE SET value = ?3",
@@ -678,7 +700,10 @@ impl ModuleRegistry {
 
     /// Load all per-module config key/value pairs for `module_id`.
     pub fn get_module_config(&self, module_id: &str) -> Result<HashMap<String, String>, AppError> {
-        let conn = self.pool.get().map_err(|e| AppError::Database(e.to_string()))?;
+        let conn = self
+            .pool
+            .get()
+            .map_err(|e| AppError::Database(e.to_string()))?;
         let mut stmt = conn
             .prepare("SELECT key, value FROM module_config WHERE module_id = ?1")
             .map_err(|e| AppError::Database(e.to_string()))?;
@@ -735,61 +760,65 @@ impl Module for CrmModule {
     }
     fn start(&self, ctx: &ModuleContext) -> Result<(), String> {
         // Provision the contacts table (id PK + indexed email + name).
-        ctx.request(ModuleRequest::ProvisionSchema(master_modules::model::TableSpec {
-            name: "crm_contacts".into(),
-            columns: vec![
-                master_modules::model::ColumnSpec {
-                    name: "email".into(),
-                    sql_type: "TEXT".into(),
-                    nullable: false,
-                    primary_key: false,
-                    unique: true,
-                },
-                master_modules::model::ColumnSpec {
-                    name: "full_name".into(),
-                    sql_type: "TEXT".into(),
-                    nullable: false,
-                    primary_key: false,
-                    unique: false,
-                },
-                master_modules::model::ColumnSpec {
-                    name: "company".into(),
-                    sql_type: "TEXT".into(),
-                    nullable: true,
-                    primary_key: false,
-                    unique: false,
-                },
-            ],
-            drop_if_exists: false,
-        }))?;
+        ctx.request(ModuleRequest::ProvisionSchema(
+            master_modules::model::TableSpec {
+                name: "crm_contacts".into(),
+                columns: vec![
+                    master_modules::model::ColumnSpec {
+                        name: "email".into(),
+                        sql_type: "TEXT".into(),
+                        nullable: false,
+                        primary_key: false,
+                        unique: true,
+                    },
+                    master_modules::model::ColumnSpec {
+                        name: "full_name".into(),
+                        sql_type: "TEXT".into(),
+                        nullable: false,
+                        primary_key: false,
+                        unique: false,
+                    },
+                    master_modules::model::ColumnSpec {
+                        name: "company".into(),
+                        sql_type: "TEXT".into(),
+                        nullable: true,
+                        primary_key: false,
+                        unique: false,
+                    },
+                ],
+                drop_if_exists: false,
+            },
+        ))?;
         // Provision the deals table.
-        ctx.request(ModuleRequest::ProvisionSchema(master_modules::model::TableSpec {
-            name: "crm_deals".into(),
-            columns: vec![
-                master_modules::model::ColumnSpec {
-                    name: "title".into(),
-                    sql_type: "TEXT".into(),
-                    nullable: false,
-                    primary_key: false,
-                    unique: false,
-                },
-                master_modules::model::ColumnSpec {
-                    name: "amount".into(),
-                    sql_type: "REAL".into(),
-                    nullable: false,
-                    primary_key: false,
-                    unique: false,
-                },
-                master_modules::model::ColumnSpec {
-                    name: "stage".into(),
-                    sql_type: "TEXT".into(),
-                    nullable: false,
-                    primary_key: false,
-                    unique: false,
-                },
-            ],
-            drop_if_exists: false,
-        }))?;
+        ctx.request(ModuleRequest::ProvisionSchema(
+            master_modules::model::TableSpec {
+                name: "crm_deals".into(),
+                columns: vec![
+                    master_modules::model::ColumnSpec {
+                        name: "title".into(),
+                        sql_type: "TEXT".into(),
+                        nullable: false,
+                        primary_key: false,
+                        unique: false,
+                    },
+                    master_modules::model::ColumnSpec {
+                        name: "amount".into(),
+                        sql_type: "REAL".into(),
+                        nullable: false,
+                        primary_key: false,
+                        unique: false,
+                    },
+                    master_modules::model::ColumnSpec {
+                        name: "stage".into(),
+                        sql_type: "TEXT".into(),
+                        nullable: false,
+                        primary_key: false,
+                        unique: false,
+                    },
+                ],
+                drop_if_exists: false,
+            },
+        ))?;
         ctx.request(ModuleRequest::Log {
             level: "info".into(),
             message: "crm schema provisioned".into(),

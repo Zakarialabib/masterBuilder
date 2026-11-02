@@ -47,7 +47,11 @@ impl Module for NotesModule {
     fn init(&self, ctx: &ModuleContext) -> Result<(), String> {
         ctx.request(ModuleRequest::ProvisionSchema(TableSpec {
             name: "notes".into(),
-            columns: vec![col("body", "TEXT"), col("created_at", "TEXT"), col("updated_at", "TEXT")],
+            columns: vec![
+                col("body", "TEXT"),
+                col("created_at", "TEXT"),
+                col("updated_at", "TEXT"),
+            ],
             drop_if_exists: false,
         }))?;
         Ok(())
@@ -64,7 +68,10 @@ impl Module for NotesModule {
         );
         seed.insert("created_at".into(), serde_json::json!(now));
         seed.insert("updated_at".into(), serde_json::json!(now));
-        ctx.request(ModuleRequest::DbInsert { table: "notes".into(), values: seed })?;
+        ctx.request(ModuleRequest::DbInsert {
+            table: "notes".into(),
+            values: seed,
+        })?;
         ctx.request(ModuleRequest::Log {
             level: "info".into(),
             message: "notes schema provisioned + seeded (plugin-notes crate)".into(),

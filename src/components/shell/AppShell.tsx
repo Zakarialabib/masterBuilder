@@ -27,6 +27,7 @@ import {
   SlidersHorizontal,
   Palette,
   Wrench,
+  FlaskConical,
 } from "lucide-react";
 import { useUi } from "@/stores";
 import { useAuth, useHealth, useModules } from "@/hooks";
@@ -49,6 +50,7 @@ const nav: { to: string; label: string; icon: React.ComponentType<{ size?: numbe
   { to: "/crud", label: "nav.crud", icon: Table2, section: "nav.section.data", devOnly: true },
   { to: "/config", label: "nav.config", icon: SlidersHorizontal, section: "nav.section.data", devOnly: true },
   { to: "/models", label: "nav.models", icon: Layers, section: "nav.section.data", devOnly: true },
+  { to: "/cratelab", label: "Crate Lab", icon: FlaskConical, section: "nav.section.build", devOnly: true },
   { to: "/automation", label: "nav.automation", icon: Zap, section: "nav.section.build", devOnly: true },
   { to: "/blocks", label: "nav.blocks", icon: Blocks, section: "nav.section.build", devOnly: true },
   { to: "/contacts", label: "nav.contacts", icon: Users, section: "nav.section.modules" },

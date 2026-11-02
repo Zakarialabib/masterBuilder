@@ -23,6 +23,7 @@ import { ModulePage } from "@/routes/ModulePage";
 import { Config } from "@/routes/Config";
 import { Theming } from "@/routes/Theming";
 import { Tasks } from "@/routes/Tasks";
+import { CrateLab } from "@/routes/CrateLab";
 import { Displays } from "@/routes/Displays";
 import { Playlists } from "@/routes/Playlists";
 import { PageTransition } from "@/components/ui/PageTransition";
@@ -172,6 +173,14 @@ export function AnimatedRoutes() {
               element={
                 <PageTransition>
                   <ModelBuilder />
+                </PageTransition>
+              }
+            />
+            <Route
+              path="/cratelab"
+              element={
+                <PageTransition>
+                  <CrateLab />
                 </PageTransition>
               }
             />

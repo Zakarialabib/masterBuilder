@@ -11,8 +11,12 @@
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
-pub use manifest::{KeyRing, ManifestSignature, dev_keyring, dev_signing_key, sign_manifest};
-pub use module::{Capability, CapabilitySet, EventBus, EventHandler, Module, ModuleContext, ModuleRequest, ModuleResponse, ModuleTransport, SidecarTransport, Transition, next_state, topo_order, SIDECAR_PROTOCOL_VERSION};
+pub use manifest::{dev_keyring, dev_signing_key, sign_manifest, KeyRing, ManifestSignature};
+pub use module::{
+    next_state, topo_order, Capability, CapabilitySet, EventBus, EventHandler, Module,
+    ModuleContext, ModuleRequest, ModuleResponse, ModuleTransport, SidecarTransport, Transition,
+    SIDECAR_PROTOCOL_VERSION,
+};
 pub mod assets;
 pub mod manifest;
 pub mod model;
@@ -383,17 +387,18 @@ mod tests {
         }"#;
         let m = ModuleManifest::from_json(json.as_bytes()).expect("catalog manifest parses");
         assert_eq!(m.id, "demo_notes");
-        assert_eq!(m.capabilities, vec![Capability::DbRead, Capability::DbWrite]);
+        assert_eq!(
+            m.capabilities,
+            vec![Capability::DbRead, Capability::DbWrite]
+        );
         assert_eq!(m.config_fields.len(), 1);
     }
 
     #[test]
     fn old_manifest_without_gate4_fields_parses_and_defaults() {
         // Pre-Gate-4 manifest: no architecture / events_io / protocol_version.
-        let m = ModuleManifest::from_json(
-            br#"{"id":"legacy","name":"Legacy","mode":"sidecar"}"#,
-        )
-        .expect("old manifest parses");
+        let m = ModuleManifest::from_json(br#"{"id":"legacy","name":"Legacy","mode":"sidecar"}"#)
+            .expect("old manifest parses");
         assert!(m.architecture.is_none());
         assert!(m.events_io.is_none());
         assert!(m.protocol_version.is_none());
@@ -477,8 +482,7 @@ mod tests {
     fn all_repo_manifests_parse() {
         // Loop 2 validate-all gate: every module-manifests/*.json in the repo
         // must deserialize with the current schema. Lists every offender.
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../module-manifests");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../module-manifests");
         assert!(dir.is_dir(), "module-manifests dir not found at {dir:?}");
         let mut failures = Vec::new();
         let mut count = 0usize;
@@ -490,7 +494,10 @@ mod tests {
             count += 1;
             let bytes = std::fs::read(&path).unwrap();
             if let Err(e) = ModuleManifest::from_json(&bytes) {
-                failures.push(format!("{}: {e}", path.file_name().unwrap().to_string_lossy()));
+                failures.push(format!(
+                    "{}: {e}",
+                    path.file_name().unwrap().to_string_lossy()
+                ));
             }
         }
         assert!(count > 0, "no manifests found in {dir:?}");

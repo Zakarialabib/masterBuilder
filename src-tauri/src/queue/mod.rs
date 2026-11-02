@@ -53,7 +53,9 @@ impl QueueService {
             created_at: chrono::Utc::now().to_rfc3339(),
         };
         let mut g = self.inner.lock();
-        g.entry(queue.to_string()).or_default().push_back(job.clone());
+        g.entry(queue.to_string())
+            .or_default()
+            .push_back(job.clone());
         drop(g);
         self.poke();
         job
@@ -95,7 +97,11 @@ impl QueueService {
             if let Some(mut job) = job {
                 job.status = JobStatus::Running;
                 let result = handler(job.payload.clone());
-                job.status = if result.is_ok() { JobStatus::Done } else { JobStatus::Failed };
+                job.status = if result.is_ok() {
+                    JobStatus::Done
+                } else {
+                    JobStatus::Failed
+                };
                 let mut d = done.lock();
                 let entry = d.entry(queue.clone()).or_insert_with(VecDeque::new);
                 entry.push_back(job);
