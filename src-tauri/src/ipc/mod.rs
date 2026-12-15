@@ -976,7 +976,7 @@ pub async fn block_list(
         .db
         .get()
         .map_err(|e| AppError::Database(e.to_string()))?;
-    let mut stmt = if let Some(pid) = &page_id {
+    let mut stmt = if page_id.is_some() {
         conn.prepare(
             "SELECT id, type, title, content, meta, page_id, position, updated_at \
              FROM blocks WHERE page_id = ?1 ORDER BY position, updated_at",

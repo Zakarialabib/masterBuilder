@@ -23,8 +23,8 @@ Thanks for working on Master! This guide gets you productive in 5 minutes.
 npm install
 
 # Run (frontend + Tauri host)
-npm run dev
-cd src-tauri && cargo run dev
+npm run dev          # frontend only (browser, mock IPC)
+npm run tauri        # full Tauri desktop window (Rust + webview)
 ```
 
 ## 3. Verification gate (run before every commit)

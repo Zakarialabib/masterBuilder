@@ -19,10 +19,10 @@ extend Master safely **without prior context**. Follow it literally.
 | Type-check frontend                     | `npx tsc --noEmit`                                        |
 | Frontend production build               | `npx vite build`                                          |
 | Rust type-check                         | `cargo check`                                             |
-| Full Tauri dev (Rust + webview)         | `npm run tauri dev` (== `cargo tauri dev` in `src-tauri`) |
+| Full Tauri dev (Rust + webview)         | `npm run tauri` (runs `tauri dev` from repo root) |
 | Rust clippy (warnings as errors later)  | `cargo clippy`                                            |
 | Frontend tests                          | `npm test` (vitest)                                       |
-| Android init                            | `npm run tauri android init` (configured in tauri.conf)   |
+| Android init                            | `npx tauri android init` (configured in tauri.conf)   |
 | Code generator (artisan-like)           | `npm run make <cmd> [args]`                               |
 
 > No `pnpm` on this machine — use `npm`. `cargo` + `cargo-tauri` 2.11.4 are installed.

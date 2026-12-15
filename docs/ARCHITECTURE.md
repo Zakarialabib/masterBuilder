@@ -116,7 +116,7 @@ Tauri setup:
 - `cargo check` — passes (only dead-code warnings).
 - `npx tsc --noEmit` — passes (0 errors).
 - `npx vite build` — produces `dist/`.
-- `tauri dev` — launches the desktop window (run from `src-tauri` via `cargo tauri dev` or `npm run tauri dev`).
+- `npm run tauri` — launches the desktop window (runs `tauri dev` from repo root).
 - Browser-only mode — UI loads with mock IPC (no Rust) for fast iteration; DB/CRUD use mocked data.
 - **Live module wired:** DatabaseStudio (`/database`) performs real DDL/DML via `db_*` IPC
   commands; every module install/choose/import/upload/demo and DB operation shows a progress

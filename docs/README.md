@@ -21,8 +21,7 @@ npm install
 npm run dev            # Vite dev server (React 19 + Tailwind 4)
 
 # 2. Backend (Tauri v2 Rust host) — only needed for real IPC/SQLite
-cd src-tauri
-cargo run dev
+npm run tauri
 
 # 3. Verification gate (run before you commit anything)
 npx tsc --noEmit      # 0 errors
@@ -74,7 +73,7 @@ master/
 │       ├── modules/        # Module registry / lifecycle / capability gate
 │       └── automation/     # Event bus, rules, webhooks
 ├── crates/modules/         # Tauri-free reusable SDK (Module trait, ModuleManifest, EventBus)
-├── module-manifests/       # 69 JSON module manifests (crm.json, display.json, …)
+├── module-manifests/       # 73 JSON module manifests (crm.json, display.json, …)
 └── docs/                   # ← You are here
 ```
 
@@ -198,4 +197,4 @@ restart` are gated). `db_query`, `catalog_install`, etc. are open.
 
 ## License
 
-MIT (see `LICENSE` in project root).
+Apache-2.0 (see `LICENSE` in project root).
