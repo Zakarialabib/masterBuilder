@@ -23,5 +23,5 @@
     { "key": "allow_rollback", "label": "Allow Rollback", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Roll back to previous installer on repeated crashes" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

@@ -24,5 +24,5 @@
     { "key": "native_forward_to_ui", "label": "Forward to UI", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Forward bridged events to the frontend" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

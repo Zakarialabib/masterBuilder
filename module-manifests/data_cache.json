@@ -22,5 +22,5 @@
     { "key": "preload_accounts", "label": "Preload Accounts", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Warm account cache at startup" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

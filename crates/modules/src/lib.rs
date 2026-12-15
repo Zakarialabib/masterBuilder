@@ -1,9 +1,9 @@
-//! `master-modules` — the shared module SDK for the Master platform.
+//! `master-modules` — the shared module SDK for the masterBuilder platform.
 //!
 //! This crate is the single source of truth for what a "module" is. Both the
 //! host app (`src-tauri`) and every module depend on it, so moving a module
-//! between Simple-Signage, smeMaster, and Master never requires touching the
-//! module's manifest or trait code.
+//! between suites or hosts never requires touching the module's manifest
+//! or trait code.
 //!
 //! It intentionally contains NO Tauri or app-specific imports — it is a plain
 //! library so it compiles inside sidecar binaries and the host alike.
@@ -37,7 +37,7 @@ pub enum ModuleClassification {
     Infrastructure,
     /// Started on demand via a feature flag or explicit `ensure_active`.
     Optional,
-    /// App-specific business modules (crm, signage, invoicing, ...).
+    /// App-specific business modules (crm, invoicing, ...).
     App,
 }
 
@@ -192,7 +192,7 @@ pub struct ModuleManifest {
     /// Loop 2: tool-type tags (same promotion as `feature_flags`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tool_types: Vec<String>,
-    /// Loop 2: which app suites a module serves (e.g. ["signage","sme"]).
+    /// Loop 2: which app suites a module serves (e.g. ["crm","business"]).
     /// Aligns with the `AppConfig.active_suite` concept (docs/ARCHITECTURE.md §5).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub suites: Vec<String>,
@@ -300,7 +300,7 @@ pub struct ModuleInfo {
     /// Loop 2: tool-type tags declared by the manifest.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tool_types: Vec<String>,
-    /// Loop 2: app suites the module serves (e.g. ["signage","sme"]).
+    /// Loop 2: app suites the module serves (e.g. ["crm","business"]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub suites: Vec<String>,
 }
@@ -450,12 +450,12 @@ mod tests {
             "name": "Loop Two",
             "feature_flags": ["beta_ui", "ai"],
             "tool_types": ["exporter"],
-            "suites": ["signage", "sme"]
+            "suites": ["crm", "business"]
         }"#;
         let m = ModuleManifest::from_json(json.as_bytes()).expect("loop2 manifest parses");
         assert_eq!(m.feature_flags, vec!["beta_ui", "ai"]);
         assert_eq!(m.tool_types, vec!["exporter"]);
-        assert_eq!(m.suites, vec!["signage", "sme"]);
+        assert_eq!(m.suites, vec!["crm", "business"]);
 
         // Round-trip preserves the fields.
         let back: ModuleManifest =

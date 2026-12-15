@@ -95,7 +95,7 @@ export function ModelBuilder() {
           />
         </div>
         <input
-          placeholder="suite (business | signage | infrastructure | cross)"
+          placeholder="suite (business | infrastructure | cross)"
           value={suite}
           onChange={(e) => setSuite(e.target.value)}
           className="mt-3 w-full rounded border border-[var(--border)] bg-[var(--bg)] px-3 py-2 text-sm"

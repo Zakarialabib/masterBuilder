@@ -7,7 +7,6 @@ import {
   Check,
   Sparkles,
   Briefcase,
-  MonitorPlay,
   Layers,
   Boxes,
   ShieldCheck,
@@ -27,7 +26,7 @@ interface WizardProps {
 }
 
 const STEPS = ["Welcome", "Suite", "Modules", "Configure", "Review"] as const;
-type SuiteKey = "crm" | "signage" | "blank";
+type SuiteKey = "crm" | "blank";
 
 interface SuiteDef {
   id: SuiteKey;
@@ -55,21 +54,6 @@ const SUITES: SuiteDef[] = [
       { icon: Database, text: "Contacts, deals & pipeline" },
       { icon: Zap, text: "Invoicing & payment tracking" },
       { icon: Boxes, text: "Campaigns & email automation" },
-    ],
-  },
-  {
-    id: "signage",
-    title: "Signage",
-    tagline: "Displays, playlists & schedules",
-    description:
-      "Manage displays, build playlists, schedule content and run a multi-screen network from one workspace.",
-    icon: MonitorPlay,
-    accent: "text-violet-400",
-    presetModuleIds: ["display", "playlist", "scheduler", "media", "composer"],
-    bullets: [
-      { icon: MonitorPlay, text: "Displays & kiosk control" },
-      { icon: Layers, text: "Playlists, schedules & content" },
-      { icon: Cpu, text: "Device + hardware orchestration" },
     ],
   },
   {
@@ -273,7 +257,7 @@ function formatDefault(value: unknown): string {
 
 function WelcomeStep({ onNext }: { onNext: () => void }) {
   const steps = [
-    { icon: Layers, label: "Pick a suite", note: "CRM, Signage, or blank" },
+    { icon: Layers, label: "Pick a suite", note: "CRM or blank" },
     { icon: Boxes, label: "Choose modules", note: "Toggle what you need" },
     { icon: Sparkles, label: "Activate", note: "We start them for you" },
   ];

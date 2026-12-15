@@ -1,11 +1,11 @@
 {
   "id": "content",
   "name": "Content Management",
-  "description": "Content/asset management core. Routes and manages content types across the system; central to signage asset handling and reusable by sme.",
+  "description": "Content/asset management core. Routes and manages content types across the system; central to content asset handling across modules.",
   "manifest_version": 1,
   "version": "1.0.0",
   "classification": "optional",
-  "suites": ["signage", "sme"],
+  "suites": ["business"],
   "dependencies": [
     { "module": "media", "reason": "Content routes media assets; media is the implementation layer", "required": false }
   ],

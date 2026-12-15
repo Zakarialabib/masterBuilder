@@ -2,7 +2,7 @@ import { z } from "zod";
 import { notify, useNotify } from "@/stores/notifications";
 
 /// Mirrors `master-modules::assets` types. The bundle is plain JSON so it
-/// round-trips between Master and a sibling consuming the same crate.
+/// round-trips between masterBuilder and hosts using the same crate.
 export const blockKindSchema = z.enum([
   "Heading",
   "Text",

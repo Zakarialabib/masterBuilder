@@ -1,11 +1,11 @@
 {
   "id": "thumbnail_cache",
   "name": "Thumbnail Cache",
-  "description": "LRU cache for generated media thumbnails. Signage-critical for playlist previews and reusable for sme document/preview thumbnails.",
+  "description": "LRU cache for generated media thumbnails. Used for media previews across modules.",
   "manifest_version": 1,
   "version": "1.0.0",
   "classification": "optional",
-  "suites": ["signage", "sme"],
+  "suites": ["business"],
   "dependencies": [],
   "tables": [],
   "events": [],

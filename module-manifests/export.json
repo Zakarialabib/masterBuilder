@@ -27,5 +27,5 @@
     { "key": "encrypt_backups", "label": "Encrypt Backups", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Encrypt backup archives using the security module" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

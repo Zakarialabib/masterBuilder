@@ -24,5 +24,5 @@
     { "key": "max_restart_attempts", "label": "Max Restart Attempts", "type": "NumberType", "required": false, "secret": false, "default": 3, "hint": "Restart attempts before marking a subsystem Failed" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

@@ -6,9 +6,9 @@
 //!   3. a typed query/insert API (`db_query` / `db_insert` with the same fields),
 //!   4. a permission hook (`read`/`write` capability + entitlement feature).
 //!
-//! This is what turns Master from "three builders" into "an app platform": a user
-//! defines a CRM object once, and the table + form + API + gating all appear without
-//! hand-written CRUD. The shape is shared (no Tauri dep) so sibling apps and sidecar
+//! This is what turns masterBuilder into "an app platform": a user defines a
+//! CRM object once, and the table + form + API + gating all appear without
+//! hand-written CRUD. The shape is shared (no Tauri dep) so hosts and sidecar
 //! modules speak the same model contract.
 
 use serde::{Deserialize, Serialize};
@@ -97,7 +97,7 @@ pub struct ModelDef {
     pub fields: Vec<ModelField>,
     #[serde(default)]
     pub permissions: ModelPermissions,
-    /// Suite this model belongs to (business | signage | infrastructure | cross).
+    /// Suite this model belongs to (business | infrastructure | cross).
     #[serde(default)]
     pub suite: String,
 }

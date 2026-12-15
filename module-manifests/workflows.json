@@ -25,5 +25,5 @@
     { "key": "workflows_max_runs_per_hour", "label": "Max Runs/Hour", "type": "NumberType", "required": false, "secret": false, "default": 1000, "hint": "Rate limit for workflow executions" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

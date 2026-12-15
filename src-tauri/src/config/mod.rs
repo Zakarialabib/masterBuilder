@@ -8,9 +8,9 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct AppConfig {
-    /// Tool toggles — which optional app-suite is active (signage|crm|...).
+    /// Tool toggles — which optional app-suite is active (crm|business|...).
     pub active_suite: String,
-    /// Feature flags mirror the sibling `FEATURE_FLAGS` / `ToolRegistry`.
+    /// Feature flags mirror the app `FEATURE_FLAGS` / `ToolRegistry`.
     pub feature_flags: std::collections::HashMap<String, bool>,
     /// Theme persisted for the frontend.
     pub theme: String,

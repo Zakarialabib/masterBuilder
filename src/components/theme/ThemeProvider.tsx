@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-/** Accent ids aligned with smeMaster COLOR_THEMES for sibling parity. */
+/** Accent ids used by the theme palette. */
 export type AccentName =
   | "indigo"
   | "violet"
@@ -82,11 +82,10 @@ const clampGlass = (n: number) => Math.min(1, Math.max(0, n));
 const ThemeContext = createContext<Ctx | null>(null);
 
 /**
- * Single source of theming — shape mirrors smeMaster's ThemePreference
- * (mode, colorTheme, surface flat/glass, density, reduceMotion) so the two
- * apps share one design language. Writes data-* attributes on <html> +
- * CSS vars, persists to localStorage. Customizable: any preset accent OR an
- * arbitrary hex via `customAccent`.
+ * Single source of theming — mode, colorTheme, surface flat/glass, density,
+ * and reduceMotion. Writes data-* attributes on <html> + CSS vars, persists
+ * to localStorage. Customizable: any preset accent OR an arbitrary hex via
+ * `customAccent`.
  */
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<ThemeState>(load);

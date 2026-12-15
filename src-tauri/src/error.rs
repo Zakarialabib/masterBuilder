@@ -1,5 +1,5 @@
 //! Typed application error. Mirrors the `errors.json` / `error.json` manifest
-//! variants exactly so the IPC boundary shape is stable across all sibling apps.
+//! variants exactly so the IPC boundary shape is stable across masterBuilder builds.
 
 use serde::{Deserialize, Serialize};
 

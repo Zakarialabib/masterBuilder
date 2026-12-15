@@ -5,7 +5,7 @@
   "manifest_version": 1,
   "version": "1.0.0",
   "classification": "optional",
-  "suites": ["signage", "sme"],
+  "suites": ["business"],
   "dependencies": [
     { "module": "media", "reason": "Probe results enrich media asset metadata", "required": false }
   ],

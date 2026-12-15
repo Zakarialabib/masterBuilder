@@ -23,5 +23,5 @@
     { "key": "offline_grace_days", "label": "Offline Grace (days)", "type": "NumberType", "required": false, "secret": false, "default": 7, "hint": "Days the app stays valid without server contact" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

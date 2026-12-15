@@ -26,5 +26,5 @@
     { "key": "enable_multi_currency", "label": "Enable Multi-Currency", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Allow transactions in multiple currencies" }
   ],
   "always_active": false,
-  "suites": ["sme"]
+  "suites": ["business"]
 }

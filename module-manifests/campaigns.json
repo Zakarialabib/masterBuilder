@@ -31,5 +31,5 @@
     { "key": "campaign_track_opens", "label": "Track Opens", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Embed an open-tracking pixel" }
   ],
   "always_active": false,
-  "suites": ["signage"]
+  "suites": ["business"]
 }

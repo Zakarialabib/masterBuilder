@@ -1,7 +1,7 @@
 import { Sun, Moon, Palette, Layers, Rows3, Sparkles } from "lucide-react";
 import { useTheme, ACCENTS, type AccentName } from "./ThemeProvider";
 
-// hex per accent (mirror of globals.css / smeMaster COLOR_THEMES dark)
+// hex per accent (globals.css dark palette)
 const ACCENT_HEX: Record<AccentName, string> = {
   indigo: "#818cf8",
   violet: "#a78bfa",
@@ -17,8 +17,8 @@ const ACCENT_HEX: Record<AccentName, string> = {
 const DENSITIES = ["compact", "normal", "relaxed"] as const;
 
 /**
- * In-app customization panel: mode toggle, accent picker (smeMaster parity +
- * custom hex), surface (flat/glass), density, reduce-motion, radius. Writes
+ * In-app customization panel: mode toggle, accent picker (custom hex +
+ * presets), surface (flat/glass), density, reduce-motion, radius. Writes
  * straight to the ThemeProvider, which persists + applies the CSS vars.
  */
 export function ThemeSwitcher() {

@@ -31,5 +31,5 @@
     { "key": "contacts_default_group", "label": "Default Group", "type": "StringType", "required": false, "secret": false, "default": "", "hint": "Group auto-assigned to newly created contacts" }
   ],
   "always_active": false,
-  "suites": ["sme"]
+  "suites": ["business"]
 }

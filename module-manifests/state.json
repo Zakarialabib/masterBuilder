@@ -17,7 +17,7 @@
   "tables": [],
   "events": [],
   "config_fields": [
-    { "key": "tools_signage", "label": "Digital Signage", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Enable digital signage tools" },
+    { "key": "tools_advanced", "label": "Advanced Tools", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Enable optional advanced tools" },
     { "key": "tools_cctv", "label": "CCTV", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Enable CCTV/camera tools" },
     { "key": "tools_iptv", "label": "IPTV", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Enable IPTV channels" },
     { "key": "tools_ai", "label": "AI Features", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Enable AI features" },
@@ -29,5 +29,5 @@
     { "key": "camera_low_res", "label": "Camera Low Res", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Use lower camera resolution" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

@@ -15,5 +15,5 @@
     { "key": "report_arch", "label": "Report Architecture", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Include CPU architecture in platform info" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

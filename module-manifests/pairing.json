@@ -23,5 +23,5 @@
     { "key": "pairing_code_ttl", "label": "Pairing Code TTL", "type": "NumberType", "required": false, "secret": false, "default": 300, "hint": "Seconds a pairing code remains valid" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

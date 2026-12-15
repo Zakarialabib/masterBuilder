@@ -17,5 +17,5 @@
   "architecture": "sidecar",
   "events_io": { "emits": ["sidecar_demo:ping"], "consumes": [] },
   "protocol_version": 1,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

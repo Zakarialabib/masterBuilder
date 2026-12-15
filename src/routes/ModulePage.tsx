@@ -121,113 +121,56 @@ function fieldOptions(f: ConfigField): string[] | undefined {
   return (f as unknown as { options?: string[] }).options;
 }
 
-/// Curated, READ-ONLY catalog of reusable component blueprints discovered in
-/// the sibling repos (Simple-Signage, smeMaster). These are reference cards so
-/// a module author can see proven UI patterns to compose into a manifest — the
-/// source is NEVER imported or copied into `master`. Paths are relative to each
-/// sibling repo root and are enumerated (not bundled) for inspiration only.
+/// Curated, READ-ONLY catalog of reusable component patterns from this codebase.
+/// These are reference cards so a module author can see UI patterns to compose
+/// into a manifest. The source is never imported or copied into masterBuilder.
 interface ComponentBlueprint {
   name: string;
-  repo: "Simple-Signage" | "smeMaster";
+  repo: string;
   path: string;
   purpose: string;
 }
 
 const COMPONENT_BLUEPRINTS: ComponentBlueprint[] = [
   {
-    name: "AnalyticsDashboard",
-    repo: "Simple-Signage",
-    path: "src/components/analytics/AnalyticsDashboard.tsx",
-    purpose: "Composite metrics dashboard with chart tiles and time ranges.",
+    name: "SettingsPanel",
+    repo: "masterBuilder",
+    path: "src/components/settings/AppConfigPanel.tsx",
+    purpose: "Grouped settings rows with titles, descriptions and inline controls.",
   },
   {
-    name: "CameraGrid",
-    repo: "Simple-Signage",
-    path: "src/components/cctv/CameraGrid.tsx",
-    purpose: "Responsive tiled media grid with live previews and status overlays.",
-  },
-  {
-    name: "ChannelPlayer",
-    repo: "Simple-Signage",
-    path: "src/components/channels/ChannelPlayer.tsx",
-    purpose: "Playlist/loop playback surface with scheduling hooks.",
-  },
-  {
-    name: "SettingsCard",
-    repo: "Simple-Signage",
-    path: "src/components/common/SettingsCard.tsx",
-    purpose: "Grouped settings row with title, description and inline control.",
-  },
-  {
-    name: "DataList",
-    repo: "Simple-Signage",
-    path: "src/components/common/DataList.tsx",
+    name: "DataTable",
+    repo: "masterBuilder",
+    path: "src/components/data/DataTable.tsx",
     purpose: "Virtualized list/table primitive with selection and actions.",
   },
   {
-    name: "ResizablePanel",
-    repo: "Simple-Signage",
-    path: "src/components/common/ResizablePanel.tsx",
-    purpose: "Draggable split-panel layout for editor/inspector canvases.",
+    name: "ValidatedForm",
+    repo: "masterBuilder",
+    path: "src/components/data/ValidatedForm.tsx",
+    purpose: "Schema-driven form with inline field validation.",
+  },
+  {
+    name: "ModuleRecordForm",
+    repo: "masterBuilder",
+    path: "src/components/modules/ModuleRecordForm.tsx",
+    purpose: "Modal record form for a module's CRUD records.",
+  },
+  {
+    name: "CrudBuilder",
+    repo: "masterBuilder",
+    path: "src/routes/CrudBuilder.tsx",
+    purpose: "Dynamic table editor and CRUD page for any table.",
   },
   {
     name: "CommandPalette",
-    repo: "Simple-Signage",
-    path: "src/components/common/CommandPalette.tsx",
-    purpose: "Cmd-K fuzzy command + navigation palette shell.",
-  },
-  {
-    name: "CalendarPage / MonthView",
-    repo: "smeMaster",
-    path: "src/features/calendar/components/CalendarPage.tsx",
-    purpose: "Month/week/day calendar with event create/detail modals.",
-  },
-  {
-    name: "TaskKanbanView",
-    repo: "smeMaster",
-    path: "src/features/tasks/components/TaskKanbanView.tsx",
-    purpose: "Drag-and-drop kanban board with columns and cards.",
-  },
-  {
-    name: "StatBox",
-    repo: "smeMaster",
-    path: "src/features/dashboard/components/StatBox.tsx",
-    purpose: "Compact KPI stat tile with label, value and delta.",
-  },
-  {
-    name: "ContactGridView",
-    repo: "smeMaster",
-    path: "src/features/contacts/components/ContactGridView.tsx",
-    purpose: "Entity card grid with bulk selection and inline actions.",
-  },
-  {
-    name: "ThreadKanbanView",
-    repo: "smeMaster",
-    path: "src/features/mail/components/layout/ThreadKanbanView.tsx",
-    purpose: "Pivotable list→kanban view for any record collection.",
-  },
-  {
-    name: "InvoicingDashboard",
-    repo: "smeMaster",
-    path: "src/features/invoicing/components/InvoicingDashboard.tsx",
-    purpose: "Business summary dashboard with revenue and client panels.",
-  },
-  {
-    name: "HealthDashboard",
-    repo: "smeMaster",
-    path: "src/features/sync/components/HealthDashboard.tsx",
-    purpose: "Subsystem health/status dashboard with alerts and sync state.",
-  },
-  {
-    name: "WidgetHelpers",
-    repo: "smeMaster",
-    path: "src/features/dashboard/components/WidgetHelpers.tsx",
-    purpose: "Shared widget scaffolding (loading/empty/error states).",
+    repo: "masterBuilder",
+    path: "src/components/ui/CommandPalette.tsx",
+    purpose: "Fuzzy command + navigation palette shell.",
   },
 ];
-
 /** A single selectable reference card. Selecting it copies its path so a dev
- * can quickly locate the proven pattern in the sibling repo; an "Add" button
+ * can quickly locate the proven pattern in this codebase; an "Add" button
  * records it as a reference in this module's manifest `component_library`. */
 function BlueprintCard({
   blueprint,
@@ -599,8 +542,8 @@ export function ModulePage() {
     }
   };
 
-  // Add a sibling-component blueprint as a reference entry in the manifest's
-  // `component_library`. Pure metadata — no code is copied into Master.
+  // Add a component blueprint as a reference entry in the manifest's
+  // `component_library`. Pure metadata — no code is copied into masterBuilder.
   const addBlueprint = async (b: ComponentBlueprint) => {
     if (!canControl) {
       notify.error("RBAC: module:control required", "Adding a reference needs the module:control feature.");
@@ -1019,7 +962,7 @@ export function ModulePage() {
           </Card>
 
           {/* Component-library reference panel — READ-ONLY blueprints
-              enumerated from the sibling repos (Simple-Signage / smeMaster).
+              enumerated from the masterBuilder codebase.
               Clicking a card copies its path; no code is imported or copied. */}
           <Card padding="md" className={isGlass ? " glass-surface" : ""}>
             <div className="mb-1 flex items-center gap-2">
@@ -1032,11 +975,9 @@ export function ModulePage() {
               </span>
             </div>
             <p className="mb-3 text-xs text-[var(--text-muted)]">
-              Proven component blueprints from{" "}
-              <span className="font-medium text-[var(--text)]">Simple-Signage</span>{" "}
-              and <span className="font-medium text-[var(--text)]">smeMaster</span>.
-              Read-only inspiration for composing a module manifest — click a
-              card to copy its path; source is never imported into master.
+              Proven component patterns from this codebase.
+                            Read-only inspiration for composing a module manifest — click a
+                            card to copy its path; source is never imported into masterBuilder.
             </p>
             <div className="mb-3">
               <p className="mb-1.5 text-xs font-medium text-[var(--text)]">
@@ -1046,7 +987,7 @@ export function ModulePage() {
                 <p className="text-xs text-[var(--text-muted)]">
                   No references yet. Add blueprints below — they're stored as
                   metadata in the manifest <code className="font-mono">component_library</code>{" "}
-                  (no code copied into Master).
+                  (no code copied into masterBuilder).
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-2">

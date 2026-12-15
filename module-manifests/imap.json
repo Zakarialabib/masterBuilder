@@ -25,5 +25,5 @@
   ],
   "config_fields": [],
   "always_active": false,
-  "suites": ["sme"]
+  "suites": ["business"]
 }

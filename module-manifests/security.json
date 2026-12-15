@@ -26,5 +26,5 @@
     { "key": "audit_log_enabled", "label": "Audit Log Enabled", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Record security events to audit_log" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

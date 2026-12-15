@@ -27,5 +27,5 @@
     { "key": "tasks_default_priority", "label": "Default Priority", "type": "StringType", "required": false, "secret": false, "default": "medium", "hint": "Priority assigned to new tasks" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

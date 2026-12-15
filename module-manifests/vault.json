@@ -25,5 +25,5 @@
     { "key": "vault_auto_prune", "label": "Auto Prune Expired", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Automatically remove expired vault items" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

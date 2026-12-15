@@ -625,7 +625,7 @@ pub fn add_foreign_key(
 ///     + rows are copied into the active DB by dumping each table and
 ///     re-inserting. No `ATTACH`/cross-connection coupling, so it works whether
 ///     the active DB is in-memory or on disk.
-///   * `Bundle` — a Simple-Signage-style JSON export: `{ tables: { name: rows[] } }`
+///   * `Bundle` — a portable JSON export: `{ tables: { name: rows[] } }`
 ///     (each row a column->value object). Tables are created (TEXT columns,
 ///     `id INTEGER PK` when present) and rows inserted.
 ///

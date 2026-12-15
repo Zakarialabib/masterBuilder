@@ -1,7 +1,7 @@
 //! Portable asset format for premium templates & blocks.
 //!
 //! A `AssetBundle` is a versioned JSON document that can be exported from one
-//! Master instance and imported into another (or into a sibling app that
+//! masterBuilder instance and imported into another (or into a host that
 //! consumes the same crate). Both `Template` and `Block` carry only
 //! serialisable data — no live closures — so they round-trip cleanly.
 

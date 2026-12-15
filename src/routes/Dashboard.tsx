@@ -36,14 +36,6 @@ const SUITES = [
     bg: "from-sky-500/10 to-sky-500/0",
   },
   {
-    id: "signage",
-    title: "Signage",
-    description: "Displays, playlists & schedules",
-    icon: Blocks,
-    accent: "text-violet-400",
-    bg: "from-violet-500/10 to-violet-500/0",
-  },
-  {
     id: "infrastructure",
     title: "Infrastructure",
     description: "Networking, sync, vault & drivers",
@@ -102,7 +94,7 @@ export function Dashboard() {
   const { t } = useTranslation();
   const version = useQuery({ queryKey: ["version"], queryFn: () => ipc.version() });
   const navigate = useNavigate();
-  const suite = config.query.data?.active_suite ?? "signage";
+  const suite = config.query.data?.active_suite ?? "crm";
   const [filter, setFilter] = useState<"all" | "active" | "inactive">("all");
 
   const filtered = useMemo(() => {

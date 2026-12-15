@@ -30,5 +30,5 @@
     { "key": "device_crdt_enabled", "label": "CRDT Sync", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Enable Automerge CRDT document sync" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

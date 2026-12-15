@@ -23,9 +23,6 @@ import { ModulePage } from "@/routes/ModulePage";
 import { Config } from "@/routes/Config";
 import { Theming } from "@/routes/Theming";
 import { Tasks } from "@/routes/Tasks";
-import { CrateLab } from "@/routes/CrateLab";
-import { Displays } from "@/routes/Displays";
-import { Playlists } from "@/routes/Playlists";
 import { PageTransition } from "@/components/ui/PageTransition";
 import { Toaster } from "@/components/ui/Toaster";
 
@@ -120,22 +117,7 @@ export function AnimatedRoutes() {
                 </PageTransition>
               }
             />
-            <Route
-              path="/displays"
-              element={
-                <PageTransition>
-                  <Displays />
-                </PageTransition>
-              }
-            />
-            <Route
-              path="/playlists"
-              element={
-                <PageTransition>
-                  <Playlists />
-                </PageTransition>
-              }
-            />
+
             <Route
               path="/invoices"
               element={
@@ -173,14 +155,6 @@ export function AnimatedRoutes() {
               element={
                 <PageTransition>
                   <ModelBuilder />
-                </PageTransition>
-              }
-            />
-            <Route
-              path="/cratelab"
-              element={
-                <PageTransition>
-                  <CrateLab />
                 </PageTransition>
               }
             />
@@ -224,22 +198,7 @@ export function AnimatedRoutes() {
                 </PageTransition>
               }
             />
-            <Route
-              path="/displays"
-              element={
-                <PageTransition>
-                  <Displays />
-                </PageTransition>
-              }
-            />
-            <Route
-              path="/playlists"
-              element={
-                <PageTransition>
-                  <Playlists />
-                </PageTransition>
-              }
-            />
+
             <Route
               path="/invoices"
               element={

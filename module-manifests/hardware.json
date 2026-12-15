@@ -30,5 +30,5 @@
     { "key": "power_management_enabled", "label": "Power Management", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Enable system power management" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

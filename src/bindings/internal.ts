@@ -53,7 +53,7 @@ export interface HealthStatus {
 }
 
 export interface AppConfig {
-  active_suite: string; // "signage" | "crm" | ...
+  active_suite: string; // "crm" | "business" | ...
   feature_flags: Record<string, boolean>;
   theme: string;
 }
@@ -149,7 +149,7 @@ export interface ModuleInfo {
   feature_flags?: string[];
   /** Loop 2: tool-type tags declared by the manifest. */
   tool_types?: string[];
-  /** Loop 2: app suites the module serves (e.g. ["signage","sme"]). */
+  /** Loop 2: app suites the module serves (e.g. ["crm","business"]). */
   suites?: string[];
 }
 
@@ -241,14 +241,14 @@ export interface ModuleManifest {
   signature?: ManifestSignature | null;
   /** UI-only dependency graph for boot-order display; Rust topo_order is authoritative. */
   depends_on?: string[];
-  /** Read-only reference blueprints (from sibling repos) composed into this module. Phase §52-B. */
+  /** Read-only reference blueprints (from this codebase) composed into this module. */
   component_library?: ComponentRef[];
 }
 
-/** A reference-only component blueprint (no code copied into Master). */
+/** A reference-only component blueprint (no code copied into masterBuilder). */
 export interface ComponentRef {
   name: string;
-  source: string; // e.g. "Simple-Signage" | "smeMaster"
+  source: string; // e.g. "masterBuilder"
   path?: string; // originating file path in the reference repo
   kind?: string; // e.g. "panel" | "grid" | "dashboard" | "form"
 }
@@ -435,29 +435,7 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
           protocol_version: 1,
           feature_flags: ["sample_flag"],
           tool_types: ["query"],
-          suites: ["signage", "sme"],
-        },
-        {
-          id: "sme_ledger",
-          name: "SME Ledger",
-          version: "0.2.0",
-          classification: "app",
-          status: "inactive",
-          capabilities: ["db_read", "db_write"],
-          signed: true,
-          feature_flags: ["double_entry"],
-          tool_types: ["report"],
-          suites: ["sme"],
-        },
-        {
-          id: "signage_playlist",
-          name: "Signage Playlist",
-          version: "1.0.0",
-          classification: "app",
-          status: "active",
-          capabilities: ["db_read", "emit"],
-          signed: true,
-          suites: ["signage"],
+          suites: ["crm"],
         },
       ] as unknown as T);
     case "module_health":
@@ -543,7 +521,7 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
       return Promise.resolve(false as unknown as T);
     case "config_get":
       return Promise.resolve({
-        active_suite: "signage",
+        active_suite: "crm",
         feature_flags: {},
         theme: "dark",
       } as unknown as T);

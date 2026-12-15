@@ -27,5 +27,5 @@
     { "key": "native_forward", "label": "Native Forward", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Forward events to the WebView/native layer" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

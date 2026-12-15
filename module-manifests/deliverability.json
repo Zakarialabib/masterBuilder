@@ -25,5 +25,5 @@
     { "key": "spf_alignment_mode", "label": "SPF Alignment Mode", "type": "SelectType", "required": false, "secret": false, "default": "relaxed", "hint": "SPF alignment: relaxed or strict" }
   ],
   "always_active": false,
-  "suites": ["sme"]
+  "suites": ["business"]
 }

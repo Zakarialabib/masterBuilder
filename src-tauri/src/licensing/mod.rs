@@ -3,7 +3,7 @@
 //! Real, Rust-authoritative gating: `LicenseState` (tier + key) is persisted to
 //! a `license` table; `EntitlementEngine::check(feature)` resolves
 //! ownership → plan tier → denial. This is the portable monetization surface
-//! shared by Simple-Signage / smeMaster / Master (see docs/MONETIZATION.md).
+//! shared by masterBuilder and its modules (see docs/MONETIZATION.md).
 //!
 //! NOTE: real Ed25519 signature verification + HW binding is deferred; key format
 //! `TIER-XXXX` is a stand-in that sets the tier. The gating pipeline is real.
@@ -58,7 +58,7 @@ const FEATURE_TIERS: &[(&str, Tier)] = &[
     ("audit_log", Tier::Enterprise),
 ];
 
-/// Feature → minimum required tier. Mirrors sibling FEATURE_FLAGS tiers.
+/// Feature → minimum required tier. Mirrors the app FEATURE_FLAGS tiers.
 fn required_tier(feature: &str) -> Tier {
     FEATURE_TIERS
         .iter()

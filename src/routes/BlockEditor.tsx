@@ -302,7 +302,7 @@ export function BlockEditor() {
     <div className="space-y-5">
       <PageHeader
         title="Block Editor"
-        description="Drag-and-drop page builder. Blocks serialize to JSON — the same model Simple-Signage / smeMaster pages will use (see docs/DEVELOPER-GUIDE §Block-Editor)."
+        description="Drag-and-drop page builder. Blocks serialize to JSON — the same portable page model used across modules (see docs/DEVELOPER-GUIDE §Block-Editor)."
         icon={<LayoutTemplate className="h-4 w-4" />}
         meta={
           <span className="rounded-md border border-[var(--border)] bg-[var(--surface-2)] px-2 py-1 text-xs text-[var(--text-muted)]">

@@ -9,9 +9,8 @@ interface EditableCellProps {
 }
 
 /**
- * Reusable inline-edit cell (input + Enter/Esc commit/cancel) — the pattern
- * both smeMaster and Simple-Signage flag as ad-hoc and recommend extracting.
- * Enter or blur commits; Escape cancels (restores original value).
+ * Reusable inline-edit cell (input + Enter/Esc commit/cancel) — a small
+  * pattern worth extracting. Enter or blur commits; Escape cancels.
  */
 export function EditableCell({ value, type = "text", placeholder, onCommit, className }: EditableCellProps) {
   const initial = value === null || value === undefined ? "" : String(value);

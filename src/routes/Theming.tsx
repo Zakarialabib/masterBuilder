@@ -27,7 +27,7 @@ import {
   type ThemeMode,
 } from "@/components/theme/ThemeProvider";
 
-/* hex per accent — mirror of globals.css / ThemeSwitcher (smeMaster parity) */
+/* hex per accent — globals.css / ThemeSwitcher palette */
 const ACCENT_HEX: Record<AccentName, string> = {
   indigo: "#818cf8",
   violet: "#a78bfa",
@@ -598,7 +598,7 @@ export function Theming() {
               {[
                 ["crm", "active"],
                 ["billing", "draft"],
-                ["signage", "live"],
+                ["content", "live"],
               ].map(([name, status]) => (
                 <div
                   key={name}

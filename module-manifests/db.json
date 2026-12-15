@@ -27,5 +27,5 @@
     { "key": "change_tracker_enabled", "label": "Change Tracker", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Emit db:change events via commit hook" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

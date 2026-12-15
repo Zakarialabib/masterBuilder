@@ -32,5 +32,5 @@
     { "key": "sync_conflict_policy", "label": "Conflict Resolution", "type": "StringType", "required": false, "secret": false, "default": "last_write", "hint": "How merge conflicts are resolved" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

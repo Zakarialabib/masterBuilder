@@ -26,5 +26,5 @@
     { "key": "enable_cash_drawer", "label": "Enable Cash Drawer", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Open a connected cash drawer on sale" }
   ],
   "always_active": false,
-  "suites": ["sme"]
+  "suites": ["business"]
 }

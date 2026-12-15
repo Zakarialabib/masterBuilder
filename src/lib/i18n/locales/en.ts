@@ -19,8 +19,6 @@ export const en = {
     blocks: "Block Editor",
     contacts: "Contacts",
     tasks: "Tasks",
-    displays: "Displays",
-    playlists: "Playlists",
     invoices: "Invoices",
     logs: "Logs",
     settings: "Settings",
@@ -396,11 +394,11 @@ export const en = {
     },
   },
   wizard: {
-    welcomeTitle: "Welcome to Master",
+    welcomeTitle: "Welcome to masterBuilder",
     welcomeSubtitle:
       "A portable app core. In a few steps we'll pick a suite and the modules you want active. You can change all of this later from the Modules page.",
     step1: "Pick a suite",
-    step1Note: "CRM, Signage, or blank",
+    step1Note: "CRM or blank",
     step2: "Choose modules",
     step2Note: "Toggle what you need",
     step3: "Activate",
@@ -439,8 +437,6 @@ export const en = {
     gallery: {
       crm: "CRM",
       crmDesc: "Contacts, deals, invoicing & campaigns",
-      signage: "Signage",
-      signageDesc: "Displays, playlists & schedules",
       invoicing: "Invoicing",
       invoicingDesc: "Billing, quotes & payments",
       erp: "ERP",

@@ -22,5 +22,5 @@
     { "key": "mobile_push_token", "label": "Push Token", "type": "SecretType", "required": false, "secret": true, "default": null, "hint": "Push notification registration token" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

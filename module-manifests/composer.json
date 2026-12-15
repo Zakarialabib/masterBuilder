@@ -30,5 +30,5 @@
     { "key": "composer_schedule_enabled", "label": "Enable Scheduled Send", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Allow deferring sends to a later time" }
   ],
   "always_active": false,
-  "suites": ["sme"]
+  "suites": ["business"]
 }

@@ -19,5 +19,5 @@
     { "key": "assets_font_subset", "label": "Font Subsetting", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Subset bundled fonts to reduce size" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

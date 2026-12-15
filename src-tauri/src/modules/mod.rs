@@ -721,7 +721,7 @@ impl ModuleRegistry {
     }
 }
 
-/// Placeholder embedded module. A real module (crm, signage, vault...) would
+/// Placeholder embedded module. A real module (crm, vault, ...) would
 /// implement `Module` and register itself; this proves the trait + context +
 /// capability-bus path end to end.
 struct EmbeddedModule {

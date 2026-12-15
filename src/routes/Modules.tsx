@@ -47,7 +47,7 @@ export function Modules() {
 
   // Suite-aware filtering: derive the available suites from the manifests and
   // default the filter to the workspace's AppConfig.active_suite when that
-  // suite actually exists in the corpus ("sme" | "signage" | ...).
+  // suite actually exists in the corpus ("business" | "infrastructure" | ...).
   const configQuery = useConfig();
   const activeSuite = configQuery.query.data?.active_suite;
   const [suiteFilter, setSuiteFilter] = useState<string>("all");

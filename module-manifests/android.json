@@ -21,5 +21,5 @@
     { "key": "android_share_enabled", "label": "Share Sheet Enabled", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Accept incoming Android share intents" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

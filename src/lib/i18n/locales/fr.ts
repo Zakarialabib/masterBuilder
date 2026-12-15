@@ -16,8 +16,6 @@ export const fr = {
     blocks: "Éditeur de blocs",
     contacts: "Contacts",
     tasks: "Tâches",
-    displays: "Affichages",
-    playlists: "Playlists",
     invoices: "Factures",
     logs: "Journaux",
     settings: "Paramètres",
@@ -394,11 +392,11 @@ export const fr = {
     },
   },
   wizard: {
-    welcomeTitle: "Bienvenue dans Master",
+    welcomeTitle: "Bienvenue dans masterBuilder",
     welcomeSubtitle:
       "Un cœur d'application portable. En quelques étapes, nous choisirons une suite et les modules que vous voulez actifs. Vous pourrez tout changer plus tard depuis la page Modules.",
     step1: "Choisissez une suite",
-    step1Note: "CRM, Affichage ou vide",
+    step1Note: "CRM ou vide",
     step2: "Choisissez les modules",
     step2Note: "Activez ce dont vous avez besoin",
     step3: "Activez",
@@ -437,8 +435,6 @@ export const fr = {
     gallery: {
       crm: "CRM",
       crmDesc: "Contacts, affaires, facturation & campagnes",
-      signage: "Affichage",
-      signageDesc: "Affichages, playlists & plannings",
       invoicing: "Facturation",
       invoicingDesc: "Facturation, devis & paiements",
       erp: "ERP",

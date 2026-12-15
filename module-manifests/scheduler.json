@@ -27,5 +27,5 @@
     { "key": "poll_interval_seconds", "label": "Poll Interval", "type": "NumberType", "required": false, "secret": false, "default": 30, "hint": "Schedule evaluation interval in seconds" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

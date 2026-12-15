@@ -29,5 +29,5 @@
     { "key": "calendar_enable_caldav", "label": "Enable CalDAV Sync", "type": "BooleanType", "required": false, "secret": false, "default": false, "hint": "Sync calendars via the background CalDAV service" }
   ],
   "always_active": false,
-  "suites": ["sme"]
+  "suites": ["business"]
 }

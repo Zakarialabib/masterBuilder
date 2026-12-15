@@ -86,7 +86,7 @@ export function AppConfigPanel() {
           </span>
         </div>
         <p className="mb-3 text-sm text-[var(--text-muted)]">
-          Tool toggles that activate optional modules (mirrors sibling{" "}
+          Tool toggles that activate optional modules (mirrors the app{" "}
           <code className="rounded bg-[var(--bg)] px-1">FEATURE_FLAGS</code>).
         </p>
         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 md:grid-cols-3">

@@ -23,5 +23,5 @@
     { "key": "enable_pkce", "label": "Enable PKCE", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Use PKCE challenge for the authorization code flow" }
   ],
   "always_active": false,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

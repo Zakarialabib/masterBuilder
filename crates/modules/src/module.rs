@@ -1,7 +1,7 @@
 //! The runtime `Module` trait + capability bus + event bus.
 //!
-//! This is the seam that makes a module portable across Master, Simple-Signage,
-//! and smeMaster. A module implements `Module`; the host gives it a
+//! This is the seam that makes a module portable across hosts and suites.
+//! A module implements `Module`; the host gives it a
 //! `ModuleContext` (a capability bus: database, config, events, log) and drives
 //! its state machine. How it actually runs (embedded in-process, or as a sidecar
 //! binary) is decided by `ModuleMode` in the manifest — see `sidecar.rs`.

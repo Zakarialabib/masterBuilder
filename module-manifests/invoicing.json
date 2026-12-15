@@ -28,5 +28,5 @@
     { "key": "invoicing_prefix", "label": "Invoice Number Prefix", "type": "StringType", "required": false, "secret": false, "default": "INV-", "hint": "Prefix for generated invoice numbers" }
   ],
   "always_active": false,
-  "suites": ["sme"]
+  "suites": ["business"]
 }

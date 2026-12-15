@@ -1,5 +1,5 @@
 //! Networking service: server-side fetch via `reqwest` so the webview never
-//! hits CORS (mirrors the signage `proxy_content` pattern). Used by the
+//! hits CORS (provides a server-side `proxy_content` pattern). Used by the
 //! proxy_content IPC command and any module that needs off-window fetches.
 
 use crate::error::AppError;
@@ -16,7 +16,7 @@ pub struct ProxyContentResult {
 
 pub struct NetworkService {
     client: reqwest::Client,
-    // Simple in-memory ETag cache keyed by URL (mirrors signage proxy_content).
+    // Simple in-memory ETag cache keyed by URL for proxy_content responses.
     cache: parking_lot::Mutex<std::collections::HashMap<String, Cached>>,
 }
 

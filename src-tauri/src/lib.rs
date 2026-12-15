@@ -1,6 +1,6 @@
-//! Master — Tauri v2 + Rust core.
+//! masterBuilder — Tauri v2 + Rust core.
 //!
-//! Boot order mirrors the sibling apps: panic hook -> tracing+ring buffer ->
+//! Boot order: panic hook -> tracing+ring buffer ->
 //! db pool + migrations -> config -> auth seed -> module scan -> window mgr ->
 //! manage state -> invoke handler.
 

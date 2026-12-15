@@ -43,5 +43,5 @@
     "key_id": "dev",
     "signature": "oixAi9G8wU6pKwCXIEID6ymBy1dhM62xD2687geW0iQVh6hH405CmKoVwlUoMHPenKq+qekIVciUoYiKZ4YzBw=="
   },
-  "suites": ["sme"]
+  "suites": ["business"]
 }

@@ -18,5 +18,5 @@
     { "key": "track_crashes", "label": "Track Crashes", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "Increment crash_count.txt on abnormal exit" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

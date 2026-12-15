@@ -26,5 +26,5 @@
     { "key": "dedupe_enabled", "label": "Dedupe Enabled", "type": "BooleanType", "required": false, "secret": false, "default": true, "hint": "De-duplicate reports by SHA-256 fingerprint" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

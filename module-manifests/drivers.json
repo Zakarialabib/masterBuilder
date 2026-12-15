@@ -22,5 +22,5 @@
     { "key": "drivers_cache_ttl", "label": "Driver Cache TTL (s)", "type": "NumberType", "required": false, "secret": false, "default": 60, "hint": "Seconds before reloaded driver configs expire" }
   ],
   "always_active": true,
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

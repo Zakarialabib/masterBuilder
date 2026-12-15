@@ -15,5 +15,5 @@
   "always_active": true,
   "architecture": "embedded",
   "events_io": { "emits": ["notes.ready"], "consumes": [] },
-  "suites": ["signage", "sme"]
+  "suites": ["business"]
 }

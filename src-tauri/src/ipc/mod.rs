@@ -400,8 +400,7 @@ pub async fn module_status(
 }
 
 /// Gate 1 (SDK lifecycle parity): per-module health map (module id ->
-/// `HealthStatus`). Gated read-only like the sibling `module_status` /
-/// `modules_list` commands.
+/// `HealthStatus`). Gated read-only like the other module status commands.
 #[tauri::command]
 pub async fn module_health(
     state: tauri::State<'_, AppState>,
