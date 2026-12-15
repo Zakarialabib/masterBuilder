@@ -2,7 +2,7 @@
 
 A portable **Tauri v2 + Rust + React 19 + Tailwind 4** application core for building generic, CRUD-first business apps. It provides the shared foundation once: database, auth, logging, typed IPC, a manifest-driven module system, a dynamic database/CRUD studio, and a drag-and-drop block editor.
 
-**Status:** Active development. The core platform and manifest-driven module runtime are implemented, with 73 module manifests and a passing frontend/Rust test suite. This is not a production deployment; validate against your hardware and workload before relying on it.
+**Status:** Active development. The core platform and manifest-driven module runtime are implemented, with 62 module manifests and a passing frontend/Rust test suite. This is not a production deployment; validate against your hardware and workload before relying on it.
 
 ## Why it exists
 
@@ -105,7 +105,7 @@ masterBuilder/
 │       ├── modules/         # registry, lifecycle, capability gate
 │       └── automation/      # event bus, rules, webhooks
 ├── crates/modules/          # Tauri-free reusable module SDK
-├── module-manifests/        # 73 JSON module manifests
+├── module-manifests/        # 62 JSON module manifests
 ├── catalog/                 # local catalog/marketplace data
 ├── docs/                    # architecture, guides, specs, decisions
 └── LICENSE                  # Apache-2.0

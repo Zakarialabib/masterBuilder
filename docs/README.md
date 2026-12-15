@@ -69,7 +69,7 @@ masterBuilder/
 │       ├── modules/        # Module registry / lifecycle / capability gate
 │       └── automation/     # Event bus, rules, webhooks
 ├── crates/modules/         # Tauri-free reusable SDK (Module trait, ModuleManifest, EventBus)
-├── module-manifests/       # 73 JSON module manifests (contacts.json, tasks.json, …)
+├── module-manifests/       # 62 JSON module manifests (contacts.json, tasks.json, …)
 └── docs/                   # ← You are here
 ```
 
@@ -143,7 +143,7 @@ masterBuilder/
 - [ ] **Live component-library import** — the reference panel lists generic blueprints
       (read-only). Composing them into a real module still means hand-writing the
       manifest + component.
-- [ ] **Scaffold from a blank/empty suite** beyond the 3 seeded suites.
+- [ ] **Scaffold from a blank/empty suite** beyond the seeded suites.
 - [ ] **First-run onboarding polish** — the wizard is functional but could surface a
       "what you can build" gallery.
 

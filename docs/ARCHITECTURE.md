@@ -61,8 +61,8 @@ masterBuilder/
 │   ├── stores/                # zustand: session, ui
 │   ├── hooks/                 # useHealth, useModules, useAuth, useLogs, useConfig
 │   ├── components/shell/      # AppShell, CommandPalette
-│   └── routes/                # Dashboard, Login, Modules, ModulePage, CrudBuilder, Catalog, Theming, Config, Contacts, Tasks, Displays, Playlists, Invoices, Notes, DatabaseStudio, BlockEditor, Logs, Settings
-├── module-manifests/          # 73 module manifests (catalog, see MODULE-CONTRACT.md)
+│   └── routes/                # Dashboard, Login, Modules, ModulePage, CrudBuilder, Catalog, Theming, Config, Contacts, Tasks, Invoices, Notes, DatabaseStudio, BlockEditor, Logs, Settings
+├── module-manifests/          # 62 module manifests (catalog, see MODULE-CONTRACT.md)
 ├── sdk/                     # reusable authoring SDK examples
 └── docs/                      # this folder
 ```
