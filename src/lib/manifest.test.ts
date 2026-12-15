@@ -88,13 +88,13 @@ describe("moduleManifestSchema — Loop 2 consolidation fields", () => {
       id: "loop2_mod",
       feature_flags: ["beta_ui", "ai"],
       tool_types: ["exporter"],
-      suites: ["crm", "business"],
+      suites: ["business", "cross"],
     });
     expect(r.success).toBe(true);
     if (r.success) {
       expect(r.data.feature_flags).toEqual(["beta_ui", "ai"]);
       expect(r.data.tool_types).toEqual(["exporter"]);
-      expect(r.data.suites).toEqual(["crm", "business"]);
+      expect(r.data.suites).toEqual(["business", "cross"]);
     }
   });
 

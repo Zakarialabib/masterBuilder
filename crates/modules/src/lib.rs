@@ -192,7 +192,7 @@ pub struct ModuleManifest {
     /// Loop 2: tool-type tags (same promotion as `feature_flags`).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tool_types: Vec<String>,
-    /// Loop 2: which app suites a module serves (e.g. ["crm","business"]).
+    /// Loop 2: which app suites a module serves (e.g. ["business","cross"]).
     /// Aligns with the `AppConfig.active_suite` concept (docs/ARCHITECTURE.md §5).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub suites: Vec<String>,
@@ -300,7 +300,7 @@ pub struct ModuleInfo {
     /// Loop 2: tool-type tags declared by the manifest.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tool_types: Vec<String>,
-    /// Loop 2: app suites the module serves (e.g. ["crm","business"]).
+    /// Loop 2: app suites the module serves (e.g. ["business","cross"]).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub suites: Vec<String>,
 }
@@ -450,12 +450,12 @@ mod tests {
             "name": "Loop Two",
             "feature_flags": ["beta_ui", "ai"],
             "tool_types": ["exporter"],
-            "suites": ["crm", "business"]
+            "suites": ["business", "cross"]
         }"#;
         let m = ModuleManifest::from_json(json.as_bytes()).expect("loop2 manifest parses");
         assert_eq!(m.feature_flags, vec!["beta_ui", "ai"]);
         assert_eq!(m.tool_types, vec!["exporter"]);
-        assert_eq!(m.suites, vec!["crm", "business"]);
+        assert_eq!(m.suites, vec!["business", "cross"]);
 
         // Round-trip preserves the fields.
         let back: ModuleManifest =

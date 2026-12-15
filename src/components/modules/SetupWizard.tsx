@@ -26,7 +26,7 @@ interface WizardProps {
 }
 
 const STEPS = ["Welcome", "Suite", "Modules", "Configure", "Review"] as const;
-type SuiteKey = "crm" | "blank";
+type SuiteKey = "business" | "blank";
 
 interface SuiteDef {
   id: SuiteKey;
@@ -42,8 +42,8 @@ interface SuiteDef {
 
 const SUITES: SuiteDef[] = [
   {
-    id: "crm",
-    title: "CRM",
+    id: "business",
+    title: "Business",
     tagline: "Customer relationships & sales",
     description:
       "Front-and-center tools for contacts, deals, invoicing and customer comms. Built for sales teams and operators.",
@@ -82,9 +82,9 @@ const SUITES: SuiteDef[] = [
 export function SetupWizard({ modules, onClose, onActivate }: WizardProps) {
   const [step, setStep] = useState(0);
   const [finishing, setFinishing] = useState(false);
-  const [suite, setSuite] = useState<SuiteKey>("crm");
+  const [suite, setSuite] = useState<SuiteKey>("business");
   const [selected, setSelected] = useState<Set<string>>(() => {
-    const preset = SUITES.find((s) => s.id === "crm")?.presetModuleIds ?? [];
+    const preset = SUITES.find((s) => s.id === "business")?.presetModuleIds ?? [];
     return new Set(preset);
   });
 

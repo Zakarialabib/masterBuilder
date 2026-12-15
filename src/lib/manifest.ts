@@ -55,7 +55,7 @@ export const moduleManifestSchema = z.object({
   // (see docs/modules/manifest-consolidation.md §a). All optional.
   feature_flags: z.array(z.string()).optional(),
   tool_types: z.array(z.string()).optional(),
-  // Which app suites a module serves (e.g. ["crm","business"]); aligns with
+  // Which app suites a module serves (e.g. ["business","cross"]); aligns with
   // AppConfig.active_suite (docs/ARCHITECTURE.md §5).
   suites: z.array(z.string()).optional(),
   component_library: z

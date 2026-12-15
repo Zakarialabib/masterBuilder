@@ -4,7 +4,7 @@ import { render, screen } from "@testing-library/react";
 // Mock hooks — no Tauri imports.
 vi.mock("@/hooks", () => ({
   useConfig: () => ({
-    query: { data: { active_suite: "crm", feature_flags: { enable_crm: true } } },
+    query: { data: { active_suite: "business", feature_flags: { enable_crm: true } } },
     setFlag: { mutate: vi.fn() },
   }),
 }));
@@ -23,7 +23,7 @@ import { AppConfigPanel } from "./AppConfigPanel";
 describe("AppConfigPanel", () => {
   it("renders the active suite read-only", () => {
     render(<AppConfigPanel />);
-    expect(screen.getByText("crm")).toBeDefined();
+    expect(screen.getByText("business")).toBeDefined();
   });
 
   it("renders and toggles feature flags", () => {

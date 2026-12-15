@@ -28,8 +28,8 @@ import {
 
 const SUITES = [
   {
-    id: "crm",
-    title: "CRM",
+    id: "business",
+    title: "Business",
     description: "Contacts, deals, invoicing & campaigns",
     icon: Layers,
     accent: "text-sky-400",
@@ -94,7 +94,7 @@ export function Dashboard() {
   const { t } = useTranslation();
   const version = useQuery({ queryKey: ["version"], queryFn: () => ipc.version() });
   const navigate = useNavigate();
-  const suite = config.query.data?.active_suite ?? "crm";
+  const suite = config.query.data?.active_suite ?? "business";
   const [filter, setFilter] = useState<"all" | "active" | "inactive">("all");
 
   const filtered = useMemo(() => {

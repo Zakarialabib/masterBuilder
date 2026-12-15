@@ -53,7 +53,7 @@ export interface HealthStatus {
 }
 
 export interface AppConfig {
-  active_suite: string; // "crm" | "business" | ...
+  active_suite: string; // "business" | "cross" | ...
   feature_flags: Record<string, boolean>;
   theme: string;
 }
@@ -149,7 +149,7 @@ export interface ModuleInfo {
   feature_flags?: string[];
   /** Loop 2: tool-type tags declared by the manifest. */
   tool_types?: string[];
-  /** Loop 2: app suites the module serves (e.g. ["crm","business"]). */
+  /** Loop 2: app suites the module serves (e.g. ["business","cross"]). */
   suites?: string[];
 }
 
@@ -435,7 +435,7 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
           protocol_version: 1,
           feature_flags: ["sample_flag"],
           tool_types: ["query"],
-          suites: ["crm"],
+          suites: ["business"],
         },
       ] as unknown as T);
     case "module_health":
@@ -521,7 +521,7 @@ function browserMock<T>(cmd: string, args: InvokeArgs | undefined): Promise<T> {
       return Promise.resolve(false as unknown as T);
     case "config_get":
       return Promise.resolve({
-        active_suite: "crm",
+        active_suite: "business",
         feature_flags: {},
         theme: "dark",
       } as unknown as T);
