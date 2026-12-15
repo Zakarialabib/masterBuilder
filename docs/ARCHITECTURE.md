@@ -1,7 +1,7 @@
-# Master — Architecture Overview
+# masterBuilder — Architecture Overview
 
-`Master` is a **modular application core** built with Tauri v2 (Rust) + React 19 + Tailwind 4.
-Its purpose is to be a self-contained foundation that Master's own modules build on, reusing
+`masterBuilder` is a **modular application core** built with Tauri v2 (Rust) + React 19 + Tailwind 4.
+Its purpose is to be a self-contained foundation that masterBuilder's own modules build on, reusing
 one plumbing layer (DB, auth, logging, IPC, modules, dynamic schema, block editor) across
 every feature instead of forking per app.
 
@@ -23,7 +23,7 @@ This document is the human + AI-agent entry point. Read it before touching code.
 ## 2. Workspace Layout
 
 ```
-master/
+masterBuilder/
 ├── Cargo.toml                 # workspace: members [src-tauri, crates/modules]
 ├── crates/
 │   └── modules/               # master-modules: shared module SDK (no Tauri deps)
@@ -62,8 +62,8 @@ master/
 │   ├── hooks/                 # useHealth, useModules, useAuth, useLogs, useConfig
 │   ├── components/shell/      # AppShell, CommandPalette
 │   └── routes/                # Dashboard, Login, Modules, ModulePage, CrudBuilder, Catalog, Theming, Config, Contacts, Tasks, Displays, Playlists, Invoices, Notes, DatabaseStudio, BlockEditor, Logs, Settings
-├── module-manifests/          # 69 module manifests (catalog, see MODULE-CONTRACT.md)
-├── sdk/signage-source-sdk/    # reusable authoring SDK for signage channel sources
+├── module-manifests/          # 73 module manifests (catalog, see MODULE-CONTRACT.md)
+├── sdk/                     # reusable authoring SDK examples
 └── docs/                      # this folder
 ```
 
@@ -89,7 +89,7 @@ Tauri setup:
 | errors           | `error.rs` `AppError`                                          | `bindings/internal.ts`                                                                             | variants mirror `errors.json` exactly                                                                           |
 | logging          | `logging.rs` ring buffer + tracing                             | `/logs` page, `lib/log.ts`                                                                         | 1000-entry cap, bridged to frontend                                                                             |
 | db               | `db/` pool + migrations + KV + **`dynamic.rs` (live DDL/DML)** | `lib/db.ts` schema model                                                                           | WAL; `db_create/select/insert/update/delete` wired to IPC                                                       |
-| config           | `config/` AppConfig                                            | `useConfig`                                                                                        | feature flags mirror sibling FEATURE_FLAGS                                                                      |
+| config           | `config/` AppConfig                                            | `useConfig`                                                                                        | feature flags match the app config schema                                                                    |
 | auth             | `auth/` LocalProvider + trait                                  | `useAuth`, `/login`                                                                                | argon2id; OAuth plugs in via trait                                                                              |
 | network          | `network/` proxy_content                                       | `ipc.proxyContent`                                                                                 | server-side fetch, ETag cache, CORS-free                                                                        |
 | queue            | `queue/` in-process                                            | `ipc.queue_*`                                                                                      | module job workers (future)                                                                                     |
@@ -106,7 +106,7 @@ Tauri setup:
 
 ## 5. App-Specific / Optional Layers (deferred, slots ready)
 
-- **App suite** (signage | crm | ...): selected via `AppConfig.active_suite`; feature flags activate optional modules.
+- **App suite** (domain | workflow | ...): selected via `AppConfig.active_suite`; feature flags activate optional modules.
 - **AI / RAG / Vault / Deliverability**: declared as optional module manifests; their Rust
   impls slot into `modules/` later following the same pattern as the stub.
 - **Block editor**: already functional (`/blocks`) — drag-and-drop, ready templates, JSON-serialized.

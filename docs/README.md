@@ -1,15 +1,11 @@
-# Master — the modular app BUILDER
+# masterBuilder — the modular app BUILDER
 
-> Master is a **builder app** for shipping business apps (CRM, signage, invoicing, ERP,
-> automation, …) from a manifest-driven module system. You scaffold a suite, import or
-> discover modules, and compose better versions of proven patterns — then flip a
-> **dev-mode toggle** to hide all the builder "secret sauce" and show your users only
-> the finished app.
+> masterBuilder is a **builder app** for generic CRUD-first business apps: scaffold a suite, compose
+> modules, and build pages from JSON manifests. You import or discover modules, then flip a
+> **dev-mode toggle** to hide the builder controls and show users only the finished app.
 >
-> **Scope note:** Master is the _product_. The earlier "port this kernel into
-> Simple-Signage / smeMaster" idea is dropped. The sibling repos on this machine
-> (`C:/laragon/www/Simple-Signage`, `C:/laragon/www/smeMaster`) are **read-only
-> reference** for component patterns — never copied in. See `docs/DECISIONS.md` §51.
+> **Scope:** masterBuilder is standalone. No external or sibling project code is imported; the
+> codebase is the product.
 
 ---
 
@@ -57,7 +53,7 @@ cd src-tauri && cargo test   # 28 Rust tests (14 integration + 14 SDK)
 ## Project Layout
 
 ```
-master/
+masterBuilder/
 ├── src/                     # React 19 + TypeScript frontend
 │   ├── routes/              # One file per page (Dashboard, Modules, Catalog, ModulePage, CrudBuilder, …)
 │   ├── components/          # ui/ (primitives), shell/, data/, modules/, theme/, docs/
@@ -73,7 +69,7 @@ master/
 │       ├── modules/        # Module registry / lifecycle / capability gate
 │       └── automation/     # Event bus, rules, webhooks
 ├── crates/modules/         # Tauri-free reusable SDK (Module trait, ModuleManifest, EventBus)
-├── module-manifests/       # 73 JSON module manifests (crm.json, display.json, …)
+├── module-manifests/       # 73 JSON module manifests (contacts.json, tasks.json, …)
 └── docs/                   # ← You are here
 ```
 
@@ -116,12 +112,11 @@ master/
       mode ON, lands you in `/modules` (builder hub).
 - [x] **Scaffold** — per-module + bulk "Scaffold" in `Modules.tsx`/`ModuleCard.tsx`
       (provisions runtime via `moduleStart`, then opens the module's builder page).
-- [x] **Discover / Import** — master-class `Catalog.tsx` + `ImportDropzone.tsx`
+- [x] **Discover / Import** — high-quality `Catalog.tsx` + `ImportDropzone.tsx`
       with **Ed25519 signed/unsigned badges**; "Open in builder" after install.
 - [x] **Manifest authoring** — `ModulePage.tsx`: Scaffold action + a **writable
       `ModuleBuilderModal`** (create/edit manifest, `config_fields` repeatable editor,
-      zod-validated before `moduleUpdateManifest`), plus a **read-only component-library**
-      referencing proven patterns from Simple-Signage/smeMaster (no code copied).
+      zod-validated before `moduleUpdateManifest`), plus a **read-only component-library** of generic patterns (no external code copied).
 
 **Schema-driven builder core (§54–§56)**
 
@@ -145,11 +140,10 @@ master/
 
 **Builder completeness**
 
-- [ ] **Live component-library import** — the reference panel lists sibling blueprints
+- [ ] **Live component-library import** — the reference panel lists generic blueprints
       (read-only). Composing them into a real module still means hand-writing the
       manifest + component.
-- [ ] **Scaffold from a blank/empty suite** beyond the 3 seeded suites (crm / signage /
-      blank).
+- [ ] **Scaffold from a blank/empty suite** beyond the 3 seeded suites.
 - [ ] **First-run onboarding polish** — the wizard is functional but could surface a
       "what you can build" gallery.
 
@@ -191,7 +185,7 @@ restart` are gated). `db_query`, `catalog_install`, etc. are open.
    `cargo test` (if Rust). Commit in **verified chunks** to `dev`.
 4. **Keep docs honest** — when you ship, update `ROADMAP.md`/`DECISIONS.md`/`INDEX.md`
    markers (see `docs/AGENTS.md` §6). Doc drift is a defect here.
-5. **Don't port from siblings** — read Simple-Signage/smeMaster for patterns only.
+5. **Keep the codebase standalone** — don't import external project code.
 
 ---
 

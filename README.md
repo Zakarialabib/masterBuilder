@@ -1,6 +1,6 @@
 # masterBuilder
 
-A portable **Tauri v2 + Rust + React 19 + Tailwind 4** application core for building modular business apps. It is the shared foundation that Simple-Signage, smeMaster, and future projects (CRM, digital signage, etc.) reuse without rewriting the plumbing: database, auth, logging, typed IPC, a module system, a dynamic database studio, and a drag-and-drop block editor.
+A portable **Tauri v2 + Rust + React 19 + Tailwind 4** application core for building generic, CRUD-first business apps. It provides the shared foundation once: database, auth, logging, typed IPC, a manifest-driven module system, a dynamic database/CRUD studio, and a drag-and-drop block editor.
 
 **Status:** Active development. The core platform and manifest-driven module runtime are implemented, with 73 module manifests and a passing frontend/Rust test suite. This is not a production deployment; validate against your hardware and workload before relying on it.
 
@@ -74,8 +74,7 @@ cd src-tauri && cargo test
 - **Automation** (`/automation`): event-bus rules + webhooks driven by module-declared events.
 - **Block editor** (`/blocks`): dnd-kit drag-and-drop page builder with ready templates,
   JSON-serialized (the portable page model).
-- **App suite selection**: `config.active_suite` switches the business context
-  (signage | crm | ...).
+- **App suite selection**: `config.active_suite` switches the business context (domain | workflow | module set ...).
 
 ## Security / production readiness
 
@@ -136,9 +135,7 @@ changes. CI runs the frontend gate and the portable SDK tests on PRs.
 
 - IPC types are hand-maintained in `src/bindings/internal.ts` (with a browser mock fallback),
   not generated — see `docs/DEVELOPER-GUIDE.md §IPC`.
-- `camcontrol` is SolidJS and out of scope unless converted to React.
-- Simple-Signage and smeMaster are read-only reference projects; no code is ported into
-  masterBuilder. See `docs/DECISIONS.md` §51.
+- The codebase is standalone; no external or sibling project code is imported.
 
 ## Contributing
 

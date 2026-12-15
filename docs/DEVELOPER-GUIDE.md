@@ -1,7 +1,7 @@
 # Developer Guide — for AI Agents
 
 This guide is written so an AI coding agent (Claude Code, Codex, Hermes subagent, etc.) can
-extend Master safely **without prior context**. Follow it literally.
+extend masterBuilder safely **without prior context**. Follow it literally.
 
 ---
 
@@ -9,9 +9,9 @@ extend Master safely **without prior context**. Follow it literally.
 
 - Rust binary lives in `src-tauri/src/`. Frontend in `src/`. Shared module SDK in `crates/modules/`.
 - The app is a **Tauri v2 + React 19 + Tailwind 4** desktop core.
-- Goal: be a self-contained modular foundation that Master's modules build on.
+- Goal: be a self-contained modular foundation that masterBuilder's modules build on.
 
-## 1. Common Commands (run from repo root `master/`)
+## 1. Common Commands (run from repo root `masterBuilder/`)
 
 | Task                                    | Command                                                   |
 | --------------------------------------- | --------------------------------------------------------- |
@@ -102,10 +102,10 @@ transport + a shared `modules.db` module store are later phases (N/O).
 
 - Path alias `@/` → `src/`. Use it everywhere.
 - State: `zustand` stores in `src/stores/` (session, ui). Server/IPC state: TanStack Query in `src/hooks/`.
-- Routing: `react-router-dom` v7 (matches the Simple-Signage reference pattern). Routes in `src/routes/`.
+- Routing: `react-router-dom` v7. Routes in `src/routes/`.
 - Styling: Tailwind 4 utility classes; dark theme default (`html.dark`). No Mantine.
 - Icons: `lucide-react`.
-- Drag-and-drop: `@dnd-kit/*` (matches the sibling reference patterns).
+- Drag-and-drop: `@dnd-kit/*`.
 - **Laravel-inspired core** (`src/lib/`): `bus.ts` is a typed pub/sub event bus (strict against
   `MasterEventMap` in `events.ts`); `model.ts` exposes `defineModel(table, fields)` for validated
   CRUD over `ipc.db*`; `useModel.ts` / `useBus.ts` are the React bindings; `manifest.ts` holds the
@@ -130,7 +130,7 @@ lives in `src/lib/db.ts`. For validated, model-shaped CRUD, prefer `defineModel`
 ## 7. Block Editor (drag-and-drop page builder)
 
 `src/routes/BlockEditor.tsx` — dnd-kit canvas, ready templates, blocks serialize to JSON.
-This is the portable page-builder abstraction Master uses for page composition. Keep block props as
+This is the portable page-builder abstraction masterBuilder uses for page composition. Keep block props as
 `Record<string, string>` to stay serializable.
 
 ## 8. Gotchas (learned the hard way)
